@@ -311,12 +311,12 @@ function vLibrary() {
   if (groupBy !== 'serie') groups.sort((a, b) => (/^Sans /.test(a.name) - /^Sans /.test(b.name)) || (groupBy === 'annee' ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name, 'fr')));
   let shownGroups = [], cnt = 0;
   for (const g of groups) { if (cnt >= limit) break; shownGroups.push(g); cnt += g.books.length; }
-  const tile = b => `<div class="t2" data-id="${b.id}"><div class="cv2" data-open style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}">${coverOf(b) ? '' : esc(b.title)}</div>${b.tome ? `<span class="tn">T${b.tome}</span>` : ''}${dups.has(b.id) ? '<span class="tn dp">doublon</span>' : ''}${isVal(b) ? '<span class="tn vl" title="Fiche validée">✓</span>' : ''}<button class="stb ${b.status}" data-act="read" title="Marquer lu / non lu">${b.status === 'read' ? '✓' : '−'}</button><div class="tr"><span class="stars" data-rt="${b.rating || 0}">${[1, 2, 3, 4, 5].map(i => `<i data-star="${i}" class="${(b.rating || 0) >= i ? 'f' : ''}">★</i>`).join('')}</span><button class="fv ${b.fav ? 'on' : ''}" data-act="fav" title="Favori">♥</button></div></div>`;
+  const tile = b => `<div class="t2" data-id="${b.id}"><div class="cv2" data-open style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}">${coverOf(b) ? '' : esc(b.title)}</div>${b.tome ? `<span class="tn">T${b.tome}</span>` : ''}${dups.has(b.id) ? '<span class="tn dp">doublon</span>' : ''}<button class="vb ${isVal(b) ? 'on' : ''}" data-act="val" title="Valider la fiche (Calibre et Internet à jour)">${isVal(b) ? '✓' : ''}</button><button class="stb ${b.status}" data-act="read" title="Marquer lu / non lu">${b.status === 'read' ? 'Lu' : '−'}</button><div class="tr"><button class="fv ${b.fav ? 'on' : ''}" data-act="fav" title="Favori">♥</button></div></div>`;
   const seriesBody = `<div id="sb">${shownGroups.map(g => `<section class="grp" data-grp="${g.letter}"><h3>${esc(g.name)}</h3><div class="gb">${g.books.map(tile).join('')}</div></section>`).join('')}</div>
     <div id="az">${[...new Set(groups.map(g => g.letter))].map(l => `<a href="#" data-az="${l}">${l}</a>`).join('')}</div>`;
   const shownCount = layout === 'series' ? cnt : limit;
   const body = layout === 'series' ? seriesBody : layout === 'table'
-    ? `<table class="tbl"><thead><tr><th></th><th>Titre</th><th>Auteur</th><th>Série</th><th>T.</th><th>Statut</th><th>Note</th></tr></thead><tbody>${shown.map(b => `<tr data-id="${b.id}"><td>${coverOf(b) ? `<img class="mini" src="${esc(coverOf(b))}" alt="" loading="lazy">` : ''}</td><td>${esc(b.title)}${b.pubdate ? ` <span class="mut">(${esc(b.pubdate.slice(0, 4))})</span>` : ''}${b.kind ? ` <span class="chip">${KINDS[b.kind] || ''}</span>` : ''}${dups.has(b.id) ? ' <span class="chip miss">doublon</span>' : ''}</td><td>${esc(b.authors || '')}</td><td>${esc(sname(b.seriesId))}</td><td>${b.tome || ''}</td><td>${STATUS[b.status] || ''}</td><td>${b.rating ? b.rating + '★' : ''}</td></tr>`).join('')}</tbody></table>`
+    ? `<table class="tbl"><thead><tr><th></th><th>Titre</th><th>Auteur</th><th>Série</th><th>T.</th><th>Statut</th><th>Validée</th></tr></thead><tbody>${shown.map(b => `<tr data-id="${b.id}"><td>${coverOf(b) ? `<img class="mini" src="${esc(coverOf(b))}" alt="" loading="lazy">` : ''}</td><td>${esc(b.title)}${b.pubdate ? ` <span class="mut">(${esc(b.pubdate.slice(0, 4))})</span>` : ''}${b.kind ? ` <span class="chip">${KINDS[b.kind] || ''}</span>` : ''}${dups.has(b.id) ? ' <span class="chip miss">doublon</span>' : ''}</td><td>${esc(b.authors || '')}</td><td>${esc(sname(b.seriesId))}</td><td>${b.tome || ''}</td><td>${STATUS[b.status] || ''}</td><td>${isVal(b) ? '✓' : ''}</td></tr>`).join('')}</tbody></table>`
     : `<div class="grid">${shown.map(b => `<div class="book" data-id="${b.id}">${b.tome ? `<span class="badge ${b.status === 'read' ? 'read' : ''}">T${b.tome}</span>` : ''}${dups.has(b.id) ? '<span class="badge dup">doublon</span>' : ''}${cover(b)}<div class="t">${esc(b.title)}${b.seriesId ? `<div class="mut">${esc(sname(b.seriesId))}</div>` : ''}</div></div>`).join('')}</div>`;
   view.innerHTML = `
     <div class="card"><b>Objectif ${yr}</b> : ${readY} / ${state.goal.target} livres lus<div class="bar"><i style="width:${pct}%"></i></div></div>
@@ -359,11 +359,14 @@ function vLibrary() {
       if (star) {
         const n = +star.dataset.star; b.rating = (b.rating === n) ? null : n; save();
         tl.querySelectorAll('[data-star]').forEach(i => i.classList.toggle('f', (b.rating || 0) >= +i.dataset.star));
+      } else if (act && act.dataset.act === 'val') {
+        b.extra = Object.assign({}, b.extra || {}); if (isVal(b)) delete b.extra.validated; else b.extra.validated = true; save();
+        act.classList.toggle('on', isVal(b)); act.textContent = isVal(b) ? '✓' : '';
       } else if (act && act.dataset.act === 'fav') {
         b.fav = b.fav ? 0 : 1; save(); act.classList.toggle('on', !!b.fav);
       } else if (act && act.dataset.act === 'read') {
         if (b.status === 'read') b.status = 'toread'; else { b.status = 'read'; if (!b.endDate) b.endDate = new Date().toISOString().slice(0, 10); }
-        save(); act.className = 'stb ' + b.status; act.textContent = b.status === 'read' ? '✓' : '−';
+        save(); act.className = 'stb ' + b.status; act.textContent = b.status === 'read' ? 'Lu' : '−';
       } else editBook(b);
     };
     document.querySelectorAll('#az [data-az]').forEach(a => a.onclick = e => {
