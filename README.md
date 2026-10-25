@@ -47,3 +47,6 @@ Supabase → Authentication → Providers → Google (identifiants OAuth Google 
    Ce fichier contient ton mot de passe : ne le mets jamais en ligne (il est exclu par `.vercelignore`, ne le copie pas dans le dépôt GitHub).
 3. Double-clique sur `lancer_sync_calibre.bat` pour tester. Les nouveaux livres de Calibre sont ajoutés à ton compte, rien n'est supprimé ni modifié.
 4. Double-clique sur `planifier_sync_calibre.bat` : la synchro tourne ensuite chaque jour à 20 h (ordinateur allumé, lecteur Y: connecté). Calibre peut rester ouvert.
+
+Depuis la v2, la synchro relie chaque fiche à son numéro Calibre : Calibre fait foi pour titre, auteurs, série, tome et éditeur ; le site garde statut, notes, dates, avis et prêts.
+Avant la première exécution, lancer dans SQL Editor : `alter table ml_books add column if not exists calibre_id int;`

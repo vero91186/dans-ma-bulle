@@ -6,7 +6,7 @@ let sb = null, cloudUser = null, synced = { books: new Map(), series: new Map(),
 
 const T = { books: 'ml_books', series: 'ml_series', sessions: 'ml_sessions', settings: 'ml_settings' }; // tables préfixées : cohabitent avec d'autres appli dans le même projet
 const MAPS = {
-  books: [['id', 'id', 't'], ['title', 'title', 't'], ['authors', 'authors', 't'], ['seriesId', 'series_id', 't'], ['tome', 'tome', 'i'], ['isbn', 'isbn', 't'], ['cover', 'cover', 't'], ['status', 'status', 't'], ['rating', 'rating', 'r'], ['pages', 'pages', 'i'], ['page', 'page', 'i'], ['startDate', 'start_date', 'd'], ['endDate', 'end_date', 'd'], ['publisher', 'publisher', 't'], ['pubdate', 'pubdate', 't'], ['tags', 'tags', 't'], ['review', 'review', 't'], ['summary', 'summary', 't'], ['kind', 'kind', 't'], ['loan', 'loan', 't'], ['addedAt', 'added_at', 'ts']],
+  books: [['id', 'id', 't'], ['title', 'title', 't'], ['authors', 'authors', 't'], ['seriesId', 'series_id', 't'], ['tome', 'tome', 'i'], ['isbn', 'isbn', 't'], ['cover', 'cover', 't'], ['status', 'status', 't'], ['rating', 'rating', 'r'], ['pages', 'pages', 'i'], ['page', 'page', 'i'], ['startDate', 'start_date', 'd'], ['endDate', 'end_date', 'd'], ['publisher', 'publisher', 't'], ['pubdate', 'pubdate', 't'], ['tags', 'tags', 't'], ['review', 'review', 't'], ['summary', 'summary', 't'], ['kind', 'kind', 't'], ['calibreId', 'calibre_id', 'i'], ['loan', 'loan', 't'], ['addedAt', 'added_at', 'ts']],
   series: [['id', 'id', 't'], ['name', 'name', 't'], ['total', 'total', 'i'], ['found', 'found', 'j'], ['checkedAt', 'checked_at', 'ts'], ['cover', 'cover', 't']],
   sessions: [['id', 'id', 't'], ['bookId', 'book_id', 't'], ['date', 'day', 'd'], ['pages', 'pages', 'i']]
 };

@@ -53,31 +53,7 @@ def lire(table, cols):
         if len(r) < 1000: return out
         start += 1000
 
-series_en_ligne = lire('ml_series', 'id,name')
-livres_en_ligne = lire('ml_books', 'id,title,authors,isbn,tome')
-par_serie = {norm(s['name']): s['id'] for s in series_en_ligne}
-cles = set()
-for b in livres_en_ligne:
-    cles.add(b['isbn'] or '')
-    cles.add(norm(b['title']) + '|' + norm(b['authors']))  # sans le tome : reste valable après un classement fait dans le site
-print(len(livres_en_ligne), 'livres déjà en ligne')
-
-# 2. Lecture de Calibre (copie)
-tmp = tempfile.mkdtemp(prefix='bulle_'); dst = os.path.join(tmp, 'metadata.db'); shutil.copy2(src, dst)
-con = sqlite3.connect('file:' + dst.replace('\\', '/') + '?mode=ro', uri=True)
-con.text_factory = lambda b: b.decode('utf-8', 'replace'); q = con.cursor()
-def groupe(sql):
-    d = {}
-    for k, v in q.execute(sql): d.setdefault(k, []).append(v)
-    return d
-auteurs = groupe('select l.book, a.name from books_authors_link l join authors a on a.id = l.author order by l.id')
-tags = groupe('select l.book, t.name from books_tags_link l join tags t on t.id = l.tag order by t.name')
-series = dict(q.execute('select l.book, s.name from books_series_link l join series s on s.id = l.series'))
-editeurs = dict(q.execute('select l.book, p.name from books_publishers_link l join publishers p on p.id = l.publisher'))
-notes = dict(q.execute('select l.book, r.rating from books_ratings_link l join ratings r on r.id = l.rating'))
-idents = groupe("select book, type || ':' || val from identifiers")
-formats = groupe('select book, lower(format) from data')
-
+def uid(): return uuid.uuid4().hex[:8]
 PUB_MANGA = re.compile(r'\b(kana|ki oon|pika|kurokawa|kaze|ototo|doki doki|tonkam|akata|meian|mangetsu|nobi nobi|vega|taifu|crunchyroll|noeve|isan|glenat manga|soleil manga|panini manga|shonen|shojo|seinen)\b')
 PUB_BD = re.compile(r'\b(dargaud|dupuis|lombard|casterman|delcourt|soleil|bamboo|vents d ouest|fluide glacial|futuropolis|drakoo|rue de sevres|sarbacane)\b')
 PUB_COMICS = re.compile(r'\b(urban comics|panini comics|marvel|dc comics|image comics|dark horse|hi comics|vestron)\b')
@@ -99,59 +75,95 @@ def tags_avec_formats(tags_list, fmts):
     for f in sorted(set(fmts)):
         if f not in [x.lower() for x in t]: t.append(f)
     return ', '.join(t) or None
-def uid(): return uuid.uuid4().hex[:8]
-nouveaux, nouvelles_series, toutes = [], [], []
+
+# ---------- Calibre (copie en lecture seule) ----------
+tmp = tempfile.mkdtemp(prefix='bulle_'); dst = os.path.join(tmp, 'metadata.db'); shutil.copy2(src, dst)
+con = sqlite3.connect('file:' + dst.replace('\\', '/') + '?mode=ro', uri=True)
+con.text_factory = lambda b: b.decode('utf-8', 'replace'); q = con.cursor()
+def groupe(sql):
+    d = {}
+    for k, v in q.execute(sql): d.setdefault(k, []).append(v)
+    return d
+auteurs = groupe('select l.book, a.name from books_authors_link l join authors a on a.id = l.author order by l.id')
+tags = groupe('select l.book, t.name from books_tags_link l join tags t on t.id = l.tag order by t.name')
+series = dict(q.execute('select l.book, s.name from books_series_link l join series s on s.id = l.series'))
+editeurs = dict(q.execute('select l.book, p.name from books_publishers_link l join publishers p on p.id = l.publisher'))
+notes = dict(q.execute('select l.book, r.rating from books_ratings_link l join ratings r on r.id = l.rating'))
+idents = groupe("select book, type || ':' || val from identifiers")
+formats = groupe('select book, lower(format) from data')
+calibre = []
 for bid, titre, idx, pub in q.execute('select id, title, series_index, pubdate from books order by id').fetchall():
     ids = idents.get(bid, [])
-    isbn = next((i.split(':', 1)[1] for i in ids if i.lower().startswith('isbn:')), '')
-    isbn = re.sub(r'[^0-9Xx]', '', isbn)
+    isbn = re.sub(r'[^0-9Xx]', '', next((i.split(':', 1)[1] for i in ids if i.lower().startswith('isbn:')), ''))
     if len(isbn) not in (10, 13): isbn = ''
-    auth_txt = ', '.join(auteurs.get(bid, []))
     sname = series.get(bid)
-    tome = int(idx) if sname and idx and float(idx) == int(idx) and int(idx) > 0 else None
-    cle_t = norm(titre) + '|' + norm(auth_txt)
-    toutes.append((bid, isbn, cle_t, ', '.join(tags.get(bid, [])), editeurs.get(bid), formats.get(bid, []), tags.get(bid, [])))
-    if (isbn and isbn in cles) or cle_t in cles: continue
-    cles.add(cle_t)
-    if isbn: cles.add(isbn)
-    sid = None
-    if sname:
-        n = norm(sname)
-        if n not in par_serie:
-            par_serie[n] = uid(); nouvelles_series.append({'id': par_serie[n], 'name': sname.strip(), 'found': []})
-        sid = par_serie[n]
     date = (pub or '')[:10]
-    nouveaux.append({
-        'id': uid(), 'title': titre, 'authors': auth_txt, 'series_id': sid, 'tome': tome, 'isbn': isbn or None,
-        'status': 'toread', 'rating': (notes.get(bid) / 2) if notes.get(bid) else None,
-        'publisher': editeurs.get(bid), 'pubdate': None if date.startswith('0101') else date[:10] or None,
-        'tags': tags_avec_formats(tags.get(bid, []), formats.get(bid, [])),
-        'kind': type_livre(', '.join(tags.get(bid, [])), editeurs.get(bid), formats.get(bid, []))})
+    calibre.append({'cid': bid, 'title': titre, 'authors': ', '.join(auteurs.get(bid, [])), 'isbn': isbn,
+                    'series': sname, 'tome': int(idx) if sname and idx and float(idx) == int(idx) and int(idx) > 0 else None,
+                    'publisher': editeurs.get(bid), 'rating': (notes.get(bid) / 2) if notes.get(bid) else None,
+                    'pubdate': None if date.startswith('0101') else (date or None),
+                    'tl': tags.get(bid, []), 'fm': formats.get(bid, [])})
 con.close(); shutil.rmtree(tmp, ignore_errors=True)
+print(len(calibre), 'livres dans Calibre')
 
-# 2b. Mode --types : met à jour étiquettes (formats) et type des livres DÉJÀ en ligne
-if '--types' in sys.argv:
-    en_ligne = lire('ml_books', 'id,title,authors,isbn,tags,kind')
-    par_isbn = {b['isbn']: b for b in en_ligne if b['isbn']}
-    par_titre = {norm(b['title']) + '|' + norm(b['authors']): b for b in en_ligne}
-    maj = []
-    for bid, isbn, cle_t, tg, ed, fm, tl in toutes:
-        b = par_isbn.get(isbn) or par_titre.get(cle_t)
-        if not b: continue
-        anciens = [x.strip() for x in (b.get('tags') or '').split(',') if x.strip()]
-        tags_new = tags_avec_formats(anciens or tl, fm)
-        kind = b.get('kind') or type_livre(tg, ed, fm)
-        if (tags_new or None) != (b.get('tags') or None) or kind != b.get('kind'):
-            maj.append({'id': b['id'], 'tags': tags_new, 'kind': kind})
-    print(len(maj), 'livre(s) à mettre à jour (formats et type).')
-    for i in range(0, len(maj), 400):
-        call('POST', '/rest/v1/ml_books?on_conflict=user_id,id', maj[i:i + 400], token=tok, extra={'Prefer': 'resolution=merge-duplicates,return=minimal'})
-    print('Terminé.'); sys.exit(0)
+# ---------- Supabase : état actuel ----------
+series_en_ligne = lire('ml_series', 'id,name')
+par_serie = {norm(s['name']): s['id'] for s in series_en_ligne}
+en_ligne = lire('ml_books', 'id,calibre_id,title,authors,isbn,series_id,tome,publisher,tags,kind')
+print(len(en_ligne), 'livres déjà en ligne')
+par_cid = {b['calibre_id']: b for b in en_ligne if b.get('calibre_id')}
+libres_isbn, libres_titre = {}, {}      # fiches pas encore reliées à un livre Calibre
+for b in en_ligne:
+    if b.get('calibre_id'): continue
+    if b['isbn']: libres_isbn.setdefault(b['isbn'], []).append(b)
+    libres_titre.setdefault(norm(b['title']) + '|' + norm(b['authors']), []).append(b)
+def prendre(liste, b):
+    if b in liste: liste.remove(b)
+def reliee(c):
+    """Fiche en ligne correspondant à ce livre Calibre (par numéro, sinon par ISBN, sinon par titre+auteur)."""
+    if c['cid'] in par_cid: return par_cid[c['cid']]
+    for lst in (libres_isbn.get(c['isbn']) if c['isbn'] else None, libres_titre.get(norm(c['title']) + '|' + norm(c['authors']))):
+        if lst:
+            b = lst[0]
+            for d in (libres_isbn.get(b['isbn'], []), libres_titre.get(norm(b['title']) + '|' + norm(b['authors']), [])): prendre(d, b)
+            return b
+    return None
 
-# 3. Envoi des nouveautés
-def envoyer(table, rows, taille=400):
+def serie_id(nom):
+    if not nom: return None
+    n = norm(nom)
+    if n not in par_serie:
+        par_serie[n] = uid(); nouvelles_series.append({'id': par_serie[n], 'name': nom.strip(), 'found': []})
+    return par_serie[n]
+
+nouvelles_series, nouveaux, maj = [], [], []
+for c in calibre:
+    b = reliee(c)
+    tags_new = tags_avec_formats(c['tl'], c['fm'])
+    if b is None:
+        nouveaux.append({'id': uid(), 'calibre_id': c['cid'], 'title': c['title'], 'authors': c['authors'], 'series_id': serie_id(c['series']),
+                         'tome': c['tome'], 'isbn': c['isbn'] or None, 'status': 'toread', 'rating': c['rating'], 'publisher': c['publisher'],
+                         'pubdate': c['pubdate'], 'tags': tags_new, 'kind': type_livre(', '.join(c['tl']), c['publisher'], c['fm'])})
+        continue
+    # Calibre l'emporte sur titre / auteurs / série / tome / éditeur ; le site garde tout le reste
+    # Lignes de mise à jour : toujours les MÊMES colonnes (sinon l'envoi par lot mettrait des vides)
+    anciens = [x.strip() for x in (b.get('tags') or '').split(',') if x.strip()]
+    ligne = {'id': b['id'], 'calibre_id': c['cid'], 'title': c['title'], 'authors': c['authors'],
+             'series_id': serie_id(c['series']) if c['series'] else b.get('series_id'),
+             'tome': c['tome'] if (c['series'] and c['tome']) else b.get('tome'),
+             'publisher': c['publisher'] or b.get('publisher'),
+             'tags': tags_avec_formats(anciens or c['tl'], c['fm']),
+             'kind': b.get('kind') or type_livre(', '.join(c['tl']), c['publisher'], c['fm'])}
+    if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'tags', 'kind')):
+        maj.append(ligne)
+
+def envoyer(table, rows, taille=400, upsert=False):
+    suffixe = '?on_conflict=user_id,id' if upsert else ''
+    extra = {'Prefer': 'resolution=merge-duplicates,return=minimal' if upsert else 'return=minimal'}
     for i in range(0, len(rows), taille):
-        call('POST', '/rest/v1/' + table, rows[i:i + taille], token=tok, extra={'Prefer': 'return=minimal'})
+        call('POST', '/rest/v1/' + table + suffixe, rows[i:i + taille], token=tok, extra=extra)
+        print('  …', min(i + taille, len(rows)), '/', len(rows))
 envoyer('ml_series', nouvelles_series)
 envoyer('ml_books', nouveaux)
-print('%d nouveau(x) livre(s) et %d nouvelle(s) série(s) envoyé(s).' % (len(nouveaux), len(nouvelles_series)))
+envoyer('ml_books', maj, upsert=True)
+print('%d nouveau(x) livre(s), %d fiche(s) mise(s) à jour, %d nouvelle(s) série(s).' % (len(nouveaux), len(maj), len(nouvelles_series)))
