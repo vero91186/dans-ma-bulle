@@ -66,6 +66,7 @@ function upcoming(s) {
   const own = new Set(ownedTomes(s.id)); const now = new Date().toISOString().slice(0, 10);
   return (s.found || []).filter(f => !own.has(f.tome)).map(f => ({ ...f, future: f.date && f.date > now })).sort((a, b) => a.tome - b.tome);
 }
+const isVal = b => !!(b.extra && b.extra.validated);
 const isHidden = b => !!(b.extra && b.extra.hidden);
 function dupKeys() {
   const m = {}; state.books.forEach(b => { if (isHidden(b)) return; const k = b.isbn || (norm(b.title) + '|' + norm(b.authors)); (m[k] = m[k] || []).push(b.id); if (b.seriesId && b.tome) (m['s:' + b.seriesId + ':' + b.tome] = m['s:' + b.seriesId + ':' + b.tome] || []).push(b.id); });
@@ -266,10 +267,10 @@ let sortBy = 'serie', kindF = 'all';
 let layout = 'series'; try { layout = localStorage.getItem('ml_layout') || 'series'; } catch (e) {}
 const GROUPS = { serie: 'Série', auteur: 'Auteur', editeur: 'Éditeur', type: 'Type', annee: 'Année de parution', statut: 'Statut' };
 let groupBy = 'serie'; try { groupBy = localStorage.getItem('ml_group') || 'serie'; } catch (e) {}
-let flt = { removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, rated: false }, filterOpen = false;
+let flt = { removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, rated: false, valid: false, unvalid: false }, filterOpen = false;
 let authorF = '', pubF = '';
 const topValues = (get, n) => { const c = new Map(); for (const b of state.books) for (const v of get(b)) if (v) c.set(v, (c.get(v) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]).sort((a, b) => a.localeCompare(b, 'fr')); };
-const FLT = { removed: 'Retirés de Calibre', hidden: 'Masqués',  fav: '♥ Favoris', rated: '★ Notés', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons' };
+const FLT = { removed: 'Retirés de Calibre', hidden: 'Masqués',  fav: '♥ Favoris', rated: '★ Notés', valid: '✓ Validées', unvalid: 'Non validées', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons' };
 const setLayout = l => { layout = l; try { localStorage.setItem('ml_layout', l); } catch (e) {} };
 try { const th = localStorage.getItem('ml_theme') || 'dark'; if (th !== 'auto') document.documentElement.dataset.theme = th; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
 const SORTS = { serie: 'Série / tome', titre: 'Titre', auteur: 'Auteur', ajout: 'Ajout récent', lecture: 'Lu récemment', note: 'Note' };
@@ -291,7 +292,7 @@ function vLibrary() {
     lecture: (a, b) => (b.endDate || '').localeCompare(a.endDate || ''),
     note: (a, b) => (b.rating || 0) - (a.rating || 0)
   }[layout === 'series' ? 'serie' : sortBy];
-  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!authorF || norm(b.authors).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.fav || b.fav) && (!flt.rated || b.rating) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || (skey(b) + ' ' + nsn(b.seriesId)).includes(q))).sort(cmp);
+  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!authorF || norm(b.authors).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.valid || isVal(b)) && (!flt.unvalid || !isVal(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.fav || b.fav) && (!flt.rated || b.rating) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || (skey(b) + ' ' + nsn(b.seriesId)).includes(q))).sort(cmp);
   const pct = Math.min(100, Math.round(readY / (state.goal.target || 1) * 100));
   const shown = list.slice(0, limit);
   const groups = [], gidx = new Map();
@@ -310,7 +311,7 @@ function vLibrary() {
   if (groupBy !== 'serie') groups.sort((a, b) => (/^Sans /.test(a.name) - /^Sans /.test(b.name)) || (groupBy === 'annee' ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name, 'fr')));
   let shownGroups = [], cnt = 0;
   for (const g of groups) { if (cnt >= limit) break; shownGroups.push(g); cnt += g.books.length; }
-  const tile = b => `<div class="t2" data-id="${b.id}"><div class="cv2" data-open style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}">${coverOf(b) ? '' : esc(b.title)}</div>${b.tome ? `<span class="tn">T${b.tome}</span>` : ''}${dups.has(b.id) ? '<span class="tn dp">doublon</span>' : ''}<button class="stb ${b.status}" data-act="read" title="Marquer lu / non lu">${b.status === 'read' ? '✓' : '−'}</button><div class="tr"><span class="stars" data-rt="${b.rating || 0}">${[1, 2, 3, 4, 5].map(i => `<i data-star="${i}" class="${(b.rating || 0) >= i ? 'f' : ''}">★</i>`).join('')}</span><button class="fv ${b.fav ? 'on' : ''}" data-act="fav" title="Favori">♥</button></div></div>`;
+  const tile = b => `<div class="t2" data-id="${b.id}"><div class="cv2" data-open style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}">${coverOf(b) ? '' : esc(b.title)}</div>${b.tome ? `<span class="tn">T${b.tome}</span>` : ''}${dups.has(b.id) ? '<span class="tn dp">doublon</span>' : ''}${isVal(b) ? '<span class="tn vl" title="Fiche validée">✓</span>' : ''}<button class="stb ${b.status}" data-act="read" title="Marquer lu / non lu">${b.status === 'read' ? '✓' : '−'}</button><div class="tr"><span class="stars" data-rt="${b.rating || 0}">${[1, 2, 3, 4, 5].map(i => `<i data-star="${i}" class="${(b.rating || 0) >= i ? 'f' : ''}">★</i>`).join('')}</span><button class="fv ${b.fav ? 'on' : ''}" data-act="fav" title="Favori">♥</button></div></div>`;
   const seriesBody = `<div id="sb">${shownGroups.map(g => `<section class="grp" data-grp="${g.letter}"><h3>${esc(g.name)}</h3><div class="gb">${g.books.map(tile).join('')}</div></section>`).join('')}</div>
     <div id="az">${[...new Set(groups.map(g => g.letter))].map(l => `<a href="#" data-az="${l}">${l}</a>`).join('')}</div>`;
   const shownCount = layout === 'series' ? cnt : limit;
@@ -711,6 +712,7 @@ async function fillBook(b) {
   return snap() !== before;
 }
 async function enrichBooks(list, el) {
+  list = list.filter(b => !isVal(b));
   if (!list.length) { el.textContent = 'Aucun livre à compléter.'; return 0; }
   enrichStop = false; let n = 0, lim = 0;
   el.innerHTML = '<button class="ghost" id="stop">Arrêter</button> <span id="enp"></span>';
@@ -960,6 +962,7 @@ function openFiche(id) {
     <div class="fright">
       <div class="fcard"><div class="fch">ⓘ INFORMATIONS <span class="fa"><button class="ghost" id="f-sync" title="Compléter via ISBN">⟳</button><button class="ghost" id="f-sum">Résumé ›</button></span></div>
         ${provenance(b)}
+        <label class="valrow"><input type="checkbox" id="f-val" ${isVal(b) ? 'checked' : ''}> <b>✓ Fiche validée</b> <span class="mut">Calibre et Internet sont à jour : plus besoin de la compléter.</span></label>
         <div id="f-sumbox" hidden><textarea data-f="summary" rows="6" placeholder="Résumé">${esc(b.summary || '')}</textarea></div>
         ${row('Titre', inp('title', b.title))}
         ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
@@ -1003,6 +1006,7 @@ function openFiche(id) {
   $('#f-st').onclick = () => { b.status = NEXT_STATUS[b.status] || 'toread'; const t = new Date().toISOString().slice(0, 10); if (b.status === 'reading' && !b.startDate) b.startDate = t; if (b.status === 'read' && !b.endDate) b.endDate = t; save(); const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; };
   $('#f-sum').onclick = () => { const bx = $('#f-sumbox'); bx.hidden = !bx.hidden; };
   if (b.summary) $('#f-sumbox').hidden = false;
+  $('#f-val').onchange = e => { b.extra = Object.assign({}, b.extra || {}, { validated: e.target.checked }); if (!e.target.checked) delete b.extra.validated; save(); toast(e.target.checked ? 'Fiche validée ✓' : 'Validation retirée'); };
   $('#f-sync').onclick = async () => {
     const bt = $('#f-sync'); bt.disabled = true; bt.classList.add('busy'); bt.innerHTML = '<span class="spin">⟳</span> Recherche en cours…';
     toast('⟳ Recherche en cours (Google, Open Library, BnF)…', 60000);

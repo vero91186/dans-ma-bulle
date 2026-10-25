@@ -367,7 +367,7 @@ if cfg.get('internet', True):
     etat = lire('ml_books', 'id,title,authors,isbn,series_id,tome,cover,summary,pages,publisher,pubdate,extra')
     maintenant = datetime.date.today(); il_y_a_30j = (maintenant - datetime.timedelta(days=30)).isoformat()
     def manque(b): return not (b.get('cover') or '').strip() or not (b.get('summary') or '').strip() or not b.get('pages') or not (b.get('publisher') or '').strip() or not b.get('pubdate')
-    cibles = [b for b in etat if manque(b) and not (b.get('extra') or {}).get('removed') and (b.get('extra') or {}).get('net', '') < il_y_a_30j]
+    cibles = [b for b in etat if manque(b) and not (b.get('extra') or {}).get('removed') and not (b.get('extra') or {}).get('validated') and (b.get('extra') or {}).get('net', '') < il_y_a_30j]
     print('%d fiche(s) incomplète(s) à chercher sur Internet (jusqu’à %d ce passage)…' % (len(cibles), MAX))
     cibles = cibles[:MAX]
     def chercher(b):

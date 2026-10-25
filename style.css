@@ -163,3 +163,5 @@ button.busy{opacity:.8;cursor:wait}
 .ht{flex:1;height:10px;background:var(--bd);border-radius:6px}.ht i{display:block;height:100%;background:var(--pri);border-radius:6px}
 .alert button.ghost{color:#6b3f00;background:#fff;border:1px solid #c9a46a;font-weight:600}
 .alert button.ghost:hover{background:#ffe9c4}
+.valrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0}.valrow input{width:20px;height:20px;flex:0}
+.tn.vl{background:#2f9e6b;color:#fff;left:auto;right:4px;top:4px}

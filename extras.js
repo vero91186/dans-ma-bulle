@@ -96,7 +96,7 @@ function selBar() {
     <div class="sbrow"><select id="sb-kind"><option value="">Genre…</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
       <select id="sb-st"><option value="">Statut…</option>${Object.entries(STATUS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
       <input id="sb-ser" list="sb-sl" placeholder="Série…"><datalist id="sb-sl">${state.series.slice().sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>
-      <button class="primary" id="sb-ok">Appliquer la série</button><button class="ghost" id="sb-nos">Sans série</button><button class="ghost" id="sb-fav">♥ Favori</button><button class="ghost" id="sb-enr">⟳ Compléter</button></div>`;
+      <button class="primary" id="sb-ok">Appliquer la série</button><button class="ghost" id="sb-nos">Sans série</button><button class="ghost" id="sb-val">✓ Valider</button><button class="ghost" id="sb-fav">♥ Favori</button><button class="ghost" id="sb-enr">⟳ Compléter</button></div>`;
   const chosen = () => state.books.filter(b => sel.has(b.id));
   const done = msg => { save(); toast(msg); vLibrary(); selBar(); };
   const need = () => { if (!sel.size) { toast('Sélectionne d’abord des livres'); return false; } return true; };
@@ -107,13 +107,14 @@ function selBar() {
   $('#sb-st').onchange = e => { if (!e.target.value || !need()) return (e.target.value = ''); const k = e.target.value, d = new Date().toISOString().slice(0, 10); chosen().forEach(b => { b.status = k; if (k === 'read' && !b.endDate) b.endDate = d; }); done(`Statut « ${STATUS[k]} » appliqué à ${n} livre(s)`); };
   $('#sb-ok').onclick = () => { const name = $('#sb-ser').value.trim(); if (!name) return toast('Écris ou choisis une série'); if (!need()) return; const s = getOrCreateSeries(name); chosen().forEach(b => b.seriesId = s.id); done(`${n} livre(s) rangé(s) dans « ${s.name} »`); };
   $('#sb-nos').onclick = () => { if (!need()) return; if (!confirm(`Retirer la série de ${n} livre(s) ?`)) return; chosen().forEach(b => { b.seriesId = null; }); done('Série retirée'); };
+  $('#sb-val').onclick = () => { if (!need()) return; const all = chosen().every(isVal); chosen().forEach(b => { b.extra = Object.assign({}, b.extra || {}); if (all) delete b.extra.validated; else b.extra.validated = true; }); done(all ? 'Validation retirée' : `${n} fiche(s) validée(s) ✓`); };
   $('#sb-fav').onclick = () => { if (!need()) return; const all = chosen().every(b => b.fav); chosen().forEach(b => b.fav = all ? 0 : 1); done(all ? 'Favoris retirés' : 'Ajouté aux favoris'); };
   $('#sb-enr').onclick = async () => { if (!need()) return; const el = document.createElement('div'); el.className = 'mut'; bar.prepend(el); await enrichBooks(chosen(), el); vLibrary(); selBar(); };
 }
 
 /* ---------- À vérifier ---------- */
 const checkMissing = b => { const m = []; if (!coverOf(b)) m.push('couverture'); if (!(b.summary || '').trim()) m.push('résumé'); if (!(b.pubdate || '').trim()) m.push('année'); return m; };
-function needsCheck() { return state.books.filter(b => !isHidden(b) && !(b.extra && b.extra.removed) && checkMissing(b).length); }
+function needsCheck() { return state.books.filter(b => !isHidden(b) && !isVal(b) && !(b.extra && b.extra.removed) && checkMissing(b).length); }
 let checkF = 'all', checkLim = 60;
 function vCheck() {
   const all = needsCheck(), cnt = k => all.filter(b => checkMissing(b).includes(k)).length;
