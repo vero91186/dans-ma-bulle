@@ -916,7 +916,7 @@ function openFiche(id) {
         ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
         ${row('Public', ex('public', 'Public visé'))}
         ${row('Langue d’origine', ex('lang', 'Français'))}
-        ${row('Format', inp('x.format', x.format || (b.calibreId ? 'Ebook' : ''), 'Broché, poche, ebook…', 'list="dl-format"') + `<datalist id="dl-format">${FORMATS.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}
+        ${row('Format', inp('x.format', x.format || '', 'Broché, poche, ebook…', 'list="dl-format"') + `<datalist id="dl-format">${FORMATS.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}
         ${row('Édition', ex('edition', 'Collector, nouvelle édition…'))}
         ${row('Publication', inp('pubdate', b.pubdate, '2025-07-02'))}
         ${row('Éditeur', inp('publisher', b.publisher))}
