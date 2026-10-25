@@ -172,3 +172,5 @@ button.busy{opacity:.8;cursor:wait}
 .bbc{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid var(--bd);border-radius:16px;font-size:.85rem;background:var(--bg);cursor:pointer}
 .bbc.own{border-color:#2f9e6b;color:#2f9e6b}.bbc.wsh{opacity:.7;font-style:italic}
 .bbc input{margin:0}.bbs summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tr .vb{position:static;top:auto;right:auto;width:24px;height:24px;border-radius:6px;border:2px solid var(--mut);background:transparent;color:#fff;font-size:.9rem}
+.tr .vb.on{background:#2f9e6b;border-color:#2f9e6b}
