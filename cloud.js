@@ -129,7 +129,7 @@ async function pullAndMerge() {
 }
 
 /* ---------- Envoi des modifications ---------- */
-let pushing = false, pushAgain = false, pushT;
+let badMsg = '', pushing = false, pushAgain = false, pushT;
 window.cloudPush = function () {
   if (!sb || !cloudUser) return;
   clearTimeout(pushT); setSync('Modifications en attente…', 'wait'); pushT = setTimeout(doPush, 1200);
@@ -145,7 +145,7 @@ async function pushTable(tbl) {
       if (!error.code) throw error;              // réseau : on réessaiera
       for (const r of chunk) {                   // donnée refusée : on isole la ligne fautive
         const e = (await sb.from(T[tbl]).upsert(r, { onConflict: 'user_id,id' })).error;
-        if (e) { if (!e.code) throw e; badRows++; console.warn('Ligne refusée', tbl, r.id, e.message); cur.delete(r.id); }
+        if (e) { if (!e.code) throw e; badRows++; badMsg = badMsg || ((r.title || r.name || r.id) + ' : ' + e.message); console.warn('Ligne refusée', tbl, r.id, e.message); cur.delete(r.id); }
       }
     }
   }
@@ -157,14 +157,14 @@ async function pushTable(tbl) {
 async function doPush() {
   if (!sb || !cloudUser) return;
   if (pushing) { pushAgain = true; return; }
-  pushing = true; badRows = 0; const ver = saveVer;
+  pushing = true; badRows = 0; badMsg = ''; const ver = saveVer;
   try {
     setSync('Synchronisation…', 'wait');
     for (const t of ['series', 'books', 'sessions']) await pushTable(t);
     const g = JSON.stringify(state.goal);
     if (g !== syncedGoal) { const { error } = await sb.from(T.settings).upsert({ user_id: cloudUser.id, goal: state.goal }, { onConflict: 'user_id' }); if (error) throw error; syncedGoal = g; }
     if (ver === saveVer) { state.dirty = false; writeCache(); }
-    setSync(badRows ? `⚠ ${badRows} fiche(s) refusée(s)` : '☁ Synchronisé', badRows ? 'err' : 'ok');
+    setSync(badRows ? `⚠ ${badRows} fiche(s) refusée(s) — ${badMsg}` : '☁ Synchronisé', badRows ? 'err' : 'ok');
   } catch (e) {
     console.warn('Synchro échouée', e); setSync('⚠ Hors ligne : modifications gardées sur l’appareil', 'err'); setTimeout(doPush, 30000);
   } finally {
