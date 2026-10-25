@@ -83,6 +83,7 @@ function authorsDisp(b) {
   _AD.set(b, { s: src, v }); return v;
 }
 const authorsText = b => authorsDisp(b).join(', ');
+const isOne = b => !!(b.extra && b.extra.oneshot);
 const isVal = b => !!(b.extra && b.extra.validated);
 const isHidden = b => !!(b.extra && b.extra.hidden);
 function dupKeys() {
@@ -284,10 +285,10 @@ let sortBy = 'serie', kindF = 'all';
 let layout = 'series'; try { layout = localStorage.getItem('ml_layout') || 'series'; } catch (e) {}
 const GROUPS = { serie: 'Série', auteur: 'Auteur', editeur: 'Éditeur', type: 'Type', annee: 'Année de parution', statut: 'Statut' };
 let groupBy = 'serie'; try { groupBy = localStorage.getItem('ml_group') || 'serie'; } catch (e) {}
-let flt = { removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, valid: false, unvalid: false }, filterOpen = false;
+let flt = { removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, valid: false, unvalid: false, oneshot: false }, filterOpen = false;
 let authorF = '', pubF = '';
 const topValues = (get, n) => { const c = new Map(); for (const b of state.books) for (const v of get(b)) if (v) c.set(v, (c.get(v) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]).sort((a, b) => a.localeCompare(b, 'fr')); };
-const FLT = { removed: 'Retirés de Calibre', hidden: 'Masqués',  fav: '♥ Favoris', valid: '✓ Validées', unvalid: 'Non validées', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons' };
+const FLT = { removed: 'Retirés de Calibre', hidden: 'Masqués',  fav: '♥ Favoris', valid: '✓ Validées', oneshot: '📕 One-shots', unvalid: 'Non validées', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons' };
 const setLayout = l => { layout = l; try { localStorage.setItem('ml_layout', l); } catch (e) {} };
 try { const th = localStorage.getItem('ml_theme') || 'dark'; if (th !== 'auto') document.documentElement.dataset.theme = th; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
 const SORTS = { serie: 'Série / tome', titre: 'Titre', auteur: 'Auteur', ajout: 'Ajout récent', lecture: 'Lu récemment' };
@@ -309,7 +310,7 @@ function vLibrary() {
     lecture: (a, b) => (b.endDate || '').localeCompare(a.endDate || ''),
     note: (a, b) => (b.rating || 0) - (a.rating || 0)
   }[layout === 'series' ? 'serie' : sortBy];
-  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!authorF || norm(b.authors).includes(norm(authorF)) || norm(authorsText(b)).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.valid || isVal(b)) && (!flt.unvalid || !isVal(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.fav || b.fav) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || (skey(b) + ' ' + nsn(b.seriesId)).includes(q))).sort(cmp);
+  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!authorF || norm(b.authors).includes(norm(authorF)) || norm(authorsText(b)).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.valid || isVal(b)) && (!flt.oneshot || isOne(b)) && (!flt.unvalid || !isVal(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.fav || b.fav) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || (skey(b) + ' ' + nsn(b.seriesId)).includes(q))).sort(cmp);
   const pct = Math.min(100, Math.round(readY / (state.goal.target || 1) * 100));
   const shown = list.slice(0, limit);
   const groups = [], gidx = new Map();
@@ -328,7 +329,7 @@ function vLibrary() {
   if (groupBy !== 'serie') groups.sort((a, b) => (/^Sans /.test(a.name) - /^Sans /.test(b.name)) || (groupBy === 'annee' ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name, 'fr')));
   let shownGroups = [], cnt = 0;
   for (const g of groups) { if (cnt >= limit) break; shownGroups.push(g); cnt += g.books.length; }
-  const tile = b => `<div class="t2" data-id="${b.id}"><div class="cv2" data-open style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}">${coverOf(b) ? '' : esc(b.title)}</div>${b.tome ? `<span class="tn">T${b.tome}</span>` : ''}${dups.has(b.id) ? '<span class="tn dp">doublon</span>' : ''}<button class="stb ${b.status}" data-act="read" title="Marquer lu / non lu">${b.status === 'read' ? 'Lu' : '−'}</button><div class="tr"><button class="fv ${b.fav ? 'on' : ''}" data-act="fav" title="Favori">♥</button><button class="vb ${isVal(b) ? 'on' : ''}" data-act="val" title="Valider la fiche (Calibre et Internet à jour)">${isVal(b) ? '✓' : ''}</button></div></div>`;
+  const tile = b => `<div class="t2" data-id="${b.id}"><div class="cv2" data-open style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}">${coverOf(b) ? '' : esc(b.title)}</div>${b.tome ? `<span class="tn">T${b.tome}</span>` : isOne(b) ? '<span class="tn os">One-shot</span>' : ''}${dups.has(b.id) ? '<span class="tn dp">doublon</span>' : ''}<button class="stb ${b.status}" data-act="read" title="Marquer lu / non lu">${b.status === 'read' ? 'Lu' : '−'}</button><div class="tr"><button class="fv ${b.fav ? 'on' : ''}" data-act="fav" title="Favori">♥</button><button class="vb ${isVal(b) ? 'on' : ''}" data-act="val" title="Valider la fiche (Calibre et Internet à jour)">${isVal(b) ? '✓' : ''}</button></div></div>`;
   const seriesBody = `<div id="sb">${shownGroups.map(g => `<section class="grp" data-grp="${g.letter}"><h3>${esc(g.name)}</h3><div class="gb">${g.books.map(tile).join('')}</div></section>`).join('')}</div>
     <div id="az">${[...new Set(groups.map(g => g.letter))].map(l => `<a href="#" data-az="${l}">${l}</a>`).join('')}</div>`;
   const shownCount = layout === 'series' ? cnt : limit;
@@ -852,7 +853,7 @@ function applyItems(name, items) {
 }
 let clsLimit = 25, clsUnk = 40, clsQ = '';
 function vClassify() {
-  const { groups, noTome, unk } = buildClassify();
+  const { groups, noTome, unk: unk0 } = buildClassify(), unk = unk0.filter(b => !isOne(b));
   const nProp = groups.reduce((a, g) => a + g.items.length, 0), q = norm(clsQ);
   const unkList = unk.filter(b => !q || norm(b.title).includes(q)).sort((a, b) => a.title.localeCompare(b.title, 'fr'));
   view.innerHTML = `<div class="row"><button class="ghost" id="back" style="flex:0">←</button><h2 style="flex:4;margin:0">Livres à classer</h2></div>
@@ -867,8 +868,10 @@ function vClassify() {
     ${groups.length > clsLimit ? `<button class="ghost" id="moreg" style="width:100%;margin:8px 0">Afficher plus de groupes (${groups.length - clsLimit})</button>` : ''}
     ${noTome.length ? `<h2>En série, sans numéro de tome (${noTome.length})</h2><div class="card" id="nt">${noTome.slice(0, 60).map(({ b, tome }) => `<label class="cls"><input type="checkbox" data-b="${b.id}" ${tome ? 'checked' : ''}><span>${esc(b.title)}<span class="mut"> · ${esc(seriesById(b.seriesId)?.name || '')}</span></span><input type="number" min="1" class="tm" data-t="${b.id}" value="${tome || ''}"></label>`).join('')}
       <button class="primary" id="ntok" style="margin-top:8px">Valider les numéros cochés</button>${noTome.length > 60 ? `<p class="mut">${noTome.length - 60} autres après validation.</p>` : ''}</div>` : ''}
-    <h2>Sans proposition (${unk.length})</h2><input id="uq" placeholder="Filtrer par titre…" value="${esc(clsQ)}">
-    ${unkList.slice(0, clsUnk).map(b => `<div class="cls" data-u="${b.id}"><span>${esc(b.title)}</span><input class="u-s" list="sl" placeholder="Série" style="width:38%"><input class="tm u-t" type="number" min="1" placeholder="T"><button class="ghost" data-uok style="flex:none">OK</button></div>`).join('')}
+    <h2>Sans proposition (${unk.length})</h2><p class="mut">One-shots, romans, livres isolés… Coche ceux qui sont des volumes uniques : ils sortent de cette liste et restent visibles dans la bibliothèque (filtre « 📕 One-shots »).</p>
+    <input id="uq" placeholder="Filtrer par titre…" value="${esc(clsQ)}">
+    <div class="row" style="margin:8px 0"><button class="ghost" id="uck-all">☑ Tout cocher (affichés)</button><button class="ghost" id="uck-none">Décocher</button><button class="primary" id="u-one">📕 Marquer les cochés comme one-shots</button></div>
+    ${unkList.slice(0, clsUnk).map(b => `<div class="cls" data-u="${b.id}"><input type="checkbox" data-uc="${b.id}"><span class="ucv" style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}"></span><span style="flex:1;min-width:0">${esc(b.title)}<span class="mut" style="display:block;font-size:.78rem">${esc(authorsText(b))}</span></span><input class="u-s" list="sl" placeholder="Série" style="width:38%"><input class="tm u-t" type="number" min="1" placeholder="T"><button class="ghost" data-uok style="flex:none">OK</button><button class="ghost" data-one="${b.id}" style="flex:none" title="Volume unique">📕</button></div>`).join('')}
     ${unkList.length > clsUnk ? `<button class="ghost" id="moreu" style="width:100%;margin:8px 0">Afficher plus (${unkList.length - clsUnk})</button>` : ''}`;
   const byId = new Map(state.books.map(b => [b.id, b]));
   const setChecks = (root, on) => root.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = on; });
@@ -901,6 +904,11 @@ function vClassify() {
     if (!(t > 0)) { const sr = getOrCreateSeries(s); b.seriesId = sr.id; save(); }
     row.remove(); toast('Classé');
   });
+  const ucs = () => [...view.querySelectorAll('[data-uc]')];
+  $('#uck-all').onclick = () => ucs().forEach(c => c.checked = true); $('#uck-none').onclick = () => ucs().forEach(c => c.checked = false);
+  const flagOne = bs => { undoBegin(bs); bs.forEach(b => { b.extra = Object.assign({}, b.extra || {}, { oneshot: true }); }); undoEnd(`${bs.length} one-shot(s) marqué(s)`); save(); };
+  $('#u-one').onclick = () => { const bs = ucs().filter(c => c.checked).map(c => byId.get(c.dataset.uc)); if (!bs.length) return toast('Coche d’abord des livres'); flagOne(bs); toast(`${bs.length} one-shot(s) marqué(s) 📕`); vClassify(); };
+  view.querySelectorAll('[data-one]').forEach(btn => btn.onclick = () => { flagOne([byId.get(btn.dataset.one)]); btn.closest('[data-u]').remove(); toast('Marqué one-shot 📕'); });
   const mg = $('#moreg'); if (mg) mg.onclick = () => { clsLimit += 25; vClassify(); };
   const mu = $('#moreu'); if (mu) mu.onclick = () => { clsUnk += 40; vClassify(); };
   $('#uq').oninput = e => { clsQ = e.target.value; clsUnk = 40; const p = e.target.selectionStart; vClassify(); const i = $('#uq'); i.focus(); i.setSelectionRange(p, p); };
@@ -989,6 +997,7 @@ function openFiche(id) {
       <div class="fcard"><div class="fch">ⓘ INFORMATIONS <span class="fa"><button class="ghost" id="f-sync" title="Compléter via ISBN">⟳</button><button class="ghost" id="f-sum">Résumé ›</button></span></div>
         ${provenance(b)}
         <label class="valrow"><input type="checkbox" id="f-val" ${isVal(b) ? 'checked' : ''}> <b>✓ Fiche validée</b> <span class="mut">Calibre et Internet sont à jour : plus besoin de la compléter.</span></label>
+        <label class="valrow"><input type="checkbox" id="f-one" ${isOne(b) ? 'checked' : ''}> <b>📕 One-shot</b> <span class="mut">Volume unique : pas de série ni de tome à classer.</span></label>
         <div id="f-sumbox" hidden><textarea data-f="summary" rows="6" placeholder="Résumé">${esc(b.summary || '')}</textarea></div>
         ${row('Titre', inp('title', b.title))}
         ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
@@ -1031,6 +1040,7 @@ function openFiche(id) {
   $('#f-sum').onclick = () => { const bx = $('#f-sumbox'); bx.hidden = !bx.hidden; };
   if (b.summary) $('#f-sumbox').hidden = false;
   $('#f-val').onchange = e => { b.extra = Object.assign({}, b.extra || {}, { validated: e.target.checked }); if (!e.target.checked) delete b.extra.validated; save(); toast(e.target.checked ? 'Fiche validée ✓' : 'Validation retirée'); };
+  $('#f-one').onchange = e => { b.extra = Object.assign({}, b.extra || {}, { oneshot: e.target.checked }); if (!e.target.checked) delete b.extra.oneshot; save(); toast(e.target.checked ? 'Marqué one-shot 📕' : 'One-shot retiré'); };
   $('#f-sync').onclick = async () => {
     const bt = $('#f-sync'); bt.disabled = true; bt.classList.add('busy'); bt.innerHTML = '<span class="spin">⟳</span> Recherche en cours…';
     toast('⟳ Recherche en cours (Google, Open Library, BnF)…', 60000);
