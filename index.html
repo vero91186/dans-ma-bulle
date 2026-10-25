@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f3a5f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Dans ma bulle</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Dans ma bulle</h1>
+  <span id="sync" class="mut"></span>
+  <button id="btn-add" class="primary">＋ Ajouter</button>
+</header>
+<main id="view"></main>
+<nav>
+  <button data-tab="home" class="active">Accueil</button>
+  <button data-tab="library">Bibliothèque</button>
+  <button data-tab="tracking">Suivi</button>
+  <button data-tab="series">Séries</button>
+  <button data-tab="releases">Sorties</button>
+  <button data-tab="settings">Réglages</button>
+</nav>
+<dialog id="dlg"></dialog>
+<div id="toast" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="cloud.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

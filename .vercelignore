@@ -1,0 +1,5 @@
+sync_config.json
+sync_calibre.py
+sync_config.exemple.json
+*.bat
+export_calibre.py

@@ -1,0 +1,185 @@
+/* Dans ma bulle — comptes et synchronisation Supabase (chargé avant app.js) */
+'use strict';
+const CFG = window.MESLIVRES_CONFIG || {};
+const cloudOn = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && window.supabase);
+let sb = null, cloudUser = null, synced = { books: new Map(), series: new Map(), sessions: new Map() }, syncedGoal = '', badRows = 0;
+
+const T = { books: 'ml_books', series: 'ml_series', sessions: 'ml_sessions', settings: 'ml_settings' }; // tables préfixées : cohabitent avec d'autres appli dans le même projet
+const MAPS = {
+  books: [['id', 'id', 't'], ['title', 'title', 't'], ['authors', 'authors', 't'], ['seriesId', 'series_id', 't'], ['tome', 'tome', 'i'], ['isbn', 'isbn', 't'], ['cover', 'cover', 't'], ['status', 'status', 't'], ['rating', 'rating', 'r'], ['pages', 'pages', 'i'], ['page', 'page', 'i'], ['startDate', 'start_date', 'd'], ['endDate', 'end_date', 'd'], ['publisher', 'publisher', 't'], ['pubdate', 'pubdate', 't'], ['tags', 'tags', 't'], ['review', 'review', 't'], ['summary', 'summary', 't'], ['loan', 'loan', 't'], ['addedAt', 'added_at', 'ts']],
+  series: [['id', 'id', 't'], ['name', 'name', 't'], ['total', 'total', 'i'], ['found', 'found', 'j'], ['checkedAt', 'checked_at', 'ts'], ['cover', 'cover', 't']],
+  sessions: [['id', 'id', 't'], ['bookId', 'book_id', 't'], ['date', 'day', 'd'], ['pages', 'pages', 'i']]
+};
+function toRow(x, tbl) {
+  const r = {};
+  for (const [k, c, t] of MAPS[tbl]) {
+    let v = x[k];
+    if (v === '' || v === undefined || v === null) v = null;
+    else if (t === 'i') { v = Math.round(+v); if (!isFinite(v)) v = null; }
+    else if (t === 'r') { v = Math.round(+v * 2) / 2; if (!(v >= 0 && v <= 5)) v = null; }
+    else if (t === 'd') { const d = new Date(v + 'T00:00:00Z'); v = /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(d) && d.toISOString().slice(0, 10) === v ? v : null; }
+    else if (t === 'ts') { const d = new Date(v); v = isNaN(d) ? null : d.toISOString(); }
+    else if (t === 'j') v = Array.isArray(v) ? v : [];
+    else v = String(v);
+    r[c] = v;
+  }
+  if (tbl === 'books') { r.title = r.title ?? ''; if (!['toread', 'reading', 'read', 'wish'].includes(r.status)) r.status = 'toread'; }
+  if (tbl === 'series') { r.name = r.name || '?'; r.found = r.found || []; }
+  if (tbl === 'sessions') { r.pages = r.pages ?? 0; r.day = r.day || new Date().toISOString().slice(0, 10); r.book_id = r.book_id || ''; }
+  return r;
+}
+function fromRow(r, tbl) {
+  const o = {};
+  for (const [k, c, t] of MAPS[tbl]) {
+    let v = r[c];
+    if (v === null || v === undefined) v = (t === 'i' || t === 'r') ? null : t === 'j' ? [] : '';
+    o[k] = v;
+  }
+  return o;
+}
+
+function setSync(txt, cls) { const e = document.querySelector('#sync'); if (e) { e.textContent = txt; e.dataset.s = cls || ''; } }
+
+/* ---------- Connexion ---------- */
+function authScreen() {
+  return new Promise(resolve => {
+    document.body.classList.add('auth');
+    view.innerHTML = `<div class="authbox card"><h2 style="margin-top:0">Connexion</h2>
+      <label>E-mail</label><input id="a-mail" type="email" autocomplete="username">
+      <label>Mot de passe</label><input id="a-pw" type="password" autocomplete="current-password">
+      <div class="row" style="margin-top:12px"><button class="primary" id="a-in">Se connecter</button><button class="ghost" id="a-up">Créer le compte</button></div>
+      ${CFG.GOOGLE ? '<button class="ghost" id="a-g" style="width:100%;margin-top:8px">Continuer avec Google</button>' : ''}
+      <p><a href="#" id="a-fp" class="mut">Mot de passe oublié ?</a></p><div id="a-msg" class="mut"></div></div>`;
+    const msg = t => { $('#a-msg').textContent = t; };
+    const creds = () => ({ email: $('#a-mail').value.trim(), password: $('#a-pw').value });
+    $('#a-in').onclick = async () => {
+      const { data, error } = await sb.auth.signInWithPassword(creds());
+      if (error) return msg('Échec : ' + error.message);
+      resolve(data.session);
+    };
+    $('#a-up').onclick = async () => {
+      const c = creds(); if (!c.email || c.password.length < 8) return msg('E-mail et mot de passe (8 caractères min.) requis.');
+      const { data, error } = await sb.auth.signUp(c);
+      if (error) return msg('Échec : ' + error.message);
+      if (data.session) resolve(data.session); else msg('Compte créé : confirme ton e-mail puis connecte-toi.');
+    };
+    $('#a-fp').onclick = async e => {
+      e.preventDefault(); const m = $('#a-mail').value.trim(); if (!m) return msg('Saisis ton e-mail d’abord.');
+      const { error } = await sb.auth.resetPasswordForEmail(m, { redirectTo: location.origin });
+      msg(error ? 'Échec : ' + error.message : 'E-mail de réinitialisation envoyé.');
+    };
+    const g = $('#a-g'); if (g) g.onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
+  });
+}
+
+window.cloudBoot = async function () {
+  if (!cloudOn) { setSync('Mode local', 'off'); return; }
+  sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+  sb.auth.onAuthStateChange(async ev => {
+    if (ev === 'PASSWORD_RECOVERY') { const p = prompt('Nouveau mot de passe (8 caractères min.) :'); if (p && p.length >= 8) { const { error } = await sb.auth.updateUser({ password: p }); toast(error ? error.message : 'Mot de passe modifié'); } }
+    if (ev === 'SIGNED_OUT') {
+      await new Promise(r => { try { const q = indexedDB.deleteDatabase('meslivres'); q.onsuccess = q.onerror = q.onblocked = () => r(); } catch (_) { r(); } });
+      try { localStorage.removeItem('meslivres'); } catch (_) {}
+      location.reload();
+    }
+  });
+  let { data: { session } } = await sb.auth.getSession();
+  if (!session) session = await authScreen();
+  cloudUser = session.user; document.body.classList.remove('auth');
+  if (state.uid && state.uid !== cloudUser.id) state = { books: [], series: [], sessions: [], goal: state.goal }; // cache d'un autre compte : on l'écarte
+  await pullAndMerge();
+  window.addEventListener('online', () => doPush());
+};
+
+async function pullAll(tbl) {
+  const all = []; let from = 0;
+  for (;;) {
+    const { data, error } = await sb.from(T[tbl]).select('*').order('id').range(from, from + 999);
+    if (error) throw error; all.push(...data); if (data.length < 1000) break; from += 1000;
+  }
+  return all;
+}
+async function pullAndMerge() {
+  setSync('Chargement…', 'wait');
+  try {
+    const [bs, ss, se, st] = await Promise.all([pullAll('books'), pullAll('series'), pullAll('sessions'), sb.from(T.settings).select('goal').maybeSingle()]);
+    if (st.error) throw st.error;
+    const cloud = { books: bs.map(r => fromRow(r, 'books')), series: ss.map(r => fromRow(r, 'series')), sessions: se.map(r => fromRow(r, 'sessions')) };
+    const snap = tbl => new Map(cloud[tbl].map(x => [x.id, JSON.stringify(toRow(x, tbl))]));
+    const empty = !cloud.books.length && !cloud.series.length;
+    if (empty) {
+      synced = { books: new Map(), series: new Map(), sessions: new Map() };
+      if (state.books.length && (state.uid || confirm(`Envoyer les ${state.books.length} livres présents sur cet appareil vers ton compte ?`))) { state.dirty = true; }
+      else { state = { books: [], series: [], sessions: [], goal: state.goal }; }
+    } else if (state.dirty && state.uid === cloudUser.id) {
+      synced = { books: snap('books'), series: snap('series'), sessions: snap('sessions') }; // modifications locales non envoyées : elles priment
+    } else {
+      state.books = cloud.books; state.series = cloud.series; state.sessions = cloud.sessions;
+      if (st.data && st.data.goal && st.data.goal.year) state.goal = st.data.goal;
+      synced = { books: snap('books'), series: snap('series'), sessions: snap('sessions') };
+      state.dirty = false;
+    }
+    syncedGoal = st.data && st.data.goal ? JSON.stringify(st.data.goal) : '';
+    state.uid = cloudUser.id;
+    if (state.dirty) await doPush(); else { writeCache(); setSync('☁ Synchronisé', 'ok'); }
+  } catch (e) {
+    console.error(e); state.uid = state.uid || cloudUser.id; setSync('⚠ Hors ligne : données locales', 'err');
+  }
+}
+
+/* ---------- Envoi des modifications ---------- */
+let pushing = false, pushAgain = false, pushT;
+window.cloudPush = function () {
+  if (!sb || !cloudUser) return;
+  clearTimeout(pushT); setSync('Modifications en attente…', 'wait'); pushT = setTimeout(doPush, 1200);
+};
+async function pushTable(tbl) {
+  const arr = state[tbl], prev = synced[tbl], cur = new Map(), up = [];
+  for (const x of arr) { const row = toRow(x, tbl), s = JSON.stringify(row); cur.set(x.id, s); if (prev.get(x.id) !== s) up.push(row); }
+  const del = [...prev.keys()].filter(id => !cur.has(id));
+  for (let i = 0; i < up.length; i += 400) {
+    const chunk = up.slice(i, i + 400).map(r => ({ ...r, user_id: cloudUser.id }));
+    const { error } = await sb.from(T[tbl]).upsert(chunk, { onConflict: 'user_id,id' });
+    if (error) {
+      if (!error.code) throw error;              // réseau : on réessaiera
+      for (const r of chunk) {                   // donnée refusée : on isole la ligne fautive
+        const e = (await sb.from(T[tbl]).upsert(r, { onConflict: 'user_id,id' })).error;
+        if (e) { if (!e.code) throw e; badRows++; console.warn('Ligne refusée', tbl, r.id, e.message); cur.delete(r.id); }
+      }
+    }
+  }
+  for (let i = 0; i < del.length; i += 150) {
+    const { error } = await sb.from(T[tbl]).delete().in('id', del.slice(i, i + 150)); if (error) throw error;
+  }
+  synced[tbl] = cur;
+}
+async function doPush() {
+  if (!sb || !cloudUser) return;
+  if (pushing) { pushAgain = true; return; }
+  pushing = true; badRows = 0; const ver = saveVer;
+  try {
+    setSync('Synchronisation…', 'wait');
+    for (const t of ['series', 'books', 'sessions']) await pushTable(t);
+    const g = JSON.stringify(state.goal);
+    if (g !== syncedGoal) { const { error } = await sb.from(T.settings).upsert({ user_id: cloudUser.id, goal: state.goal }, { onConflict: 'user_id' }); if (error) throw error; syncedGoal = g; }
+    if (ver === saveVer) { state.dirty = false; writeCache(); }
+    setSync(badRows ? `⚠ ${badRows} fiche(s) refusée(s)` : '☁ Synchronisé', badRows ? 'err' : 'ok');
+  } catch (e) {
+    console.warn('Synchro échouée', e); setSync('⚠ Hors ligne : modifications gardées sur l’appareil', 'err'); setTimeout(doPush, 30000);
+  } finally {
+    pushing = false; if (pushAgain) { pushAgain = false; doPush(); }
+  }
+}
+
+/* ---------- Bloc « Compte » des réglages ---------- */
+function accountHTML() {
+  if (!cloudOn || !cloudUser) return '<h2>Compte</h2><p class="mut">Mode local : les données restent sur cet appareil. Renseigne <b>config.js</b> (voir le README) pour activer le compte et la synchronisation.</p>';
+  return `<h2>Compte</h2><p class="mut">Connectée : ${esc(cloudUser.email)}</p><div class="row"><button class="ghost" id="so">Se déconnecter</button><button class="ghost" id="rs">Tout renvoyer vers le cloud</button></div>`;
+}
+function bindAccount() {
+  const so = $('#so'); if (so) so.onclick = async () => {
+    await doPush(); if (state.dirty && !confirm('Des modifications ne sont pas encore synchronisées. Se déconnecter quand même ?')) return;
+    await sb.auth.signOut();
+  };
+  const rs = $('#rs'); if (rs) rs.onclick = () => { synced = { books: new Map(), series: new Map(), sessions: new Map() }; syncedGoal = ''; doPush(); toast('Renvoi en cours…'); };
+}
