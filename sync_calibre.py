@@ -98,7 +98,7 @@ formats = groupe('select book, lower(format) from data')
 chemins = dict(q.execute('select id, path from books'))
 commentaires = dict(q.execute('select book, text from comments'))
 calibre = []
-for bid, titre, idx, pub in q.execute('select id, title, series_index, pubdate from books order by id').fetchall():
+for bid, titre, idx, pub, ajoute in q.execute('select id, title, series_index, pubdate, timestamp from books order by id').fetchall():
     ids = idents.get(bid, [])
     isbn = re.sub(r'[^0-9Xx]', '', next((i.split(':', 1)[1] for i in ids if i.lower().startswith('isbn:')), ''))
     if len(isbn) not in (10, 13): isbn = ''
@@ -108,7 +108,7 @@ for bid, titre, idx, pub in q.execute('select id, title, series_index, pubdate f
                     'series': sname, 'tome': int(idx) if sname and idx and float(idx) == int(idx) and int(idx) > 0 else None,
                     'publisher': editeurs.get(bid), 'rating': (notes.get(bid) / 2) if notes.get(bid) else None,
                     'pubdate': None if date.startswith('0101') else (date or None),
-                    'tl': tags.get(bid, []), 'fm': formats.get(bid, []), 'path': chemins.get(bid), 'comment': commentaires.get(bid)})
+                    'tl': tags.get(bid, []), 'fm': formats.get(bid, []), 'added': (ajoute or '')[:10] if (ajoute or '')[:4] > '1990' else None, 'path': chemins.get(bid), 'comment': commentaires.get(bid)})
 con.close(); shutil.rmtree(tmp, ignore_errors=True)
 print(len(calibre), 'livres dans Calibre')
 
@@ -154,7 +154,7 @@ for c in calibre:
     if b is None:
         nouveaux.append({'id': uid(), 'calibre_id': c['cid'], 'title': c['title'], 'authors': c['authors'], 'series_id': serie_id(c['series']),
                          'tome': c['tome'], 'isbn': c['isbn'] or None, 'status': 'toread', 'rating': c['rating'], 'publisher': c['publisher'],
-                         'pubdate': c['pubdate'], 'extra': {'format': 'Ebook'}, 'tags': tags_new, 'kind': type_livre(', '.join(c['tl']), c['publisher'], c['fm'])})
+                         'pubdate': c['pubdate'], 'extra': dict({'format': 'Ebook'}, **({'added': c['added']} if c['added'] else {})), 'tags': tags_new, 'kind': type_livre(', '.join(c['tl']), c['publisher'], c['fm'])})
         continue
     # Calibre l'emporte sur titre / auteurs / série / tome / éditeur ; le site garde tout le reste
     # Lignes de mise à jour : toujours les MÊMES colonnes (sinon l'envoi par lot mettrait des vides)
@@ -165,7 +165,7 @@ for c in calibre:
              'publisher': c['publisher'] or b.get('publisher'),
              'tags': tags_avec_formats(anciens or c['tl'], c['fm']),
              'kind': b.get('kind') or type_livre(', '.join(c['tl']), c['publisher'], c['fm']),
-             'extra': {k: v for k, v in dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'})).items() if k != 'removed'}}
+             'extra': {k: v for k, v in dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'}), **({'added': c['added']} if c['added'] else {})).items() if k != 'removed'}}
     if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'tags', 'kind', 'extra')):
         maj.append(ligne)
 

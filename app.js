@@ -369,6 +369,13 @@ function vLibrary() {
   } else view.querySelectorAll('[data-id]').forEach(b => b.onclick = () => editBook(state.books.find(x => x.id === b.dataset.id)));
 }
 
+function addedPerDay() {
+  const m = {};
+  for (const b of state.books) { const d = ((b.extra && b.extra.added) || (b.addedAt || '')).slice(0, 10); if (d.length === 10) m[d] = (m[d] || 0) + 1; }
+  const days = Object.keys(m).sort().reverse().slice(0, 14); if (!days.length) return '<p class="mut">Aucune date d’ajout pour l’instant (lance la synchro Calibre).</p>';
+  const mx = Math.max(...days.map(d => m[d])), fr = d => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4);
+  return days.map(d => `<div class="card" style="display:flex;align-items:center;gap:10px"><span style="width:92px">${fr(d)}</span><div style="flex:1;background:var(--line,#2a3350);border-radius:6px;height:10px"><div style="width:${Math.max(3, m[d] / mx * 100)}%;height:10px;border-radius:6px;background:var(--accent,#e85d9a)"></div></div><b>${m[d]}</b></div>`).join('') + `<p class="mut">${days.reduce((n, d) => n + m[d], 0)} livre(s) sur ces ${days.length} jour(s) · ${state.books.length} au total</p>`;
+}
 function vHome() {
   const yr = state.goal.year, owned = state.books.filter(b => b.status !== 'wish');
   const readY = owned.filter(b => b.status === 'read' && (b.endDate || '').startsWith(String(yr))).length;
@@ -389,6 +396,7 @@ function vHome() {
     <h2>En cours</h2>${cur.map(b => { const p = b.pages ? Math.min(100, Math.round((b.page || 0) / b.pages * 100)) : 0; return `<div class="card" data-go="tracking" style="cursor:pointer"><b>${esc(b.title)}</b> <span class="mut">${esc(b.authors || '')}</span><div class="bar"><i style="width:${p}%"></i></div><div class="mut">${b.page || 0}${b.pages ? ' / ' + b.pages + ' p. (' + p + ' %)' : ' p.'}</div></div>`; }).join('') || '<p class="mut">Aucune lecture en cours.</p>'}
     <h2>Prochaines sorties</h2>${soon.map(f => `<div class="card" data-go="releases" style="cursor:pointer"><b>${esc(f.name)}</b> · T${f.tome} <span class="chip soon">${f.date}</span></div>`).join('') || '<p class="mut">Aucune sortie connue. Lance « Vérifier » dans Sorties.</p>'}
     <h2>Séries à compléter</h2>${worst.map(r => `<div class="card" data-go="series" style="cursor:pointer"><b>${esc(r.s.name)}</b> <span class="mut">${r.miss.length} manquant(s)</span><div class="chips">${r.miss.slice(0, 20).map(n => `<span class="chip miss">T${n}</span>`).join('')}${r.miss.length > 20 ? '<span class="chip">…</span>' : ''}</div></div>`).join('') || '<p class="mut">Aucun tome manquant 🎉</p>'}
+    <h2>Ajouts par jour</h2>${addedPerDay()}
     <h2>Derniers ajouts</h2><div class="hscroll">${last.map(b => `<div class="book" data-id="${b.id}">${cover(b)}<div class="t">${esc(b.title)}</div></div>`).join('') || '<p class="mut">Rien pour l’instant.</p>'}</div>`;
   view.querySelectorAll('[data-go]').forEach(e => e.onclick = () => { tab = e.dataset.go; render(); window.scrollTo(0, 0); });
   view.querySelectorAll('[data-id]').forEach(e => e.onclick = () => editBook(state.books.find(x => x.id === e.dataset.id)));
