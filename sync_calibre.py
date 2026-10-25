@@ -113,7 +113,12 @@ print(len(calibre), 'livres dans Calibre')
 # ---------- Supabase : état actuel ----------
 series_en_ligne = lire('ml_series', 'id,name')
 par_serie = {skey(s['name']): s['id'] for s in series_en_ligne}
-en_ligne = lire('ml_books', 'id,calibre_id,title,authors,isbn,series_id,tome,publisher,tags,kind')
+try:
+    en_ligne = lire('ml_books', 'id,calibre_id,title,authors,isbn,series_id,tome,publisher,tags,kind,extra')
+except SystemExit as e:
+    if 'extra' in str(e):
+        sys.exit("La colonne « extra » manque dans Supabase. Dans SQL Editor, lance :\n  alter table ml_books add column if not exists extra jsonb not null default '{}'::jsonb;\npuis relance la synchro.")
+    raise
 print(len(en_ligne), 'livres déjà en ligne')
 par_cid = {b['calibre_id']: b for b in en_ligne if b.get('calibre_id')}
 libres_isbn, libres_titre = {}, {}      # fiches pas encore reliées à un livre Calibre
@@ -147,7 +152,7 @@ for c in calibre:
     if b is None:
         nouveaux.append({'id': uid(), 'calibre_id': c['cid'], 'title': c['title'], 'authors': c['authors'], 'series_id': serie_id(c['series']),
                          'tome': c['tome'], 'isbn': c['isbn'] or None, 'status': 'toread', 'rating': c['rating'], 'publisher': c['publisher'],
-                         'pubdate': c['pubdate'], 'tags': tags_new, 'kind': type_livre(', '.join(c['tl']), c['publisher'], c['fm'])})
+                         'pubdate': c['pubdate'], 'extra': {'format': 'Ebook'}, 'tags': tags_new, 'kind': type_livre(', '.join(c['tl']), c['publisher'], c['fm'])})
         continue
     # Calibre l'emporte sur titre / auteurs / série / tome / éditeur ; le site garde tout le reste
     # Lignes de mise à jour : toujours les MÊMES colonnes (sinon l'envoi par lot mettrait des vides)
@@ -157,8 +162,9 @@ for c in calibre:
              'tome': c['tome'] if (c['series'] and c['tome']) else b.get('tome'),
              'publisher': c['publisher'] or b.get('publisher'),
              'tags': tags_avec_formats(anciens or c['tl'], c['fm']),
-             'kind': b.get('kind') or type_livre(', '.join(c['tl']), c['publisher'], c['fm'])}
-    if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'tags', 'kind')):
+             'kind': b.get('kind') or type_livre(', '.join(c['tl']), c['publisher'], c['fm']),
+             'extra': dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'}))}
+    if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'tags', 'kind', 'extra')):
         maj.append(ligne)
 
 def envoyer(table, rows, taille=400, upsert=False):
