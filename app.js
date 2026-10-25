@@ -41,7 +41,7 @@ function save() {
   clearTimeout(saveT);
   saveT = setTimeout(() => { writeCache(); if (window.cloudPush) window.cloudPush(); }, 150);
 }
-function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2600); }
+function toast(m, ms = 4000) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, ms); }
 
 /* ---------- Séries, tomes manquants, doublons ---------- */
 let _sm = null;
@@ -982,7 +982,8 @@ function openFiche(id) {
   $('#f-sum').onclick = () => { const bx = $('#f-sumbox'); bx.hidden = !bx.hidden; };
   if (b.summary) $('#f-sumbox').hidden = false;
   $('#f-sync').onclick = async () => {
-    toast('Recherche…');
+    const bt = $('#f-sync'); bt.disabled = true; bt.classList.add('busy'); bt.innerHTML = '<span class="spin">⟳</span> Recherche en cours…';
+    toast('⟳ Recherche en cours (Google, Open Library, BnF)…', 60000);
     let ok = false, err = false; try { ok = await fillBook(b); } catch (e) { err = true; }
     const lim = lastLimited; save(); openFiche(b.id);
     toast(ok ? 'Fiche complétée' + (lim ? ' (Google limité, partiel)' : '') : err ? 'Erreur réseau, réessaie' : lim ? 'Google est limité pour le moment, réessaie plus tard' : 'Rien de nouveau trouvé');

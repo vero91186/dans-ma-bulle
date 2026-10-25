@@ -125,3 +125,7 @@ body.fiche-on{overflow:hidden}
 .fl{flex:none;min-width:84px;background:rgba(229,72,106,.16);color:var(--pri);font-weight:700;font-size:.8rem;border-radius:8px;padding:5px 9px}
 .fr input,.fr select{border:0;background:transparent;padding:6px 4px;min-width:0;flex:1}
 .fcard textarea{width:100%}
+
+.spin{display:inline-block;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+button.busy{opacity:.8;cursor:wait}
