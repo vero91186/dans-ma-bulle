@@ -229,6 +229,8 @@ let layout = 'series'; try { layout = localStorage.getItem('ml_layout') || 'seri
 const GROUPS = { serie: 'Série', auteur: 'Auteur', editeur: 'Éditeur', type: 'Type', annee: 'Année de parution', statut: 'Statut' };
 let groupBy = 'serie'; try { groupBy = localStorage.getItem('ml_group') || 'serie'; } catch (e) {}
 let flt = { fav: false, nocover: false, nosummary: false, noseries: false, dup: false, rated: false }, filterOpen = false;
+let authorF = '', pubF = '';
+const topValues = (get, n) => { const c = new Map(); for (const b of state.books) for (const v of get(b)) if (v) c.set(v, (c.get(v) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]).sort((a, b) => a.localeCompare(b, 'fr')); };
 const FLT = { fav: '♥ Favoris', rated: '★ Notés', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons' };
 const setLayout = l => { layout = l; try { localStorage.setItem('ml_layout', l); } catch (e) {} };
 try { const th = localStorage.getItem('ml_theme'); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
@@ -236,6 +238,7 @@ const SORTS = { serie: 'Série / tome', titre: 'Titre', auteur: 'Auteur', ajout:
 const SK = new WeakMap();
 const skey = b => { let s = SK.get(b); if (s === undefined) { s = norm(b.title + ' ' + b.authors + ' ' + (b.tags || '') + ' ' + (b.isbn || '')); SK.set(b, s); } return s; };
 
+const nActive = () => (filter !== 'all') + (kindF !== 'all') + Object.values(flt).filter(Boolean).length + !!authorF + !!pubF;
 function vLibrary() {
   const dups = dupKeys(), yr = state.goal.year, q = norm(query);
   const sm = new Map(state.series.map(s => [s.id, s.name])), nsm = new Map();
@@ -250,7 +253,7 @@ function vLibrary() {
     lecture: (a, b) => (b.endDate || '').localeCompare(a.endDate || ''),
     note: (a, b) => (b.rating || 0) - (a.rating || 0)
   }[layout === 'series' ? 'serie' : sortBy];
-  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!flt.fav || b.fav) && (!flt.rated || b.rating) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || (skey(b) + ' ' + nsn(b.seriesId)).includes(q))).sort(cmp);
+  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!authorF || norm(b.authors).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (!flt.fav || b.fav) && (!flt.rated || b.rating) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || (skey(b) + ' ' + nsn(b.seriesId)).includes(q))).sort(cmp);
   const pct = Math.min(100, Math.round(readY / (state.goal.target || 1) * 100));
   const shown = list.slice(0, limit);
   const groups = [], gidx = new Map();
@@ -279,13 +282,15 @@ function vLibrary() {
   view.innerHTML = `
     <div class="card"><b>Objectif ${yr}</b> : ${readY} / ${state.goal.target} livres lus<div class="bar"><i style="width:${pct}%"></i></div></div>
     ${dups.size ? `<div class="alert">⚠ ${dups.size} livres en doublon.</div>` : ''}
-    <div class="row"><button class="ghost ${filterOpen ? 'on' : ''}" id="fbtn" style="flex:0;white-space:nowrap">⚲ Filtrer${(filter !== 'all') + (kindF !== 'all') + Object.values(flt).filter(Boolean).length ? ' (' + ((filter !== 'all') + (kindF !== 'all') + Object.values(flt).filter(Boolean).length) + ')' : ''}</button>
+    <div class="row"><button class="ghost ${filterOpen ? 'on' : ''}" id="fbtn" style="flex:0;white-space:nowrap">⚲ Filtrer${nActive() ? ' (' + nActive() + ')' : ''}</button>
       <input id="q" placeholder="Rechercher une série, un titre, un auteur…" value="${esc(query)}" style="flex:3">
       ${layout === 'series' ? `<select id="gb" style="flex:1" title="Regrouper par">${Object.entries(GROUPS).map(([k, l]) => `<option value="${k}" ${groupBy === k ? 'selected' : ''}>Par ${l.toLowerCase()}</option>`).join('')}</select>` : `<select id="so" style="flex:1">${Object.entries(SORTS).map(([k, l]) => `<option value="${k}" ${sortBy === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`}
       <button class="ghost ${layout === 'series' ? 'on' : ''}" data-l="series" style="flex:0" title="Par groupes">▤</button><button class="ghost ${layout === 'grid' ? 'on' : ''}" data-l="grid" style="flex:0" title="Grille">▦</button><button class="ghost ${layout === 'table' ? 'on' : ''}" data-l="table" style="flex:0" title="Tableau">☰</button></div>
     ${filterOpen ? `<div class="card" id="fp"><div class="mut">Statut</div><div class="filters">${[['all', 'Tous'], ['toread', 'À lire'], ['reading', 'En cours'], ['read', 'Lus'], ['wish', 'Souhaits']].map(([k, l]) => `<button class="ghost ${filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
       <div class="mut">Type</div><div class="filters">${[['all', 'Tous types'], ...Object.entries(KINDS), ['none', 'Sans type']].map(([k, l]) => `<button class="ghost ${kindF === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
-      <div class="mut">Autres</div><div class="filters">${Object.entries(FLT).map(([k, l]) => `<button class="ghost ${flt[k] ? 'on' : ''}" data-x="${k}">${l}</button>`).join('')}</div>
+      <div class="row"><div><label>Auteur</label><input id="f-au" list="dl-au" value="${esc(authorF)}" placeholder="Nom de l’auteur"><datalist id="dl-au">${topValues(b => (b.authors || '').split(/\s*[,&]\s*/), 2500).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>
+        <div><label>Éditeur</label><input id="f-pu" list="dl-pu" value="${esc(pubF)}" placeholder="Nom de l’éditeur"><datalist id="dl-pu">${topValues(b => [b.publisher], 800).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div></div>
+      <div class="mut" style="margin-top:8px">Autres</div><div class="filters">${Object.entries(FLT).map(([k, l]) => `<button class="ghost ${flt[k] ? 'on' : ''}" data-x="${k}">${l}</button>`).join('')}</div>
       <button class="ghost" id="fclr">Tout réinitialiser</button></div>` : ''}
     <div class="cnt"><b>${list.length}</b> livre${list.length > 1 ? 's' : ''}</div>
     ${list.length ? body : '<p class="mut">Aucun livre. Appuie sur « Ajouter » ou importe un fichier dans Réglages.</p>'}
@@ -295,7 +300,10 @@ function vLibrary() {
   $('#fbtn').onclick = () => { filterOpen = !filterOpen; vLibrary(); };
   if ($('#gb')) $('#gb').onchange = e => { groupBy = e.target.value; try { localStorage.setItem('ml_group', groupBy); } catch (_) {} limit = 120; vLibrary(); };
   view.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { flt[b.dataset.x] = !flt[b.dataset.x]; limit = 120; vLibrary(); });
-  if ($('#fclr')) $('#fclr').onclick = () => { filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); limit = 120; vLibrary(); };
+  const af = $('#f-au'), pf = $('#f-pu');
+  if (af) { af.oninput = () => { authorF = af.value; limit = 120; clearTimeout(af.t); af.t = setTimeout(() => { vLibrary(); const n = $('#f-au'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 350); }; }
+  if (pf) { pf.oninput = () => { pubF = pf.value; limit = 120; clearTimeout(pf.t); pf.t = setTimeout(() => { vLibrary(); const n = $('#f-pu'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 350); }; }
+  if ($('#fclr')) $('#fclr').onclick = () => { authorF = ''; pubF = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); limit = 120; vLibrary(); };
   if ($('#so')) $('#so').onchange = e => { sortBy = e.target.value; vLibrary(); };
   view.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { setLayout(b.dataset.l); limit = 120; vLibrary(); });
   view.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter = b.dataset.f; limit = 120; vLibrary(); });
