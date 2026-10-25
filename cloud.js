@@ -6,7 +6,7 @@ let sb = null, cloudUser = null, synced = { books: new Map(), series: new Map(),
 
 const T = { books: 'ml_books', series: 'ml_series', sessions: 'ml_sessions', settings: 'ml_settings' }; // tables préfixées : cohabitent avec d'autres appli dans le même projet
 const MAPS = {
-  books: [['id', 'id', 't'], ['title', 'title', 't'], ['authors', 'authors', 't'], ['seriesId', 'series_id', 't'], ['tome', 'tome', 'i'], ['isbn', 'isbn', 't'], ['cover', 'cover', 't'], ['status', 'status', 't'], ['rating', 'rating', 'r'], ['pages', 'pages', 'i'], ['page', 'page', 'i'], ['startDate', 'start_date', 'd'], ['endDate', 'end_date', 'd'], ['publisher', 'publisher', 't'], ['pubdate', 'pubdate', 't'], ['tags', 'tags', 't'], ['review', 'review', 't'], ['summary', 'summary', 't'], ['kind', 'kind', 't'], ['calibreId', 'calibre_id', 'i'], ['fav', 'fav', 'i'], ['loan', 'loan', 't'], ['addedAt', 'added_at', 'ts']],
+  books: [['id', 'id', 't'], ['title', 'title', 't'], ['authors', 'authors', 't'], ['seriesId', 'series_id', 't'], ['tome', 'tome', 'i'], ['isbn', 'isbn', 't'], ['cover', 'cover', 't'], ['status', 'status', 't'], ['rating', 'rating', 'r'], ['pages', 'pages', 'i'], ['page', 'page', 'i'], ['startDate', 'start_date', 'd'], ['endDate', 'end_date', 'd'], ['publisher', 'publisher', 't'], ['pubdate', 'pubdate', 't'], ['tags', 'tags', 't'], ['review', 'review', 't'], ['summary', 'summary', 't'], ['kind', 'kind', 't'], ['calibreId', 'calibre_id', 'i'], ['fav', 'fav', 'i'], ['extra', 'extra', 'o'], ['loan', 'loan', 't'], ['addedAt', 'added_at', 'ts']],
   series: [['id', 'id', 't'], ['name', 'name', 't'], ['total', 'total', 'i'], ['found', 'found', 'j'], ['checkedAt', 'checked_at', 'ts'], ['cover', 'cover', 't']],
   sessions: [['id', 'id', 't'], ['bookId', 'book_id', 't'], ['date', 'day', 'd'], ['pages', 'pages', 'i']]
 };
@@ -20,6 +20,7 @@ function toRow(x, tbl) {
     else if (t === 'd') { const d = new Date(v + 'T00:00:00Z'); v = /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(d) && d.toISOString().slice(0, 10) === v ? v : null; }
     else if (t === 'ts') { const d = new Date(v); v = isNaN(d) ? null : d.toISOString(); }
     else if (t === 'j') v = Array.isArray(v) ? v : [];
+    else if (t === 'o') v = (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
     else v = String(v);
     r[c] = v;
   }
@@ -32,7 +33,7 @@ function fromRow(r, tbl) {
   const o = {};
   for (const [k, c, t] of MAPS[tbl]) {
     let v = r[c];
-    if (v === null || v === undefined) v = (t === 'i' || t === 'r') ? null : t === 'j' ? [] : '';
+    if (v === null || v === undefined) v = (t === 'i' || t === 'r') ? null : t === 'j' ? [] : t === 'o' ? {} : '';
     o[k] = v;
   }
   return o;

@@ -103,3 +103,25 @@ input.tm{width:72px;flex:none;padding:6px}
 #az{position:fixed;right:2px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:1px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:6px 4px;z-index:6;max-height:80vh;overflow:hidden}
 #az a{font-size:.72rem;font-weight:700;color:var(--mut);text-decoration:none;padding:1px 4px;text-align:center}
 #sb{margin-right:26px}
+
+body.fiche-on{overflow:hidden}
+#fiche{position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto}
+.fh{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--bd)}
+.fh .ft{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95rem}
+.fbody{max-width:1100px;margin:auto;padding:12px 14px 40px}
+.ftop{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.fstat{border:1px solid var(--bd);border-radius:12px;padding:14px;text-align:left;font-weight:700;background:var(--card);color:var(--acc)}
+.fstat.read{color:var(--ok)}.fstat.reading{color:#3b82f6}.fstat.wish{color:#8b5cf6}
+.fbox{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:.9rem}
+.fbox input{padding:6px 8px}
+.fcols{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:800px){.fcols{grid-template-columns:260px 1fr}.ftop{grid-template-columns:1fr 1fr}}
+.fcover{aspect-ratio:2/3;background:var(--bd) center/cover;border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;color:var(--mut);max-width:260px}
+.fcard{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px;margin-top:12px}
+.fch{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.85rem;letter-spacing:.04em;color:var(--mut);padding:2px 4px 10px}
+.fa{margin-left:auto;display:flex;gap:6px}
+.fa .ghost{color:var(--pri);border-color:transparent;background:rgba(127,127,127,.12);border-radius:16px;padding:5px 12px}
+.fr{display:flex;align-items:center;gap:8px;background:var(--bg);border-radius:10px;padding:5px 8px;margin-bottom:6px}
+.fl{flex:none;min-width:84px;background:rgba(229,72,106,.16);color:var(--pri);font-weight:700;font-size:.8rem;border-radius:8px;padding:5px 9px}
+.fr input,.fr select{border:0;background:transparent;padding:6px 4px;min-width:0;flex:1}
+.fcard textarea{width:100%}

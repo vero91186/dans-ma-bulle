@@ -807,7 +807,99 @@ async function startScan() {
 }
 function stopScan() { scanning = false; stream?.getTracks().forEach(t => t.stop()); stream = null; }
 
-function editBook(b) {
+function editBook(b) { if (b && b.id) openFiche(b.id); else editBookDialog(b); }
+
+/* ---------- Fiche détaillée (page complète) ---------- */
+const FORMATS = ['Broché', 'Poche', 'Relié', 'Ebook', 'CBZ / CBR', 'PDF', 'Audio'];
+const NEXT_STATUS = { toread: 'reading', reading: 'read', read: 'wish', wish: 'toread' };
+function openFiche(id) {
+  const b = state.books.find(x => x.id === id); if (!b) return;
+  stopScan(); b.extra = b.extra && typeof b.extra === 'object' ? b.extra : {};
+  let el = document.getElementById('fiche');
+  if (!el) { el = document.createElement('div'); el.id = 'fiche'; document.body.appendChild(el); document.body.classList.add('fiche-on'); }
+  const x = b.extra, sr = seriesById(b.seriesId), sw = { toread: 'Non lu', reading: 'En cours', read: 'Lu', wish: 'Souhaité' };
+  const row = (label, inner) => `<div class="fr"><span class="fl">${label}</span>${inner}</div>`;
+  const inp = (k, v, ph, extra = '') => `<input data-f="${k}" value="${esc(v ?? '')}" placeholder="${esc(ph || '')}" ${extra}>`;
+  const ex = (k, ph, lst) => inp('x.' + k, x[k], ph, lst ? `list="dl-${k}"` : '') + (lst ? `<datalist id="dl-${k}">${lst.map(v => `<option value="${esc(v)}">`).join('')}</datalist>` : '');
+  const au = (b.authors || '').split(/\s*[,&]\s*/).filter(Boolean);
+  el.innerHTML = `
+  <div class="fh"><button class="ghost" id="f-back" title="Retour">←</button><b class="ft">${esc(b.title)}</b>
+    <button class="ghost danger" id="f-del" title="Supprimer">🗑</button><button class="primary" id="f-ok" title="Terminer">✓</button></div>
+  <div class="fbody">
+   <div class="ftop">
+     <button class="fstat ${b.status}" id="f-st">${b.status === 'read' ? '✓' : b.status === 'reading' ? '▶' : '−'} ${sw[b.status] || 'Non lu'}</button>
+     <div class="fbox"><b>Lectures</b><div class="mut">${b.endDate ? 'Lu le ' + esc(b.endDate) : b.startDate ? 'Commencé le ' + esc(b.startDate) : 'Aucune lecture'}</div>
+       <div class="row"><input type="date" data-f="startDate" value="${esc(b.startDate || '')}" title="Début"><input type="date" data-f="endDate" value="${esc(b.endDate || '')}" title="Fin"></div></div>
+     <div class="fbox"><b>${b.loan ? 'Prêté à ' + esc(b.loan) : 'Non prêté'}</b>${inp('loan', b.loan, 'Prêté à…')}</div>
+     <div class="fbox"><b>${x.borrowedFrom ? 'Emprunté à ' + esc(x.borrowedFrom) : 'À moi'}</b>${inp('x.borrowedFrom', x.borrowedFrom, 'Emprunté à… (vide = à moi)')}</div>
+   </div>
+   <div class="fcols">
+    <div class="fleft">
+      <div class="fcover" id="f-cv" style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}">${coverOf(b) ? '' : esc(b.title)}</div>
+      <div class="tr"><span class="stars">${[1, 2, 3, 4, 5].map(i => `<i data-star="${i}" class="${(b.rating || 0) >= i ? 'f' : ''}">★</i>`).join('')}</span><button class="fv ${b.fav ? 'on' : ''}" id="f-fav">♥</button></div>
+      <label>Couverture (adresse de l’image)</label>${inp('cover', b.cover, 'https://…')}
+      <div class="fcard"><div class="fch">✎ MÉMO</div><textarea data-f="review" rows="8" placeholder="Impression générale, ressenti…">${esc(b.review || '')}</textarea></div>
+      <label>Page actuelle</label>${inp('page', b.page, '', 'type="number" min="0"')}
+    </div>
+    <div class="fright">
+      <div class="fcard"><div class="fch">ⓘ INFORMATIONS <span class="fa"><button class="ghost" id="f-sync" title="Compléter via ISBN">⟳</button><button class="ghost" id="f-sum">Résumé ›</button></span></div>
+        <div id="f-sumbox" hidden><textarea data-f="summary" rows="6" placeholder="Résumé">${esc(b.summary || '')}</textarea></div>
+        ${row('Titre', inp('title', b.title))}
+        ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
+        ${row('Public', ex('public', 'Public visé'))}
+        ${row('Langue d’origine', ex('lang', 'Français'))}
+        ${row('Format', ex('format', 'Broché, poche, ebook…', FORMATS))}
+        ${row('Édition', ex('edition', 'Collector, nouvelle édition…'))}
+        ${row('Publication', inp('pubdate', b.pubdate, '2025-07-02'))}
+        ${row('Éditeur', inp('publisher', b.publisher))}
+        ${row('Pages', inp('pages', b.pages, '', 'type="number" min="0"'))}
+        ${row('Prix', ex('price', '15,90'))}
+        ${row('ISBN', inp('isbn', b.isbn))}
+        ${row('Étiquettes', inp('tags', b.tags))}
+        <div class="mut" style="text-align:center;font-size:.75rem;margin-top:6px">Sources : Calibre, BnF, Google Books, Open Library</div>
+      </div>
+      <div class="fcard"><div class="fch">👤 AUTEUR <span class="fa"><button class="ghost" id="f-books">Voir ses livres ›</button></span></div>
+        ${row('Auteur(s)', inp('authors', b.authors))}
+        ${row('Illustrateur', ex('illus', 'Illustrateur(s)'))}
+        ${row('Traducteur', ex('trad', 'Traducteur(s)'))}
+      </div>
+      <div class="fcard"><div class="fch">▭ SÉRIE <span class="fa"><button class="ghost" id="f-tomes">Voir les tomes ›</button></span></div>
+        ${row('Série', `<input data-f="series" list="dl-ser" value="${esc(sr?.name || '')}"><datalist id="dl-ser">${state.series.slice(0, 3000).map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>`)}
+        ${row('Tome', inp('tome', b.tome, '', 'type="number" min="1"'))}
+      </div>
+    </div>
+   </div>
+  </div>`;
+  const close2 = () => { el.remove(); document.body.classList.remove('fiche-on'); render(); };
+  const ratingDOM = () => el.querySelectorAll('[data-star]').forEach(i => i.classList.toggle('f', (b.rating || 0) >= +i.dataset.star));
+  el.querySelectorAll('[data-f]').forEach(inpEl => inpEl.onchange = () => {
+    const k = inpEl.dataset.f, v = inpEl.value.trim();
+    if (k.startsWith('x.')) { if (v) b.extra[k.slice(2)] = v; else delete b.extra[k.slice(2)]; }
+    else if (k === 'series') { const sr2 = v ? getOrCreateSeries(v) : null; b.seriesId = sr2?.id || null; }
+    else if (k === 'tome' || k === 'pages' || k === 'page') b[k] = +v || null;
+    else b[k] = v;
+    save();
+    if (['title', 'loan', 'x.borrowedFrom', 'startDate', 'endDate', 'cover', 'series'].includes(k)) { const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; }
+  });
+  el.querySelectorAll('[data-star]').forEach(i => i.onclick = () => { const n = +i.dataset.star; b.rating = b.rating === n ? null : n; save(); ratingDOM(); });
+  $('#f-fav').onclick = e => { b.fav = b.fav ? 0 : 1; save(); e.currentTarget.classList.toggle('on', !!b.fav); };
+  $('#f-st').onclick = () => { b.status = NEXT_STATUS[b.status] || 'toread'; const t = new Date().toISOString().slice(0, 10); if (b.status === 'reading' && !b.startDate) b.startDate = t; if (b.status === 'read' && !b.endDate) b.endDate = t; save(); const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; };
+  $('#f-sum').onclick = () => { const bx = $('#f-sumbox'); bx.hidden = !bx.hidden; };
+  if (b.summary) $('#f-sumbox').hidden = false;
+  $('#f-sync').onclick = async () => {
+    if (!b.isbn) return toast('Renseigne d’abord l’ISBN'); toast('Recherche…');
+    const r = await lookupISBN(b.isbn); if (!r) return toast('Rien trouvé pour cet ISBN');
+    if (!b.cover && r.cover) b.cover = r.cover; if (!b.authors && r.authors) b.authors = r.authors; if (!b.pages && r.pages) b.pages = +r.pages;
+    if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (!b.summary && r.summary) b.summary = r.summary;
+    save(); openFiche(b.id); toast('Fiche complétée');
+  };
+  $('#f-books').onclick = () => { authorF = au[0] || ''; pubF = ''; query = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); el.remove(); document.body.classList.remove('fiche-on'); tab = 'library'; render(); };
+  $('#f-tomes').onclick = () => { if (!sr) return toast('Ce livre n’a pas de série'); query = sr.name; authorF = ''; pubF = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); el.remove(); document.body.classList.remove('fiche-on'); tab = 'library'; render(); };
+  $('#f-back').onclick = close2; $('#f-ok').onclick = () => { close2(); toast('Enregistré'); };
+  $('#f-del').onclick = () => { if (confirm('Supprimer ce livre ?')) { state.books = state.books.filter(z => z.id !== b.id); state.sessions = state.sessions.filter(z => z.bookId !== b.id); save(); close2(); } };
+}
+
+function editBookDialog(b) {
   stopScan(); const isNew = !b.id; const s = seriesById(b.seriesId);
   const dup = isNew && b.isbn ? findDuplicate(b) : null;
   open(`<h2 style="margin-top:0">${isNew ? 'Nouveau livre' : 'Modifier'}</h2>
