@@ -254,7 +254,10 @@ function detectKinds() {
 let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date().getFullYear();
 function render() {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  ({ classify: vClassify, home: vHome, library: vLibrary, tracking: vTracking, series: vSeries, releases: vReleases, settings: vSettings })[tab]();
+  ({ classify: vClassify, home: vHome, library: vLibrary, tracking: vTracking, series: vSeries, releases: vReleases, settings: vSettings, stats: vStats, check: vCheck })[tab]();
+  if (tab === 'home' && typeof homeExtras === 'function') homeExtras();
+  if (tab === 'settings' && typeof settingsExtras === 'function') settingsExtras();
+  if (typeof selBar === 'function') selBar();
 }
 const coverOf = b => b.cover || seriesById(b.seriesId)?.cover || '';
 function cover(b) { const c = coverOf(b); return `<div class="cv" style="${c ? `background-image:url('${esc(c)}')` : ''}">${c ? '' : esc(b.title)}</div>`; }
@@ -320,7 +323,7 @@ function vLibrary() {
     <div class="row"><button class="ghost ${filterOpen ? 'on' : ''}" id="fbtn" style="flex:0;white-space:nowrap">⚲ Filtrer${nActive() ? ' (' + nActive() + ')' : ''}</button>
       <input id="q" placeholder="Rechercher une série, un titre, un auteur…" value="${esc(query)}" style="flex:3">
       ${layout === 'series' ? `<select id="gb" style="flex:1" title="Regrouper par">${Object.entries(GROUPS).map(([k, l]) => `<option value="${k}" ${groupBy === k ? 'selected' : ''}>Par ${l.toLowerCase()}</option>`).join('')}</select>` : `<select id="so" style="flex:1">${Object.entries(SORTS).map(([k, l]) => `<option value="${k}" ${sortBy === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`}
-      <button class="ghost ${layout === 'series' ? 'on' : ''}" data-l="series" style="flex:0" title="Par groupes">▤</button><button class="ghost ${layout === 'grid' ? 'on' : ''}" data-l="grid" style="flex:0" title="Grille">▦</button><button class="ghost ${layout === 'table' ? 'on' : ''}" data-l="table" style="flex:0" title="Tableau">☰</button></div>
+      <button class="ghost ${selMode ? 'on' : ''}" id="selb" style="flex:0" title="Sélection multiple">☑</button><button class="ghost ${layout === 'series' ? 'on' : ''}" data-l="series" style="flex:0" title="Par groupes">▤</button><button class="ghost ${layout === 'grid' ? 'on' : ''}" data-l="grid" style="flex:0" title="Grille">▦</button><button class="ghost ${layout === 'table' ? 'on' : ''}" data-l="table" style="flex:0" title="Tableau">☰</button></div>
     ${filterOpen ? `<div class="card" id="fp"><div class="mut">Statut</div><div class="filters">${[['all', 'Tous'], ['toread', 'À lire'], ['reading', 'En cours'], ['read', 'Lus'], ['wish', 'Souhaits']].map(([k, l]) => `<button class="ghost ${filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
       <div class="mut">Type</div><div class="filters">${[['all', 'Tous types'], ...Object.entries(KINDS), ['none', 'Sans type']].map(([k, l]) => `<button class="ghost ${kindF === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
       <div class="row"><div><label>Auteur</label><input id="f-au" list="dl-au" value="${esc(authorF)}" placeholder="Nom de l’auteur"><datalist id="dl-au">${topValues(b => (b.authors || '').split(/\s*[,&]\s*/), 2500).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>
@@ -330,6 +333,7 @@ function vLibrary() {
     <div class="cnt"><b>${list.length}</b> livre${list.length > 1 ? 's' : ''}${list.length && list.length < state.books.length ? ` · <a href="#" id="fenr">⟳ Compléter ces ${list.length} livres</a>` : ''}</div><div id="fenp" class="mut" style="text-align:center"></div>
     ${list.length ? body : '<p class="mut">Aucun livre. Appuie sur « Ajouter » ou importe un fichier dans Réglages.</p>'}
     ${list.length > shownCount ? `<button class="ghost" id="more" style="margin:12px 0;width:100%">Afficher plus (${list.length - shownCount})</button>` : ''}`;
+  selList = list; $('#selb').onclick = () => { selMode = !selMode; if (!selMode) sel.clear(); vLibrary(); selBar(); };
   const mo = $('#more');  // (more : voir ci-dessous) if (mo) mo.onclick = () => { limit += 120; vLibrary(); };
   $('#q').oninput = e => { query = e.target.value; limit = 120; const p = e.target.selectionStart; vLibrary(); const i = $('#q'); i.focus(); i.setSelectionRange(p, p); };
   if ($('#fenr')) $('#fenr').onclick = async e => { e.preventDefault(); if (list.length > 150 && !confirm(`Compléter ${list.length} livres peut prendre longtemps. Continuer ?`)) return; await enrichBooks(list, $('#fenp')); };
@@ -349,6 +353,7 @@ function vLibrary() {
     if (sb) sb.onclick = e => {
       const t = e.target, tl = t.closest('.t2'); if (!tl) return;
       const b = state.books.find(x => x.id === tl.dataset.id); if (!b) return;
+      if (selMode) return toggleSel(b);
       const star = t.closest('[data-star]'), act = t.closest('[data-act]');
       if (star) {
         const n = +star.dataset.star; b.rating = (b.rating === n) ? null : n; save();
@@ -366,7 +371,8 @@ function vLibrary() {
       if (need > limit) { limit = need; vLibrary(); }
       const el = document.querySelector(`.grp[data-grp="${L}"]`); if (el) el.scrollIntoView({ block: 'start' });
     });
-  } else view.querySelectorAll('[data-id]').forEach(b => b.onclick = () => editBook(state.books.find(x => x.id === b.dataset.id)));
+  } else view.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const bk = state.books.find(x => x.id === b.dataset.id); selMode ? toggleSel(bk) : editBook(bk); });
+  paintSel();
 }
 
 function provenance(b) {

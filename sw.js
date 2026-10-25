@@ -1,6 +1,6 @@
-const CACHE = 'meslivres-v31';
+const CACHE = 'meslivres-v32';
 const COVERS = 'couvertures';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'cloud.js', 'config.js', 'manifest.webmanifest', 'icon.svg'];
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'extras.js', 'cloud.js', 'config.js', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE && x !== COVERS).map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {
