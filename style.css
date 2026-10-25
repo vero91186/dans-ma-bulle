@@ -161,3 +161,5 @@ button.busy{opacity:.8;cursor:wait}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
 .hb{display:flex;align-items:center;gap:10px;margin:6px 0}.hl{width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}
 .ht{flex:1;height:10px;background:var(--bd);border-radius:6px}.ht i{display:block;height:100%;background:var(--pri);border-radius:6px}
+.alert button.ghost{color:#6b3f00;background:#fff;border:1px solid #c9a46a;font-weight:600}
+.alert button.ghost:hover{background:#ffe9c4}
