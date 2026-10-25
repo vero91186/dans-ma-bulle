@@ -78,6 +78,8 @@ function homeExtras() {
   const nWish = state.books.filter(b => b.status === 'wish' && !isHidden(b)).length;
   if (nWish) h += `<div class="alert" data-go="shop" style="cursor:pointer">🛒 <b>${nWish}</b> livre(s) dans ta wishlist → liste de courses</div>`;
   if (chk) h += `<div class="alert" data-go="check" style="cursor:pointer">🔎 <b>${chk}</b> fiche(s) à vérifier (sans couverture, résumé ou année) → ouvrir</div>`;
+  const nAl = almostList().length;
+  h += `<div class="shortcuts"><button class="ghost" data-go="pick">🎲 Que lire ensuite ?</button><button class="ghost" data-go="almost">🎯 Presque finies${nAl ? ' (' + nAl + ')' : ''}</button><button class="ghost" data-go="wrap">🎁 Bilan ${new Date().getFullYear()}</button></div>`;
   h += resumeHTML();
   if (!h) return;
   view.insertAdjacentHTML('afterbegin', h);
@@ -164,6 +166,7 @@ function vStats() {
   const st = count(books, b => STATUS[b.status]);
   const bars = (arr, m) => arr.map(([n, c]) => `<div class="hb"><span class="hl" title="${esc(n)}">${esc(n)}</span><div class="ht"><i style="width:${Math.max(3, c / m * 100)}%"></i></div><b>${c}</b></div>`).join('') || '<p class="mut">Pas encore de données.</p>';
   view.innerHTML = `<div class="row"><button class="ghost" id="sy-p" style="flex:0">◀</button><h2 style="text-align:center;margin:0">Statistiques ${Y}</h2><button class="ghost" id="sy-n" style="flex:0">▶</button></div>
+    <div class="row"><button class="ghost" id="sy-wrap">🎁 Bilan de l’année ${Y}</button></div>
     <div class="tiles"><div class="tile"><b>${readY.length}</b><span>lus en ${Y}</span></div><div class="tile"><b>${pages.reduce((a, b) => a + b, 0)}</b><span>pages lues</span></div><div class="tile"><b>${books.length}</b><span>livres au total</span></div><div class="tile"><b>${state.series.filter(s => hasBooks(s.id)).length}</b><span>séries</span></div></div>
     <h2>Livres lus par mois</h2><div class="card"><div class="mchart">${months.map((n, i) => `<div class="mc"><span class="mv">${n || ''}</span><div class="mb" style="height:${n / mx * 100}%" title="${MN[i]} : ${n} livre(s), ${pages[i]} p."></div><span class="ml">${MN[i]}</span></div>`).join('')}</div></div>
     <h2>Répartition par genre</h2><div class="card donutrow"><div class="donut" style="background:conic-gradient(${conic || '#8892a6 0 100%'})"><span>${books.length}</span></div><div>${kinds.map(([n, c], i) => `<div><i class="dot" style="background:${COL[i % COL.length]}"></i>${esc(n)} <b>${c}</b> <span class="mut">${Math.round(c / kTot * 100)} %</span></div>`).join('')}</div></div>
@@ -172,6 +175,7 @@ function vStats() {
     <h2>Éditeurs</h2><div class="card">${bars(topPub, topPub[0]?.[1] || 1)}</div>
     <h2>Lus par année</h2><div class="card">${bars(years.slice(-8), ymx)}</div>
     <h2>Statuts</h2><div class="card">${bars(st, st[0]?.[1] || 1)}</div>`;
+  $('#sy-wrap').onclick = () => { wrapY = stY; tab = 'wrap'; render(); };
   $('#sy-p').onclick = () => { stY--; vStats(); }; $('#sy-n').onclick = () => { stY++; vStats(); };
 }
 
@@ -413,4 +417,103 @@ function resumeHTML() {
   }
   rows.sort((a, b) => b.last.localeCompare(a.last)); const top = rows.slice(0, 6); if (!top.length) return '';
   return `<h2>Reprendre où j’en étais</h2>` + top.map(({ s, p }) => `<div class="card" ${p.nextBook ? `data-resume="${p.nextBook.id}"` : `data-go="series"`} style="cursor:pointer"><b>${esc(s.name)}</b> <span class="mut">dernier lu : T${p.lastRead}</span><div>${p.next ? `→ prochain : <b>T${p.next}</b>` : `→ <b>T${p.nextMissing}</b> <span class="mut">pas encore possédé</span>`}</div></div>`).join('');
+}
+
+/* ---------- Séries presque terminées ---------- */
+function almostList() {
+  const out = [];
+  for (const s of state.series) {
+    const bs = seriesBooks().get(s.id); if (!bs) continue;
+    const p = seriesProgress(s); if (p.own < 2) continue;
+    const wished = new Set(bs.filter(b => b.status === 'wish').map(b => +b.tome));
+    const miss = missingTomes(s); if (!miss.length || miss.length > 2) continue;
+    const up = upcoming(s).filter(f => f.future).map(f => f.tome);
+    const real = miss.filter(n => !up.includes(n));
+    if (!real.length) continue;
+    out.push({ s, p, miss: real, wished: real.filter(n => wished.has(n)), known: !!s.total });
+  }
+  return out.sort((a, b) => a.miss.length - b.miss.length || b.p.own - a.p.own || a.s.name.localeCompare(b.s.name, 'fr'));
+}
+function vAlmost() {
+  const list = almostList();
+  view.innerHTML = `<div class="row"><h2 style="flex:3">🎯 Séries presque terminées (${list.length})</h2><button class="ghost" id="al-back" style="flex:0;white-space:nowrap">← Retour</button></div>
+    <p class="mut">Séries où il ne manque que 1 ou 2 tomes : les plus faciles à compléter d’abord.${list.some(x => !x.known) ? ' Quand le nombre total de tomes est inconnu, le site se base sur le dernier tome que tu possèdes.' : ''}</p>
+    ${list.map(({ s, p, miss, wished, known }) => `<div class="card" data-s="${s.id}"><b>${esc(s.name)}</b> <span class="mut">${p.own}/${p.max} tomes${known ? '' : ' (total inconnu)'}</span>
+      <div class="chips">${miss.map(n => `<span class="chip miss">T${n}${wished.includes(n) ? ' ♡' : ''}</span>`).join('')}</div>
+      <div class="row" style="margin-top:8px">${miss.length > wished.length ? `<button class="ghost" data-wish="${s.id}">♡ Ajouter à la wishlist</button>` : '<span class="mut">déjà dans ta wishlist ♡</span>'}<button class="ghost" data-edit="${s.id}">Ouvrir la série</button></div></div>`).join('') || '<p class="mut">Aucune série n’est à 1 ou 2 tomes d’être complète pour l’instant.</p>'}`;
+  $('#al-back').onclick = () => { tab = 'home'; render(); };
+  view.querySelectorAll('[data-wish]').forEach(b => b.onclick = () => { wishMissing(seriesById(b.dataset.wish)); });
+  view.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editSeries(seriesById(b.dataset.edit)));
+}
+
+/* ---------- Que lire ensuite ? ---------- */
+let pickKind = 'all', pickMood = 'any', pickId = null, pickSkip = new Set();
+function pickCandidates() {
+  const sb = seriesBooks();
+  let c = state.books.filter(b => b.status === 'toread' && !isHidden(b) && !(b.extra && b.extra.removed) && (pickKind === 'all' || b.kind === pickKind));
+  const started = s => (sb.get(s) || []).some(x => x.status === 'read' || x.status === 'reading');
+  if (pickMood === 'next') c = c.filter(b => b.seriesId && started(b.seriesId) && seriesProgress(seriesById(b.seriesId)).nextBook === b);
+  else if (pickMood === 'new') c = c.filter(b => !b.seriesId ? true : !started(b.seriesId) && (!b.tome || b.tome <= 1 || b.tome === Math.min(...(sb.get(b.seriesId) || []).filter(x => x.tome && x.status !== 'wish').map(x => +x.tome))));
+  else if (pickMood === 'short') c = c.filter(b => b.pages ? b.pages <= 250 : false);
+  return c;
+}
+function vPick() {
+  const cands = pickCandidates(), pool = cands.filter(b => !pickSkip.has(b.id));
+  let b = pickId && pool.find(x => x.id === pickId); if (!b && pool.length) { b = pool[Math.floor(Math.random() * pool.length)]; pickId = b.id; }
+  const moods = { any: 'Au hasard', next: 'Suite d’une série en cours', new: 'Découverte', short: 'Court (≤ 250 p.)' };
+  view.innerHTML = `<div class="row"><h2 style="flex:3">🎲 Que lire ensuite ?</h2><button class="ghost" id="pk-back" style="flex:0;white-space:nowrap">← Retour</button></div>
+    <div class="mut">Humeur</div><div class="filters">${Object.entries(moods).map(([k, l]) => `<button class="ghost ${pickMood === k ? 'on' : ''}" data-mood="${k}">${l}</button>`).join('')}</div>
+    <div class="mut">Genre</div><div class="filters">${[['all', 'Tous'], ...Object.entries(KINDS)].map(([k, l]) => `<button class="ghost ${pickKind === k ? 'on' : ''}" data-pk="${k}">${l}</button>`).join('')}</div>
+    <p class="mut">${cands.length} livre(s) non lu(s) correspondent.</p>
+    ${b ? `<div class="card pkc"><div class="pkcv" style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}"></div>
+      <div style="flex:1;min-width:0"><h2 style="margin:0">${esc(b.title)}</h2><div class="mut">${esc(authorsText(b))}${seriesById(b.seriesId) ? ' · ' + esc(seriesById(b.seriesId).name) : ''}${b.tome ? ' T' + b.tome : ''}${b.pages ? ' · ' + b.pages + ' p.' : ''}${b.kind ? ' · ' + KINDS[b.kind] : ''}</div>
+      <p style="max-height:9em;overflow:auto">${esc((b.summary || 'Pas de résumé.').slice(0, 700))}</p>
+      <div class="row"><button class="primary" id="pk-go">📖 Je le commence</button><button class="ghost" id="pk-open">Ouvrir la fiche</button><button class="ghost" id="pk-next">🎲 Un autre</button></div></div></div>` : '<p>Rien à proposer avec ces choix. Essaie une autre humeur ou un autre genre.</p>'}`;
+  $('#pk-back').onclick = () => { tab = 'home'; render(); };
+  view.querySelectorAll('[data-mood]').forEach(x => x.onclick = () => { pickMood = x.dataset.mood; pickId = null; pickSkip.clear(); vPick(); });
+  view.querySelectorAll('[data-pk]').forEach(x => x.onclick = () => { pickKind = x.dataset.pk; pickId = null; pickSkip.clear(); vPick(); });
+  if (b) {
+    $('#pk-next').onclick = () => { pickSkip.add(b.id); if (pickSkip.size >= cands.length) pickSkip.clear(); pickId = null; vPick(); };
+    $('#pk-open').onclick = () => editBook(b);
+    $('#pk-go').onclick = () => { b.status = 'reading'; b.startDate = b.startDate || new Date().toISOString().slice(0, 10); save(); toast('Bonne lecture ! Il est « En cours »'); pickId = null; tab = 'tracking'; render(); };
+  }
+}
+
+/* ---------- Bilan de l'année ---------- */
+let wrapY = new Date().getFullYear();
+function wrapData(Y) {
+  const read = state.books.filter(b => b.status === 'read' && !isHidden(b) && (b.endDate || '').startsWith(String(Y)));
+  const pages = read.reduce((a, b) => a + (b.pages || 0), 0), months = Array(12).fill(0); read.forEach(b => { const i = +b.endDate.slice(5, 7) - 1; if (i >= 0) months[i]++; });
+  const cnt = (f) => { const m = new Map(); read.forEach(b => { const v = f(b); if (v) m.set(v, (m.get(v) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1]); };
+  const MN = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const bm = months.indexOf(Math.max(...months));
+  const longest = read.filter(b => b.pages).sort((a, b) => b.pages - a.pages)[0];
+  const sers = new Set(read.filter(b => b.seriesId).map(b => b.seriesId));
+  const done = [...sers].filter(id => { const s = seriesById(id); if (!s) return false; const bs = (seriesBooks().get(id) || []).filter(b => b.tome && b.status !== 'wish'); return bs.length && bs.every(b => b.status === 'read') && !missingTomes(s).length; });
+  return { read, pages, authors: cnt(b => authorsDisp(b)[0]).slice(0, 5), kinds: cnt(b => KINDS[b.kind] || 'Autre'), bestMonth: months[bm] ? { name: MN[bm], n: months[bm] } : null, longest, nSeries: sers.size, done: done.map(id => seriesById(id).name) };
+}
+function wrapText(Y, d) {
+  return `📚 Mon année de lecture ${Y}\n${d.read.length} livre(s) lu(s) · ${d.pages} pages${d.nSeries ? ' · ' + d.nSeries + ' série(s)' : ''}\n` +
+    (d.authors.length ? 'Auteurs préférés : ' + d.authors.map(a => `${a[0]} (${a[1]})`).join(', ') + '\n' : '') +
+    (d.kinds.length ? 'Genres : ' + d.kinds.map(a => `${a[0]} ${a[1]}`).join(', ') + '\n' : '') +
+    (d.bestMonth ? `Meilleur mois : ${d.bestMonth.name} (${d.bestMonth.n} livres)\n` : '') +
+    (d.longest ? `Le plus long : ${d.longest.title} (${d.longest.pages} p.)\n` : '') +
+    (d.done.length ? 'Séries terminées : ' + d.done.slice(0, 8).join(', ') + '\n' : '');
+}
+function vWrap() {
+  const Y = wrapY, d = wrapData(Y), COL = ['#e85d9a', '#5b8def', '#f2b84b', '#4fc3a1', '#a78bfa', '#8892a6'];
+  view.innerHTML = `<div class="row noprint"><button class="ghost" id="wr-p" style="flex:0">◀</button><h2 style="text-align:center;margin:0;flex:3">🎁 Bilan ${Y}</h2><button class="ghost" id="wr-n" style="flex:0">▶</button><button class="ghost" id="wr-back" style="flex:0;white-space:nowrap">← Retour</button></div>
+    <div class="wrapbox"><div class="wraphead"><div class="wbig">${d.read.length}</div><div>livre${d.read.length > 1 ? 's' : ''} lu${d.read.length > 1 ? 's' : ''} en ${Y}</div></div>
+    <div class="tiles"><div class="tile"><b>${d.pages}</b><span>pages</span></div><div class="tile"><b>${d.read.length ? Math.round(d.pages / d.read.length) : 0}</b><span>pages par livre</span></div><div class="tile"><b>${d.nSeries}</b><span>séries</span></div><div class="tile"><b>${d.done.length}</b><span>séries terminées</span></div></div>
+    ${d.bestMonth ? `<p>📅 Ton meilleur mois : <b>${d.bestMonth.name}</b> (${d.bestMonth.n} livres)</p>` : ''}
+    ${d.longest ? `<p>📏 Le plus long : <b>${esc(d.longest.title)}</b> (${d.longest.pages} pages)</p>` : ''}
+    ${d.authors.length ? `<h3>❤ Auteurs préférés</h3>${d.authors.map(([n, c]) => `<div class="hb"><span class="hl">${esc(n)}</span><div class="ht"><i style="width:${c / d.authors[0][1] * 100}%"></i></div><b>${c}</b></div>`).join('')}` : ''}
+    ${d.kinds.length ? `<h3>Genres</h3><div>${d.kinds.map(([n, c], i) => `<span class="chip" style="border-color:${COL[i % 6]}"><i class="dot" style="background:${COL[i % 6]}"></i>${esc(n)} ${c}</span>`).join(' ')}</div>` : ''}
+    ${d.done.length ? `<h3>✔ Séries terminées</h3><p>${d.done.slice(0, 12).map(esc).join(' · ')}</p>` : ''}
+    ${d.read.length ? `<h3>Tous les livres lus</h3><div class="wrapgrid">${d.read.slice().sort((a, b) => a.endDate.localeCompare(b.endDate)).slice(0, 60).map(b => `<div title="${esc(b.title)}" class="wcv" style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}">${coverOf(b) ? '' : esc(b.title)}</div>`).join('')}</div>${d.read.length > 60 ? `<p class="mut">… et ${d.read.length - 60} autres</p>` : ''}` : '<p class="mut">Aucun livre marqué « Lu » avec une date de fin cette année-là.</p>'}</div>
+    <div class="row noprint" style="margin-top:12px"><button class="primary" id="wr-share">Partager</button><button class="ghost" id="wr-copy">Copier le texte</button><button class="ghost" id="wr-print">🖨 Imprimer / PDF</button></div>`;
+  $('#wr-p').onclick = () => { wrapY--; vWrap(); }; $('#wr-n').onclick = () => { wrapY++; vWrap(); }; $('#wr-back').onclick = () => { tab = 'stats'; render(); };
+  $('#wr-print').onclick = () => window.print();
+  $('#wr-copy').onclick = async () => { try { await navigator.clipboard.writeText(wrapText(Y, d)); toast('Texte copié'); } catch (e) { toast('Copie impossible'); } };
+  $('#wr-share').onclick = async () => { const t = wrapText(Y, d); if (navigator.share) { try { await navigator.share({ title: `Bilan de lecture ${Y}`, text: t }); } catch (e) {} } else { try { await navigator.clipboard.writeText(t); toast('Partage indisponible ici : texte copié'); } catch (e) { toast('Partage indisponible'); } } };
 }
