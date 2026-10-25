@@ -272,7 +272,7 @@ function detectKinds() {
 let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date().getFullYear();
 function render() {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  ({ classify: vClassify, home: vHome, library: vLibrary, tracking: vTracking, series: vSeries, releases: vReleases, settings: vSettings, stats: vStats, check: vCheck })[tab]();
+  ({ classify: vClassify, home: vHome, library: vLibrary, tracking: vTracking, series: vSeries, releases: vReleases, settings: vSettings, stats: vStats, check: vCheck, biblio: vBiblio })[tab]();
   if (tab === 'home' && typeof homeExtras === 'function') homeExtras();
   if (tab === 'settings' && typeof settingsExtras === 'function') settingsExtras();
   if (typeof selBar === 'function') selBar();
@@ -348,10 +348,11 @@ function vLibrary() {
         <div><label>Éditeur</label><input id="f-pu" list="dl-pu" value="${esc(pubF)}" placeholder="Nom de l’éditeur"><datalist id="dl-pu">${topValues(b => [b.publisher], 800).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div></div>
       <div class="mut" style="margin-top:8px">Autres</div><div class="filters">${Object.entries(FLT).map(([k, l]) => `<button class="ghost ${flt[k] ? 'on' : ''}" data-x="${k}">${l}</button>`).join('')}</div>
       <button class="ghost" id="fclr">Tout réinitialiser</button></div>` : ''}
-    <div class="cnt"><b>${list.length}</b> livre${list.length > 1 ? 's' : ''}${list.length && list.length < state.books.length ? ` · <a href="#" id="fenr">⟳ Compléter ces ${list.length} livres</a>` : ''}</div><div id="fenp" class="mut" style="text-align:center"></div>
+    <div class="cnt"><b>${list.length}</b> livre${list.length > 1 ? 's' : ''}${authorF ? ` · <a href="#" id="fbib">📚 Bibliographie de ${esc(authorF)}</a>` : ''}${list.length && list.length < state.books.length ? ` · <a href="#" id="fenr">⟳ Compléter ces ${list.length} livres</a>` : ''}</div><div id="fenp" class="mut" style="text-align:center"></div>
     ${list.length ? body : '<p class="mut">Aucun livre. Appuie sur « Ajouter » ou importe un fichier dans Réglages.</p>'}
     ${list.length > shownCount ? `<button class="ghost" id="more" style="margin:12px 0;width:100%">Afficher plus (${list.length - shownCount})</button>` : ''}`;
   selList = list; $('#selb').onclick = () => { selMode = !selMode; if (!selMode) sel.clear(); vLibrary(); selBar(); };
+  if ($('#fbib')) $('#fbib').onclick = e => { e.preventDefault(); openBiblio(authorF); };
   const mo = $('#more');  // (more : voir ci-dessous) if (mo) mo.onclick = () => { limit += 120; vLibrary(); };
   $('#q').oninput = e => { query = e.target.value; limit = 120; const p = e.target.selectionStart; vLibrary(); const i = $('#q'); i.focus(); i.setSelectionRange(p, p); };
   if ($('#fenr')) $('#fenr').onclick = async e => { e.preventDefault(); if (list.length > 150 && !confirm(`Compléter ${list.length} livres peut prendre longtemps. Continuer ?`)) return; await enrichBooks(list, $('#fenp')); };
@@ -998,7 +999,7 @@ function openFiche(id) {
         ${row('Étiquettes', inp('tags', b.tags))}
         <div class="mut" style="text-align:center;font-size:.75rem;margin-top:6px">Sources : Calibre, BnF, Google Books, Open Library${b.calibreId ? ` · <b>Numéro Calibre : ${b.calibreId}</b> (dans Calibre, cherche <code>id:${b.calibreId}</code>)` : ' · pas encore relié à Calibre'}</div>
       </div>
-      <div class="fcard"><div class="fch">👤 AUTEUR <span class="fa"><button class="ghost" id="f-books">Voir ses livres ›</button></span></div>
+      <div class="fcard"><div class="fch">👤 AUTEUR <span class="fa"><button class="ghost" id="f-bib" title="Tout ce qu'il a écrit : cocher ce que tu as, wishlist pour le reste">📚 Bibliographie</button><button class="ghost" id="f-books">Voir ses livres ›</button></span></div>
         ${row('Auteur(s)', inp('authors', b.authors))}
         ${row('Illustrateur', ex('illus', 'Illustrateur(s)'))}
         ${row('Traducteur', ex('trad', 'Traducteur(s)'))}
@@ -1034,6 +1035,7 @@ function openFiche(id) {
     const lim = lastLimited; save(); openFiche(b.id);
     toast(ok ? 'Fiche complétée' + (lim ? ' (Google limité, partiel)' : '') : err ? 'Erreur réseau, réessaie' : lim ? 'Google est limité pour le moment, réessaie plus tard' : 'Rien de nouveau trouvé');
   };
+  $('#f-bib').onclick = () => { if (!au[0]) return toast('Pas d’auteur sur cette fiche'); openBiblio(au[0]); };
   $('#f-books').onclick = () => { authorF = au[0] || ''; pubF = ''; query = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); el.remove(); document.body.classList.remove('fiche-on'); tab = 'library'; render(); };
   $('#f-serfull').onclick = async () => { if (!sr) return toast('Ce livre n’a pas de série'); await enrichSeriesFull(sr, $('#f-serp')); const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; };
   $('#f-tomes').onclick = () => { if (!sr) return toast('Ce livre n’a pas de série'); query = sr.name; authorF = ''; pubF = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); el.remove(); document.body.classList.remove('fiche-on'); tab = 'library'; render(); };

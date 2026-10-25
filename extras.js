@@ -27,7 +27,7 @@
     const sec = (t, h) => h ? `<div class="gh">${t}</div>${h}` : '';
     box.innerHTML = sec('Livres', books.slice(0, 6).map(b => `<a href="#" data-b="${b.id}"><span class="gt">${esc(b.title)}</span><span class="mut">${esc((b.authors || '').split(/[,&]/)[0])}</span></a>`).join('')) +
       sec('Séries', ser.map(x => `<a href="#" data-s="${x.s.id}"><span class="gt">${esc(x.s.name)}</span><span class="mut">${state.books.filter(b => b.seriesId === x.s.id).length} tome(s)</span></a>`).join('')) +
-      sec('Auteurs', aut.map(x => `<a href="#" data-a="${esc(x.name)}"><span class="gt">${esc(x.name)}</span><span class="mut">${x.n} livre(s)</span></a>`).join('')) +
+      sec('Auteurs', aut.map(x => `<a href="#" data-a="${esc(x.name)}"><span class="gt">${esc(x.name)}</span><span class="mut">${x.n} livre(s) · <span data-bib="${esc(x.name)}" title="Bibliographie">📚</span></span></a>`).join('')) +
       (books.length > 6 ? `<a href="#" data-all="1"><span class="gt">Voir les ${books.length >= 400 ? '400+' : books.length} livres dans la bibliothèque</span></a>` : '') ||
       '<div class="gh">Aucun résultat</div>';
     box.hidden = false;
@@ -35,6 +35,7 @@
   const toLib = (fn) => { query = ''; authorF = ''; pubF = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); limit = 120; fn(); tab = 'library'; render(); window.scrollTo(0, 0); };
   box.onclick = e => {
     const a = e.target.closest('a'); if (!a) return; e.preventDefault(); close(); inp.blur();
+    const bb = e.target.closest('[data-bib]'); if (bb) { openBiblio(bb.dataset.bib); return; }
     if (a.dataset.b) editBook(state.books.find(x => x.id === a.dataset.b));
     else if (a.dataset.s) toLib(() => { query = state.series.find(x => x.id === a.dataset.s).name; });
     else if (a.dataset.a) toLib(() => { authorF = a.dataset.a; });
@@ -189,4 +190,104 @@ async function settingsExtras() {
       b.disabled = false; b.textContent = 'Télécharger';
     });
   } catch (e) { card.innerHTML = '<p class="mut">Sauvegardes indisponibles (SQL « sauvegarde hebdomadaire » pas encore lancé, ou hors ligne).</p>'; }
+}
+
+/* ---------- Bibliographie d'un auteur (catalogue BnF) : cocher ce qu'on a, le reste en wishlist ---------- */
+let biblioName = '', biblioCache = {}, biblioSel = new Set();
+function openBiblio(name) { biblioName = name; biblioSel = new Set(); document.querySelectorAll('#fiche').forEach(e => e.remove()); document.body.classList.remove('fiche-on'); tab = 'biblio'; render(); window.scrollTo(0, 0); }
+function biblioRaw(name) {
+  for (const b of state.books) { if (!b.authors) continue; for (const r of b.authors.split(/\s*[,&]\s*/)) if (r && (r === name || nomPrenom(r) === name)) return r; }
+  return name;
+}
+function biblioSplit(title) {
+  const t = (title || '').replace(/\s*\/.*$/, '').replace(/\s*[(\[].*?[)\]]\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  const m = t.match(/^(.{2,}?)(?:\s*[.,:–-]\s*|\s+)(?:(?:tome|vol(?:ume)?\.?|t\.?|n°|#)\s*)?(\d{1,3})(?!\d)(?:\s*[:.,–-].*)?$/i);
+  if (m && +m[2] > 0 && +m[2] <= 200) return { base: m[1].split(/\s:\s/)[0].replace(/[\s.,:–-]+$/, ''), n: +m[2], title: t };
+  return { base: null, n: null, title: t };
+}
+async function biblioFetch(name, prog) {
+  const q = `bib.author all "${name.replace(/"/g, '')}" and bib.doctype any "a"`, DC = 'http://purl.org/dc/elements/1.1/', SRW = 'http://www.loc.gov/zing/srw/', out = [];
+  let total = 1, start = 1;
+  while (start <= total && start <= 400) {
+    const r = await fetch(`https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=dublincore&maximumRecords=50&startRecord=${start}&query=${encodeURIComponent(q)}`);
+    const x = new DOMParser().parseFromString(await r.text(), 'text/xml');
+    total = +(x.getElementsByTagNameNS(SRW, 'numberOfRecords')[0]?.textContent || 0);
+    const recs = [...x.getElementsByTagNameNS(SRW, 'recordData')]; if (!recs.length) break;
+    for (const rec of recs) {
+      const g = t => [...rec.getElementsByTagNameNS(DC, t)].map(e => e.textContent.trim());
+      const title = g('title')[0]; if (!title) continue;
+      out.push({ title, year: +(g('date')[0] || '').slice(0, 4) || 0, publisher: (g('publisher')[0] || '').replace(/\s*\([^)]*\)\s*$/, '').replace(/^.*?:\s*/, ''), isbn: (g('identifier').find(i => /^ISBN/.test(i)) || '').replace(/\D/g, '') });
+    }
+    start += 50; if (prog) prog(Math.min(start - 1, total), total);
+  }
+  return { items: out, total };
+}
+function biblioBuild(items, display) {
+  // regroupe en séries (≥ 2 tomes distincts) et œuvres seules ; une entrée par œuvre/tome
+  const raw = items.map(i => ({ ...i, ...biblioSplit(i.title) }));
+  const perBase = new Map(); raw.forEach(r => { if (r.base) { const k = norm(r.base); (perBase.get(k) || perBase.set(k, new Set()).get(k)).add(r.n); } });
+  const entries = new Map();
+  for (const r of raw) {
+    const isSer = r.base && perBase.get(norm(r.base)).size >= 2, key = isSer ? 'S|' + norm(r.base) + '|' + r.n : 'B|' + norm(r.title);
+    if (!norm(r.title) || /vivre card|calendrier|puzzle|poster|goodies|agenda|carnet de notes|jeu de cartes/i.test(r.title)) continue;
+    const e = entries.get(key); if (!e) entries.set(key, { key, ser: isSer ? r.base : null, n: isSer ? r.n : null, title: r.title, year: r.year, publisher: r.publisher, isbns: r.isbn ? [r.isbn] : [] });
+    else { if (r.isbn && !e.isbns.includes(r.isbn)) e.isbns.push(r.isbn); if (r.year && (!e.year || r.year < e.year)) e.year = r.year; if (!e.publisher && r.publisher) e.publisher = r.publisher; }
+  }
+  // ce que j'ai
+  const ownIsbn = new Set(), wishIsbn = new Set(), ownT = new Map(), wishT = new Map(), ownTitle = new Set(), wishTitle = new Set();
+  for (const b of state.books) {
+    if (isHidden(b)) continue; const wish = b.status === 'wish';
+    if (b.isbn) (wish ? wishIsbn : ownIsbn).add(b.isbn.replace(/\D/g, ''));
+    const sn = seriesById(b.seriesId)?.name, sp = sn ? { base: sn, n: b.tome } : biblioSplit(b.title);
+    if (sp.base && sp.n) { const m = wish ? wishT : ownT, k = norm(sp.base); (m.get(k) || m.set(k, new Set()).get(k)).add(sp.n); }
+    (wish ? wishTitle : ownTitle).add(norm(b.title));
+  }
+  const near = (set, t) => { if (set.has(t)) return true; if (t.length < 12) return false; for (const s of set) if (s.length >= 12 && (s.includes(t) || t.includes(s))) return true; return false; };
+  for (const e of entries.values()) {
+    const nt = norm(e.title);
+    e.owned = e.isbns.some(i => ownIsbn.has(i)) || (e.ser ? ownT.get(norm(e.ser))?.has(e.n) : near(ownTitle, nt));
+    e.wish = !e.owned && (e.isbns.some(i => wishIsbn.has(i)) || (e.ser ? wishT.get(norm(e.ser))?.has(e.n) : near(wishTitle, nt)));
+  }
+  return [...entries.values()];
+}
+async function vBiblio() {
+  const name = biblioName; if (!name) { tab = 'library'; return render(); }
+  view.innerHTML = `<div class="row"><h2 style="flex:3">📚 ${esc(name)}</h2><button class="ghost" id="bb-back" style="flex:0;white-space:nowrap">← Retour</button></div><p class="mut" id="bb-p">Recherche dans le catalogue de la BnF…</p>`;
+  $('#bb-back').onclick = () => { tab = 'library'; authorF = name; render(); };
+  let data = biblioCache[name];
+  if (!data) {
+    try { data = biblioCache[name] = await biblioFetch(name, (a, t) => { const p = $('#bb-p'); if (p) p.textContent = `Catalogue de la BnF : ${a} / ${t} notices…`; }); }
+    catch (e) { const p = $('#bb-p'); if (p) p.textContent = 'Catalogue indisponible (connexion ?). Réessaie plus tard.'; return; }
+  }
+  if (tab !== 'biblio' || biblioName !== name) return;
+  const list = biblioBuild(data.items, name);
+  const series = new Map(), alone = [];
+  list.forEach(e => { if (e.ser) { const k = norm(e.ser); (series.get(k) || series.set(k, { name: e.ser, e: [] }).get(k)).e.push(e); } else alone.push(e); });
+  const sers = [...series.values()].sort((a, b) => b.e.length - a.e.length); sers.forEach(s => s.e.sort((a, b) => a.n - b.n));
+  alone.sort((a, b) => (b.year || 0) - (a.year || 0));
+  const nOwn = list.filter(e => e.owned).length, nWish = list.filter(e => e.wish).length, miss = list.filter(e => !e.owned && !e.wish);
+  const cb = e => `<label class="bbc ${e.owned ? 'own' : e.wish ? 'wsh' : ''}" title="${esc(e.title)}${e.year ? ' (' + e.year + ')' : ''}"><input type="checkbox" data-k="${esc(e.key)}" ${e.owned ? 'checked disabled' : e.wish ? 'disabled' : biblioSel.has(e.key) ? 'checked' : ''}>${e.ser ? 'T' + e.n : esc(e.title)}${e.wish ? ' ♡' : ''}${!e.ser && e.year ? ` <span class="mut">${e.year}</span>` : ''}</label>`;
+  view.innerHTML = `<div class="row"><h2 style="flex:3">📚 ${esc(name)}</h2><button class="ghost" id="bb-back" style="flex:0;white-space:nowrap">← Retour</button></div>
+    <p class="mut">${list.length} œuvre(s)/tome(s) trouvé(s) dans le catalogue de la BnF${data.total > 400 ? ` (les 400 notices les plus récentes sur ${data.total})` : ''} · <b>${nOwn}</b> que tu as · <b>${nWish}</b> déjà souhaité(s) · <b>${miss.length}</b> manquant(s). Coche ce que tu veux, puis ajoute à ta wishlist.</p>
+    <div class="row" style="margin:8px 0"><button class="ghost" id="bb-all">Cocher tous les manquants (${miss.length})</button><button class="ghost" id="bb-none">Décocher</button><button class="primary" id="bb-add">♡ Ajouter à la wishlist (<span id="bb-n">${biblioSel.size}</span>)</button></div>
+    ${sers.map(s => { const o = s.e.filter(e => e.owned).length, w = s.e.filter(e => e.wish).length, m = s.e.length - o - w; return `<details class="card bbs" ${m && m < 40 ? 'open' : ''}><summary><b>${esc(s.name)}</b> <span class="mut">${s.e.length} tomes · ${o} possédés${w ? ' · ' + w + ' souhaités' : ''} · ${m} manquants</span> ${m ? `<button class="ghost bbsel" data-ser="${esc(norm(s.name))}" style="flex:0;padding:2px 8px">cocher les manquants</button>` : ''}</summary><div class="bbg">${s.e.map(cb).join('')}</div></details>`; }).join('')}
+    ${alone.length ? `<h3>Œuvres seules</h3><div class="card bbg">${alone.map(cb).join('')}</div>` : ''}
+    <p class="mut">Source : catalogue général de la BnF (éditions publiées en France). Les titres peuvent comporter des éditions spéciales ou des produits dérivés.</p>`;
+  const upd = () => { const n = $('#bb-n'); if (n) n.textContent = biblioSel.size; };
+  $('#bb-back').onclick = () => { tab = 'library'; authorF = name; render(); };
+  view.querySelectorAll('input[data-k]').forEach(i => i.onchange = () => { if (i.checked) biblioSel.add(i.dataset.k); else biblioSel.delete(i.dataset.k); upd(); });
+  const setAll = (es, on) => { es.forEach(e => on ? biblioSel.add(e.key) : biblioSel.delete(e.key)); view.querySelectorAll('input[data-k]:not(:disabled)').forEach(i => { i.checked = biblioSel.has(i.dataset.k); }); upd(); };
+  $('#bb-all').onclick = () => setAll(miss, true); $('#bb-none').onclick = () => setAll(miss, false);
+  view.querySelectorAll('.bbsel').forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); setAll(miss.filter(e => e.ser && norm(e.ser) === b.dataset.ser), true); });
+  $('#bb-add').onclick = () => {
+    const chosen = list.filter(e => biblioSel.has(e.key) && !e.owned && !e.wish); if (!chosen.length) return toast('Coche d’abord des livres manquants');
+    const raw = biblioRaw(name), now = new Date().toISOString(), kinds = new Map();
+    state.books.forEach(b => { if (b.kind && (b.authors || '').includes(raw)) kinds.set(b.kind, (kinds.get(b.kind) || 0) + 1); });
+    const kind = [...kinds].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    for (const e of chosen) {
+      const s = e.ser ? getOrCreateSeries(e.ser) : null;
+      state.books.push({ id: uid(), title: e.ser ? `${e.ser} T${e.n}` : e.title, authors: raw, seriesId: s ? s.id : null, tome: e.ser ? e.n : null, isbn: e.isbns[0] || null, status: 'wish', publisher: e.publisher || null, pubdate: e.year ? String(e.year) : null, kind, addedAt: now, extra: { src: { wish: 'BnF' } } });
+    }
+    biblioSel = new Set(); save(); toast(`${chosen.length} livre(s) ajouté(s) à ta wishlist ♡`); vBiblio();
+  };
 }
