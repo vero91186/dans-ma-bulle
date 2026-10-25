@@ -923,7 +923,7 @@ function openFiche(id) {
         ${row('Prix', ex('price', '15,90'))}
         ${row('ISBN', inp('isbn', b.isbn))}
         ${row('Étiquettes', inp('tags', b.tags))}
-        <div class="mut" style="text-align:center;font-size:.75rem;margin-top:6px">Sources : Calibre, BnF, Google Books, Open Library</div>
+        <div class="mut" style="text-align:center;font-size:.75rem;margin-top:6px">Sources : Calibre, BnF, Google Books, Open Library${b.calibreId ? ` · <b>Numéro Calibre : ${b.calibreId}</b> (dans Calibre, cherche <code>id:${b.calibreId}</code>)` : ' · pas encore relié à Calibre'}</div>
       </div>
       <div class="fcard"><div class="fch">👤 AUTEUR <span class="fa"><button class="ghost" id="f-books">Voir ses livres ›</button></span></div>
         ${row('Auteur(s)', inp('authors', b.authors))}
