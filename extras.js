@@ -100,11 +100,11 @@ function selBar() {
   if (!selMode || tab !== 'library') { if (bar) bar.remove(); return; }
   if (!bar) { bar = document.createElement('div'); bar.id = 'selbar'; document.body.appendChild(bar); }
   const n = sel.size;
-  bar.innerHTML = `<div class="sbrow"><b>${n} sélectionné(s)</b><button class="ghost" id="sb-all">Tout (${selList.length})</button><button class="ghost" id="sb-none">Aucun</button><button class="ghost" id="sb-x">✕ Fermer</button></div>
+  bar.innerHTML = `<div class="sbrow"><b>${n} sélectionné(s)</b><span class="mut" style="font-size:.78rem">Clique sur un livre, ou sur le nom d’une série pour la prendre en entier</span><button class="ghost" id="sb-all">Tout (${selList.length})</button><button class="ghost" id="sb-none">Aucun</button><button class="ghost" id="sb-x">✕ Fermer</button></div>
     <div class="sbrow"><select id="sb-kind"><option value="">Genre…</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
       <select id="sb-st"><option value="">Statut…</option>${Object.entries(STATUS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
       <input id="sb-ser" list="sb-sl" placeholder="Série…"><datalist id="sb-sl">${state.series.slice().sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>
-      <button class="primary" id="sb-ok">Appliquer la série</button><button class="ghost" id="sb-nos">Sans série</button><button class="ghost" id="sb-val">✓ Valider</button><button class="ghost" id="sb-fav">♥ Favori</button><button class="ghost" id="sb-enr">⟳ Compléter</button></div>`;
+      <button class="primary" id="sb-ok">Appliquer la série</button><button class="ghost" id="sb-nos">Sans série</button><button class="primary" id="sb-edit">✎ Modifier un champ…</button><button class="ghost" id="sb-val">✓ Valider</button><button class="ghost" id="sb-fav">♥ Favori</button><button class="ghost" id="sb-enr">⟳ Compléter</button></div>`;
   const chosen = () => state.books.filter(b => sel.has(b.id));
   const done = msg => { undoEnd(msg); save(); toast(msg); vLibrary(); selBar(); };
   const need = () => { if (!sel.size) { toast('Sélectionne d’abord des livres'); return false; } return true; };
@@ -115,6 +115,7 @@ function selBar() {
   $('#sb-st').onchange = e => { if (!e.target.value || !need()) return (e.target.value = ''); const k = e.target.value, d = new Date().toISOString().slice(0, 10); undoBegin(chosen()); chosen().forEach(b => { b.status = k; if (k === 'read' && !b.endDate) b.endDate = d; }); done(`Statut « ${STATUS[k]} » appliqué à ${n} livre(s)`); };
   $('#sb-ok').onclick = () => { const name = $('#sb-ser').value.trim(); if (!name) return toast('Écris ou choisis une série'); if (!need()) return; undoBegin(chosen()); const s = getOrCreateSeries(name); chosen().forEach(b => b.seriesId = s.id); done(`${n} livre(s) rangé(s) dans « ${s.name} »`); };
   $('#sb-nos').onclick = () => { if (!need()) return; if (!confirm(`Retirer la série de ${n} livre(s) ?`)) return; undoBegin(chosen()); chosen().forEach(b => { b.seriesId = null; }); done('Série retirée'); };
+  $('#sb-edit').onclick = () => { if (!need()) return; selEdit(chosen()); };
   $('#sb-val').onclick = () => { if (!need()) return; const all = chosen().every(isVal); undoBegin(chosen()); chosen().forEach(b => { b.extra = Object.assign({}, b.extra || {}); if (all) delete b.extra.validated; else b.extra.validated = true; }); done(all ? 'Validation retirée' : `${n} fiche(s) validée(s) ✓`); };
   $('#sb-fav').onclick = () => { if (!need()) return; const all = chosen().every(b => b.fav); undoBegin(chosen()); chosen().forEach(b => b.fav = all ? 0 : 1); done(all ? 'Favoris retirés' : 'Ajouté aux favoris'); };
   $('#sb-enr').onclick = async () => { if (!need()) return; const el = document.createElement('div'); el.className = 'mut'; bar.prepend(el); await enrichBooks(chosen(), el); vLibrary(); selBar(); };
@@ -583,4 +584,64 @@ async function vHealth() {
   h += row(state.lastBackup && Date.now() - state.lastBackup < 30 * 864e5 ? 0 : 1, 'Export manuel (JSON)', state.lastBackup ? 'Dernier export ' + ago(new Date(state.lastBackup).toISOString()) + '.' : 'Aucun export fait : Réglages → Exporter (JSON), pour avoir une copie sur ton ordinateur.');
   $('#hl-p').remove(); $('#hl').innerHTML = h;
   view.querySelectorAll('[data-go]').forEach(a => a.onclick = ev => { ev.preventDefault(); tab = a.dataset.go; render(); });
+}
+
+/* ---------- Modifier n'importe quel champ pour la sélection ---------- */
+const FMT = { Ebook: 'Ebook', Papier: 'Papier', Audio: 'Audio', Numérique: 'Numérique' };
+const BFIELDS = [
+  { k: 'title', l: 'Titre', t: 'text', req: true }, { k: 'authors', l: 'Auteur(s)', t: 'text' }, { k: 'series', l: 'Série', t: 'series' },
+  { k: 'tome', l: 'Numéro de tome', t: 'num', shift: true }, { k: 'publisher', l: 'Éditeur', t: 'text' }, { k: 'pubdate', l: 'Année / date de parution', t: 'text' },
+  { k: 'pages', l: 'Nombre de pages', t: 'num' }, { k: 'kind', l: 'Genre', t: 'select', opts: KINDS }, { k: 'status', l: 'Statut', t: 'select', opts: STATUS, req: true },
+  { k: 'x.format', l: 'Format (Ebook, Papier…)', t: 'text', list: Object.keys(FMT) }, { k: 'tags', l: 'Étiquettes', t: 'tags' }, { k: 'summary', l: 'Résumé', t: 'area' },
+  { k: 'cover', l: 'Couverture (adresse de l’image)', t: 'text' }, { k: 'startDate', l: 'Date de début de lecture', t: 'date' }, { k: 'endDate', l: 'Date de fin de lecture', t: 'date' },
+  { k: 'page', l: 'Page actuelle', t: 'num' }, { k: 'fav', l: 'Favori', t: 'bool' }, { k: 'x.validated', l: 'Fiche validée', t: 'bool' }, { k: 'x.oneshot', l: 'One-shot', t: 'bool' }, { k: 'x.hidden', l: 'Masquée', t: 'bool' }
+];
+function selEdit(list) {
+  const f0 = BFIELDS[0];
+  open(`<h2 style="margin-top:0">Modifier ${list.length} fiche(s)</h2>
+    <label>Champ à modifier</label><select id="se-f">${BFIELDS.map((f, i) => `<option value="${i}">${f.l}</option>`).join('')}</select>
+    <div id="se-in"></div>
+    <div class="row" style="margin-top:14px"><button class="primary" id="se-ok">Appliquer à ${list.length} fiche(s)</button><button class="ghost" id="se-ko">Annuler</button></div>`);
+  const draw = () => {
+    const f = BFIELDS[+$('#se-f').value], box = $('#se-in');
+    const clr = f.req ? '' : `<label class="valrow"><input type="checkbox" id="se-clr"> Vider ce champ pour toutes les fiches</label>`;
+    let h = '';
+    if (f.t === 'text') h = `<label>Nouvelle valeur</label><input id="se-v" ${f.list ? 'list="se-dl"' : ''}>${f.list ? `<datalist id="se-dl">${f.list.map(o => `<option value="${o}">`).join('')}</datalist>` : ''}`;
+    else if (f.t === 'area') h = `<label>Nouvelle valeur</label><textarea id="se-v" rows="4"></textarea>`;
+    else if (f.t === 'date') h = `<label>Date</label><input id="se-v" type="date">`;
+    else if (f.t === 'num') h = `${f.shift ? `<label>Action</label><select id="se-m"><option value="set">Définir le numéro</option><option value="shift">Décaler de (+ / −)</option></select>` : ''}<label>Valeur</label><input id="se-v" type="number">`;
+    else if (f.t === 'select') h = `<label>Nouvelle valeur</label><select id="se-v">${Object.entries(f.opts).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>`;
+    else if (f.t === 'bool') h = `<label>Valeur</label><select id="se-v"><option value="1">Oui</option><option value="0">Non</option></select>`;
+    else if (f.t === 'series') h = `<label>Nom de la série (créée si elle n’existe pas)</label><input id="se-v" list="se-sl"><datalist id="se-sl">${state.series.slice().sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>`;
+    else if (f.t === 'tags') h = `<label>Action</label><select id="se-m"><option value="add">Ajouter l’étiquette</option><option value="remove">Retirer l’étiquette</option><option value="set">Remplacer toutes les étiquettes</option></select><label>Étiquette(s), séparées par des virgules</label><input id="se-v">`;
+    box.innerHTML = h + (f.t === 'bool' || f.t === 'tags' && false ? '' : clr);
+  };
+  $('#se-f').onchange = draw; draw(); $('#se-ko').onclick = close;
+  $('#se-ok').onclick = () => {
+    const f = BFIELDS[+$('#se-f').value], v = $('#se-v') ? $('#se-v').value : '', m = $('#se-m') ? $('#se-m').value : '', clr = $('#se-clr') && $('#se-clr').checked;
+    if (!clr && f.t !== 'bool' && f.t !== 'select' && !String(v).trim()) return toast('Indique une valeur (ou coche « Vider »)');
+    if (clr && !confirm(`Vider « ${f.l} » pour ${list.length} fiche(s) ?`)) return;
+    undoBegin(list);
+    let ser = null; if (f.t === 'series' && !clr) ser = getOrCreateSeries(v.trim());
+    for (const b of list) {
+      if (f.k.startsWith('x.')) {
+        const k = f.k.slice(2); b.extra = Object.assign({}, b.extra || {});
+        const on = f.t === 'bool' ? v === '1' : !clr && v.trim();
+        if (on) b.extra[k] = f.t === 'bool' ? true : v.trim(); else delete b.extra[k];
+      } else if (f.t === 'series') b.seriesId = clr ? null : ser.id;
+      else if (f.t === 'bool') b[f.k] = v === '1' ? 1 : 0;
+      else if (f.t === 'num') {
+        if (clr) b[f.k] = null; else if (m === 'shift') b[f.k] = Math.max(1, (+b[f.k] || 0) + (+v || 0)); else b[f.k] = +v || null;
+      } else if (f.t === 'tags') {
+        const cur = (b.tags || '').split(',').map(x => x.trim()).filter(Boolean), inp = v.split(',').map(x => x.trim()).filter(Boolean);
+        let out = cur; if (clr) out = []; else if (m === 'add') inp.forEach(t => { if (!out.some(o => o.toLowerCase() === t.toLowerCase())) out.push(t); }); else if (m === 'remove') out = cur.filter(o => !inp.some(t => t.toLowerCase() === o.toLowerCase())); else out = inp;
+        b.tags = out.join(', ') || null;
+      } else {
+        b[f.k] = clr ? (f.k === 'title' ? b[f.k] : null) : v.trim() || (f.t === 'select' ? v : '');
+        if (f.k === 'status' && v === 'read' && !b.endDate) b.endDate = new Date().toISOString().slice(0, 10);
+        if (f.k === 'authors' && b.extra && b.extra.asort) { b.extra = Object.assign({}, b.extra); delete b.extra.asort; }
+      }
+    }
+    undoEnd(`« ${f.l} » modifié sur ${list.length} fiche(s)`); save(); close(); toast(`« ${f.l} » modifié sur ${list.length} fiche(s)`); vLibrary(); selBar();
+  };
 }

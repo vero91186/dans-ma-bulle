@@ -199,3 +199,5 @@ button.busy{opacity:.8;cursor:wait}
 a.ckl{display:inline-block;margin:4px 6px 0 0;padding:4px 10px;border:1px solid var(--pri);border-radius:14px;color:var(--pri);text-decoration:none;font-size:.82rem;font-weight:600}a.ckl:hover{background:var(--pri);color:#fff}
 .ucv{width:30px;height:44px;border-radius:4px;background:var(--bd) center/cover;flex:none}.tn.os{background:#7c5cff}
 .cls[data-u]{display:flex;align-items:center;gap:8px}
+#selbar .sbrow .mut{flex:1 1 100%}
+.grp h3:hover{background:var(--bd)}

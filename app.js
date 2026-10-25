@@ -396,6 +396,7 @@ function vLibrary() {
       const el = document.querySelector(`.grp[data-grp="${L}"]`); if (el) el.scrollIntoView({ block: 'start' });
     });
   } else view.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const bk = state.books.find(x => x.id === b.dataset.id); selMode ? toggleSel(bk) : editBook(bk); });
+  if (selMode && layout === 'series') view.querySelectorAll('.grp h3').forEach((h, i) => { h.style.cursor = 'pointer'; h.title = 'Sélectionner / désélectionner tout le groupe'; h.innerHTML = '☑ ' + h.innerHTML; h.onclick = () => { const bs = shownGroups[i].books, all = bs.every(b => sel.has(b.id)); bs.forEach(b => all ? sel.delete(b.id) : sel.add(b.id)); paintSel(); selBar(); }; });
   paintSel();
 }
 
