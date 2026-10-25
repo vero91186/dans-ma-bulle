@@ -196,3 +196,4 @@ button.busy{opacity:.8;cursor:wait}
 #undo button{border:0;background:none;color:#fff;padding:10px 14px;font-size:.9rem}#undo-b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(min-width:900px){#undo{bottom:24px;left:calc(50% + 100px)}}
 .hrow{display:flex;gap:12px;align-items:flex-start}.hdot{font-size:1.2rem;line-height:1.3}.hrow code{font-size:.8rem;background:var(--bd);padding:1px 5px;border-radius:4px}
+a.ckl{display:inline-block;margin:4px 6px 0 0;padding:4px 10px;border:1px solid var(--pri);border-radius:14px;color:var(--pri);text-decoration:none;font-size:.82rem;font-weight:600}a.ckl:hover{background:var(--pri);color:#fff}
