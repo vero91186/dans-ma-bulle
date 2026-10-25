@@ -859,9 +859,10 @@ function vClassify() {
     <datalist id="sl">${state.series.map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>
     <p class="mut">${nProp} livre(s) avec série et tome proposés dans ${groups.length} groupe(s) · ${noTome.length} en série sans numéro de tome · ${unk.length} sans proposition (one-shots, romans…). Rien n'est modifié tant que tu ne valides pas.</p>
     ${groups.some(g => g.items.some(i => i.conf === 'high')) ? '<button class="primary" id="allok" style="width:100%;margin-bottom:10px">Tout valider (propositions fiables : « Tome », « T01 », « Vol. », « # »)</button>' : ''}
+    ${groups.length ? '<div class="row"><button class="ghost" id="cks-all">☑ Tout cocher (tous les groupes)</button><button class="ghost" id="cks-none">Tout décocher</button></div>' : ''}
     ${groups.slice(0, clsLimit).map(g => `<div class="card" data-g="${esc(g.key)}">
       <div class="row"><input class="g-name" list="sl" value="${esc(g.name)}"><button class="primary" data-ok style="flex:0;white-space:nowrap">Valider (${g.items.length})</button></div>
-      <div class="mut">${g.existing ? 'Série déjà dans ta bibliothèque' : 'Nouvelle série'}${g.clash ? ` · <b style="color:var(--acc)">⚠ ${g.clash} numéro(s) en double</b>` : ''}${g.items.some(i => i.conf !== 'high') ? ' · cases décochées = proposition moins sûre' : ''}</div>
+      <div class="mut">${g.existing ? 'Série déjà dans ta bibliothèque' : 'Nouvelle série'}${g.clash ? ` · <b style="color:var(--acc)">⚠ ${g.clash} numéro(s) en double</b>` : ''}${g.items.some(i => i.conf !== 'high') ? ' · cases décochées = proposition moins sûre' : ''} · <a href="#" data-ck="1">☑ tout cocher</a> · <a href="#" data-ck="0">tout décocher</a></div>
       ${g.items.sort((a, b) => a.tome - b.tome).map(it => `<label class="cls"><input type="checkbox" data-b="${it.b.id}" ${it.conf === 'high' ? 'checked' : ''}><span>${esc(it.b.title)}</span><input type="number" min="1" class="tm" data-t="${it.b.id}" value="${it.tome}"></label>`).join('')}</div>`).join('') || '<p class="mut">Aucune proposition automatique.</p>'}
     ${groups.length > clsLimit ? `<button class="ghost" id="moreg" style="width:100%;margin:8px 0">Afficher plus de groupes (${groups.length - clsLimit})</button>` : ''}
     ${noTome.length ? `<h2>En série, sans numéro de tome (${noTome.length})</h2><div class="card" id="nt">${noTome.slice(0, 60).map(({ b, tome }) => `<label class="cls"><input type="checkbox" data-b="${b.id}" ${tome ? 'checked' : ''}><span>${esc(b.title)}<span class="mut"> · ${esc(seriesById(b.seriesId)?.name || '')}</span></span><input type="number" min="1" class="tm" data-t="${b.id}" value="${tome || ''}"></label>`).join('')}
@@ -870,6 +871,9 @@ function vClassify() {
     ${unkList.slice(0, clsUnk).map(b => `<div class="cls" data-u="${b.id}"><span>${esc(b.title)}</span><input class="u-s" list="sl" placeholder="Série" style="width:38%"><input class="tm u-t" type="number" min="1" placeholder="T"><button class="ghost" data-uok style="flex:none">OK</button></div>`).join('')}
     ${unkList.length > clsUnk ? `<button class="ghost" id="moreu" style="width:100%;margin:8px 0">Afficher plus (${unkList.length - clsUnk})</button>` : ''}`;
   const byId = new Map(state.books.map(b => [b.id, b]));
+  const setChecks = (root, on) => root.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = on; });
+  if ($('#cks-all')) { $('#cks-all').onclick = () => { setChecks(view, true); toast('Tout est coché : vérifie puis valide groupe par groupe'); }; $('#cks-none').onclick = () => setChecks(view, false); }
+  view.querySelectorAll('[data-ck]').forEach(l => l.onclick = e => { e.preventDefault(); setChecks(l.closest('[data-g]'), l.dataset.ck === '1'); });
   $('#back').onclick = () => { tab = 'series'; render(); };
   const al = $('#allok'); if (al) al.onclick = () => {
     let books = 0, grp = 0, skipped = 0;
