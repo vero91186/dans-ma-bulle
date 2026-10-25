@@ -252,3 +252,110 @@ if cfg.get('couvertures', True):
         print("Si le message parle d'un « bucket » ou d'une règle : lance le SQL « couvertures » (voir README / schema.sql) dans Supabase, puis relance.")
     if lot: envoyer('ml_books', lot, upsert=True)
     print('Couvertures de Calibre envoyées.')
+
+# ---------- Compléter avec Internet (BnF, Open Library, Google Books) ce que Calibre n'a pas ----------
+if cfg.get('internet', True):
+    import time, xml.etree.ElementTree as ET, datetime
+    MAX = int(cfg.get('max_internet_par_passage', 2000)); GKEY = str(cfg.get('google_books_key', '') or '')
+    gdown = [False]
+    def web(url, timeout=25, brut=False):
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'DansMaBulle/1.0 (bibliotheque personnelle)'})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                d = r.read(); return d if brut else json.loads(d.decode('utf-8', 'replace'))
+        except Exception:
+            return None
+    def annee(t):
+        m = re.search(r'(1[5-9]\d\d|20\d\d)', str(t or '')); return m.group(1) if m else None
+    def francais(t):
+        w = ' ' + norm(t) + ' '
+        fr = sum(w.count(x) for x in (' le ', ' la ', ' les ', ' des ', ' est ', ' une ', ' dans ', ' qui ', ' et '))
+        en = sum(w.count(x) for x in (' the ', ' and ', ' of ', ' is ', ' with ', ' his ', ' her ', ' to '))
+        return fr >= en
+    def img_ok(u):
+        try:
+            req = urllib.request.Request(u, headers={'User-Agent': 'DansMaBulle/1.0'})
+            with urllib.request.urlopen(req, timeout=20) as r: return r.status == 200 and int(r.headers.get('Content-Length') or 2000) > 1500
+        except Exception: return False
+    def par_isbn(isbn):
+        r = {}
+        if not gdown[0]:
+            j = web('https://www.googleapis.com/books/v1/volumes?q=isbn:%s%s' % (isbn, '&key=' + GKEY if GKEY else ''))
+            if j and j.get('error'):
+                gdown[0] = True
+            elif j and j.get('items'):
+                v = j['items'][0].get('volumeInfo', {})
+                if v.get('description') and francais(v['description']): r['summary'] = v['description']
+                if v.get('imageLinks', {}).get('thumbnail'): r['cover'] = v['imageLinks']['thumbnail'].replace('http://', 'https://')
+                if v.get('pageCount'): r['pages'] = int(v['pageCount'])
+                if v.get('publisher'): r['publisher'] = v['publisher']
+                if annee(v.get('publishedDate')): r['pubdate'] = annee(v['publishedDate'])
+        x = web('https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=dublincore&maximumRecords=1&query=' +
+                urllib.parse.quote('bib.isbn adj "%s"' % isbn), brut=True)
+        if x:
+            try:
+                for e in ET.fromstring(x).iter():
+                    t = (e.text or '').strip(); n = e.tag.split('}')[-1]
+                    if n == 'publisher' and t and 'publisher' not in r: r['publisher'] = re.split(r'\s*[,;(]', t)[0].strip(' :')
+                    elif n == 'date' and annee(t) and 'pubdate' not in r: r['pubdate'] = annee(t)
+                    elif n == 'format' and 'pages' not in r:
+                        m = re.search(r'(\d+)\s*p\b', t)
+                        if m: r['pages'] = int(m.group(1))
+            except ET.ParseError: pass
+        j = web('https://openlibrary.org/api/books?bibkeys=ISBN:%s&format=json&jscmd=data' % isbn)
+        v = (j or {}).get('ISBN:' + isbn)
+        if v:
+            if v.get('cover', {}).get('medium') and 'cover' not in r: r['cover'] = v['cover']['medium']
+            if v.get('number_of_pages') and 'pages' not in r: r['pages'] = int(v['number_of_pages'])
+            if v.get('publishers') and 'publisher' not in r: r['publisher'] = v['publishers'][0].get('name')
+            if annee(v.get('publish_date')) and 'pubdate' not in r: r['pubdate'] = annee(v['publish_date'])
+        if 'cover' not in r:
+            u = 'https://covers.openlibrary.org/b/isbn/%s-M.jpg?default=false' % isbn
+            if img_ok(u): r['cover'] = u
+        if 'summary' not in r:
+            e = web('https://openlibrary.org/isbn/%s.json' % isbn)
+            w = web('https://openlibrary.org%s.json' % e['works'][0]['key']) if e and e.get('works') else None
+            d = (w or e or {}).get('description')
+            d = d.get('value') if isinstance(d, dict) else d
+            if d and len(d) > 30 and francais(d): r['summary'] = d.strip()
+        return r
+    def par_titre(base, tome, auteur):
+        u = 'https://openlibrary.org/search.json?limit=10&fields=title,cover_i&title=%s%s' % (urllib.parse.quote((base + ' ' + str(tome)).strip()), '&author=' + urllib.parse.quote(auteur.split(',')[0].strip()) if auteur else '')
+        j = web(u); nb = norm(base)
+        for d in (j or {}).get('docs', []):
+            t = norm(d.get('title', ''))
+            if not d.get('cover_i') or nb not in t: continue
+            if tome and not re.search(r'(^| )(t|tome|vol|volume|no|n)?0*%d( |$)' % tome, t): continue
+            return {'cover': 'https://covers.openlibrary.org/b/id/%d-M.jpg' % d['cover_i']}
+        return {}
+    noms_series = {s['id']: s['name'] for s in lire('ml_series', 'id,name')}
+    etat = lire('ml_books', 'id,title,authors,isbn,series_id,tome,cover,summary,pages,publisher,pubdate,extra')
+    maintenant = datetime.date.today(); il_y_a_30j = (maintenant - datetime.timedelta(days=30)).isoformat()
+    def manque(b): return not (b.get('cover') or '').strip() or not (b.get('summary') or '').strip() or not b.get('pages') or not (b.get('publisher') or '').strip() or not b.get('pubdate')
+    cibles = [b for b in etat if manque(b) and not (b.get('extra') or {}).get('removed') and (b.get('extra') or {}).get('net', '') < il_y_a_30j]
+    print('%d fiche(s) incomplète(s) à chercher sur Internet (jusqu’à %d ce passage)…' % (len(cibles), MAX))
+    cibles = cibles[:MAX]
+    def chercher(b):
+        r = {}
+        if b.get('isbn'):
+            r = par_isbn(b['isbn'])
+        if 'cover' not in r and not (b.get('cover') or '').strip():
+            sn = noms_series.get(b.get('series_id')); base = sn or re.sub(r'\s*[-–:]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$', '', b['title'], flags=re.I).strip()
+            if base: r.update(par_titre(base, b.get('tome'), b.get('authors') or ''))
+        time.sleep(0.3)
+        ligne = {'id': b['id']}
+        for k in ('cover', 'summary', 'pages', 'publisher', 'pubdate'):
+            actuel = b.get(k)
+            ligne[k] = actuel if (actuel not in (None, '', 0)) else r.get(k, actuel)
+        ligne['extra'] = dict(b.get('extra') or {}, net=maintenant.isoformat())
+        gagne = sum(1 for k in ('cover', 'summary', 'pages', 'publisher', 'pubdate') if b.get(k) in (None, '', 0) and ligne[k] not in (None, '', 0))
+        return ligne, gagne
+    lot, fait, gagnes = [], 0, 0
+    with concurrent.futures.ThreadPoolExecutor(4) as ex:
+        for ligne, g in ex.map(chercher, cibles):
+            lot.append(ligne); fait += 1; gagnes += g
+            if len(lot) >= 100: envoyer('ml_books', lot, upsert=True); lot = []
+            if fait % 200 == 0: print('  Internet :', fait, '/', len(cibles), '—', gagnes, 'info(s) trouvée(s)')
+    if lot: envoyer('ml_books', lot, upsert=True)
+    print('Internet : %d fiche(s) traitée(s), %d information(s) ajoutée(s).%s' % (fait, gagnes, ' Google Books était limité : ajoute google_books_key dans sync_config.json.' if gdown[0] else ''))
+    if len([b for b in etat if manque(b)]) > MAX: print('Il en reste : relance la synchro pour continuer (ou monte max_internet_par_passage).')
