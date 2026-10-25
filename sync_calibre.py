@@ -63,6 +63,16 @@ try:
             r1 = subprocess.call(['schtasks', '/Create', '/F', '/SC', 'HOURLY', '/MO', '2', '/TN', nom, '/TR', tr], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.call(['schtasks', '/Create', '/F', '/SC', 'ONLOGON', '/TN', nom + ' (ouverture)', '/TR', tr], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             print('Synchronisation automatique programmée (ouverture de session + toutes les 2 h).' if r1 == 0 else 'Impossible de programmer la tâche automatique (lance planifier_sync_calibre.bat).')
+    # Raccourci « Dans ma bulle » sur le bureau : ouvre le site ET lance la synchro en arrière-plan
+    if os.name == 'nt':
+        import subprocess
+        bureau = subprocess.check_output(['powershell', '-NoProfile', '-Command', "[Environment]::GetFolderPath('Desktop')"]).decode('utf-8', 'replace').strip()
+        site = cfg.get('site_url', 'https://dans-ma-bulle-lime.vercel.app/')
+        cible = os.path.join(bureau, 'Dans ma bulle.bat')
+        if bureau and os.path.isdir(bureau) and not os.path.isfile(cible):
+            with open(cible, 'w', encoding='utf-8', newline='\r\n') as f:
+                f.write('@echo off\nstart "" "%s"\nstart "" /min "%s" auto\n' % (site, os.path.join(HERE, 'lancer_sync_calibre.bat')))
+            print('Raccourci « Dans ma bulle » créé sur le bureau : il ouvre le site et synchronise Calibre en même temps.')
 except Exception as e:
     print('Automatisation non configurée :', e)
 
