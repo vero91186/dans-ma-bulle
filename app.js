@@ -66,9 +66,32 @@ function upcoming(s) {
   const own = new Set(ownedTomes(s.id)); const now = new Date().toISOString().slice(0, 10);
   return (s.found || []).filter(f => !own.has(f.tome)).map(f => ({ ...f, future: f.date && f.date > now })).sort((a, b) => a.tome - b.tome);
 }
+const isHidden = b => !!(b.extra && b.extra.hidden);
 function dupKeys() {
-  const m = {}; state.books.forEach(b => { const k = b.isbn || (norm(b.title) + '|' + norm(b.authors)); (m[k] = m[k] || []).push(b.id); });
+  const m = {}; state.books.forEach(b => { if (isHidden(b)) return; const k = b.isbn || (norm(b.title) + '|' + norm(b.authors)); (m[k] = m[k] || []).push(b.id); if (b.seriesId && b.tome) (m['s:' + b.seriesId + ':' + b.tome] = m['s:' + b.seriesId + ':' + b.tome] || []).push(b.id); });
   const d = new Set(); Object.values(m).forEach(a => a.length > 1 && a.forEach(i => d.add(i))); return d;
+}
+const bookScore = b => (b.status !== 'toread' ? 4 : 0) + (b.rating ? 2 : 0) + (b.fav ? 2 : 0) + (b.review ? 2 : 0) + (b.cover ? 1 : 0) + (b.summary ? 1 : 0) + (b.startDate || b.endDate ? 2 : 0) + (b.isbn ? 1 : 0);
+function tomeDupGroups() {
+  const m = {};
+  for (const b of state.books) if (!isHidden(b) && b.seriesId && b.tome) (m[b.seriesId + ':' + b.tome] = m[b.seriesId + ':' + b.tome] || []).push(b);
+  return Object.values(m).filter(a => a.length > 1).map(a => a.sort((x, y) => bookScore(y) - bookScore(x)));
+}
+function vDupTomes() {
+  const groups = tomeDupGroups();
+  if (!groups.length) return toast('Aucun doublon de tome trouvé');
+  const shown = groups.slice(0, 40);
+  open(`<h2 style="margin-top:0">Doublons de tomes (${groups.length})</h2>
+  <p class="mut">Plusieurs fiches pour un même tome d’une série. Choisis celle à garder : les autres sont <b>masquées</b> (pas supprimées) et réapparaissent avec le filtre « Masqués ». Calibre n’est pas touché, et la synchronisation ne les recrée pas.</p>
+  <div style="max-height:50vh;overflow:auto">${shown.map((g, i) => `<div class="card"><b>${esc(seriesById(g[0].seriesId)?.name || '')} · T${g[0].tome}</b>${g.map((b, j) => `<label style="display:flex;gap:8px;align-items:center;margin:4px 0;color:var(--ink);font-size:.88rem"><input type="radio" name="g${i}" value="${b.id}" ${j === 0 ? 'checked' : ''} style="width:auto">${esc(b.title)} <span class="mut">${[b.isbn, b.tags, b.cover ? 'couverture' : ''].filter(Boolean).join(' · ')}</span></label>`).join('')}</div>`).join('')}
+  ${groups.length > shown.length ? `<p class="mut">+ ${groups.length - shown.length} autres groupes : la meilleure fiche (la plus renseignée) sera gardée.</p>` : ''}</div>
+  <div class="row" style="margin-top:12px"><button class="primary" id="dt-ok">Masquer les doublons</button><button class="ghost" id="dt-ko">Annuler</button></div>`);
+  $('#dt-ko').onclick = close;
+  $('#dt-ok').onclick = () => {
+    let n = 0;
+    groups.forEach((g, i) => { const radio = document.querySelector(`input[name="g${i}"]:checked`), keep = radio ? radio.value : g[0].id; for (const b of g) if (b.id !== keep) { b.extra = Object.assign({}, b.extra, { hidden: true }); n++; } });
+    save(); close(); render(); toast(`${n} doublon(s) masqué(s)`);
+  };
 }
 function findDuplicate(b) {
   return state.books.find(x => x.id !== b.id && ((b.isbn && x.isbn === b.isbn) || (norm(x.title) === norm(b.title) && norm(x.authors) === norm(b.authors) && (x.tome || '') == (b.tome || ''))));
@@ -228,10 +251,10 @@ let sortBy = 'serie', kindF = 'all';
 let layout = 'series'; try { layout = localStorage.getItem('ml_layout') || 'series'; } catch (e) {}
 const GROUPS = { serie: 'Série', auteur: 'Auteur', editeur: 'Éditeur', type: 'Type', annee: 'Année de parution', statut: 'Statut' };
 let groupBy = 'serie'; try { groupBy = localStorage.getItem('ml_group') || 'serie'; } catch (e) {}
-let flt = { fav: false, nocover: false, nosummary: false, noseries: false, dup: false, rated: false }, filterOpen = false;
+let flt = { hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, rated: false }, filterOpen = false;
 let authorF = '', pubF = '';
 const topValues = (get, n) => { const c = new Map(); for (const b of state.books) for (const v of get(b)) if (v) c.set(v, (c.get(v) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]).sort((a, b) => a.localeCompare(b, 'fr')); };
-const FLT = { fav: '♥ Favoris', rated: '★ Notés', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons' };
+const FLT = { hidden: 'Masqués',  fav: '♥ Favoris', rated: '★ Notés', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons' };
 const setLayout = l => { layout = l; try { localStorage.setItem('ml_layout', l); } catch (e) {} };
 try { const th = localStorage.getItem('ml_theme'); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
 const SORTS = { serie: 'Série / tome', titre: 'Titre', auteur: 'Auteur', ajout: 'Ajout récent', lecture: 'Lu récemment', note: 'Note' };
@@ -253,7 +276,7 @@ function vLibrary() {
     lecture: (a, b) => (b.endDate || '').localeCompare(a.endDate || ''),
     note: (a, b) => (b.rating || 0) - (a.rating || 0)
   }[layout === 'series' ? 'serie' : sortBy];
-  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!authorF || norm(b.authors).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (!flt.fav || b.fav) && (!flt.rated || b.rating) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || (skey(b) + ' ' + nsn(b.seriesId)).includes(q))).sort(cmp);
+  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!authorF || norm(b.authors).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.fav || b.fav) && (!flt.rated || b.rating) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || (skey(b) + ' ' + nsn(b.seriesId)).includes(q))).sort(cmp);
   const pct = Math.min(100, Math.round(readY / (state.goal.target || 1) * 100));
   const shown = list.slice(0, limit);
   const groups = [], gidx = new Map();
@@ -392,7 +415,7 @@ function vSettings() {
   <h2>Apparence</h2><select id="theme"><option value="">Automatique (selon l’appareil)</option><option value="light">Clair</option><option value="dark">Sombre</option></select>
   <h2>Importer des fiches</h2><p class="mut">CSV, TSV, JSON ou liste d’ISBN (.txt) : export Calibre, Goodreads, tableur… Les colonnes (titre, auteur, série, tome, ISBN, statut, note, dates…) sont reconnues automatiquement. Les livres déjà présents sont ignorés.</p>
   <button class="primary" id="imp">Choisir un fichier</button><input type="file" id="fimp" accept=".csv,.tsv,.txt,.json" hidden><div id="impres" class="mut" style="margin-top:8px"></div>
-  <button class="ghost" id="enr" style="margin-top:8px">Compléter couvertures et infos via ISBN</button><button class="ghost" id="enrs" style="margin-top:8px">Compléter séries : nombre de tomes et couverture (AniList)</button> <button class="ghost" id="kinds" style="margin-top:8px">Détecter le type de chaque livre (manga, BD, comics, roman)</button><button class="ghost" id="enrt" style="margin-top:8px">Chercher les couvertures manquantes par titre</button><div id="enrp" class="mut" style="margin-top:6px"></div>
+  <button class="ghost" id="enr" style="margin-top:8px">Compléter couvertures et infos via ISBN</button><button class="ghost" id="enrs" style="margin-top:8px">Compléter séries : nombre de tomes et couverture (AniList)</button> <button class="ghost" id="dupt" style="margin-top:8px">Nettoyer les doublons de tomes</button> <button class="ghost" id="kinds" style="margin-top:8px">Détecter le type de chaque livre (manga, BD, comics, roman)</button><button class="ghost" id="enrt" style="margin-top:8px">Chercher les couvertures manquantes par titre</button><div id="enrp" class="mut" style="margin-top:6px"></div>
   <p class="mut">Les infos viennent de la BnF (livres français), Google Books et Open Library. Les séries de mangas terminées sont complétées via AniList (≈ 2 s par série, laisse la page ouverte).</p>
   ${accountHTML()}
   <h2>Données</h2><p class="mut">${cloudOn && cloudUser ? 'Synchronisées avec ton compte. L’export JSON reste utile comme sauvegarde.' : 'Tout est stocké sur cet appareil. Exporte régulièrement une sauvegarde.'}</p>
@@ -413,6 +436,7 @@ function vSettings() {
   $('#enr').onclick = () => enrichAll($('#enrp'));
   try { $('#theme').value = localStorage.getItem('ml_theme') || ''; } catch (e) {}
   $('#theme').onchange = e => { const v = e.target.value; try { v ? localStorage.setItem('ml_theme', v) : localStorage.removeItem('ml_theme'); } catch (_) {} if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme; };
+  $('#dupt').onclick = vDupTomes;
   $('#kinds').onclick = () => { const [a, b, fb] = detectKinds(); const left = state.books.filter(x => !x.kind).length; $('#enrp').textContent = `${a} livre(s) typé(s) (format, éditeur, AniList), ${b} de plus d’après leur série. ${left} sans type.` + (fb ? ' Le reste se règle dans la fiche ou via le filtre « Sans type ».' : ' Les CBZ/CBR restent à trancher : lance d’abord « Compléter séries (AniList) » pour repérer les mangas, puis relance cette détection.'); };
   $('#enrt').onclick = () => coversByTitleAll($('#enrp'));
   $('#enrs').onclick = () => enrichSeries($('#enrp'));
@@ -867,7 +891,7 @@ function openFiche(id) {
   const au = (b.authors || '').split(/\s*[,&]\s*/).filter(Boolean);
   el.innerHTML = `
   <div class="fh"><button class="ghost" id="f-back" title="Retour">←</button><b class="ft">${esc(b.title)}</b>
-    <button class="ghost danger" id="f-del" title="Supprimer">🗑</button><button class="primary" id="f-ok" title="Terminer">✓</button></div>
+    <button class="ghost" id="f-hide" title="${isHidden(b) ? 'Réafficher' : 'Masquer (doublon)'}">${isHidden(b) ? '👁 Réafficher' : '🙈 Masquer'}</button><button class="ghost danger" id="f-del" title="Supprimer">🗑</button><button class="primary" id="f-ok" title="Terminer">✓</button></div>
   <div class="fbody">
    <div class="ftop">
      <button class="fstat ${b.status}" id="f-st">${b.status === 'read' ? '✓' : b.status === 'reading' ? '▶' : '−'} ${sw[b.status] || 'Non lu'}</button>
@@ -937,6 +961,7 @@ function openFiche(id) {
   $('#f-books').onclick = () => { authorF = au[0] || ''; pubF = ''; query = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); el.remove(); document.body.classList.remove('fiche-on'); tab = 'library'; render(); };
   $('#f-serfull').onclick = async () => { if (!sr) return toast('Ce livre n’a pas de série'); await enrichSeriesFull(sr, $('#f-serp')); const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; };
   $('#f-tomes').onclick = () => { if (!sr) return toast('Ce livre n’a pas de série'); query = sr.name; authorF = ''; pubF = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); el.remove(); document.body.classList.remove('fiche-on'); tab = 'library'; render(); };
+  $('#f-hide').onclick = () => { b.extra = Object.assign({}, b.extra, { hidden: !isHidden(b) }); if (!b.extra.hidden) delete b.extra.hidden; save(); close2(); toast(isHidden(b) ? 'Livre masqué' : 'Livre réaffiché'); };
   $('#f-back').onclick = close2; $('#f-ok').onclick = () => { close2(); toast('Enregistré'); };
   $('#f-del').onclick = () => { if (confirm('Supprimer ce livre ?')) { state.books = state.books.filter(z => z.id !== b.id); state.sessions = state.sessions.filter(z => z.bookId !== b.id); save(); close2(); } };
 }
