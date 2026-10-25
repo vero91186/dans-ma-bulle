@@ -1058,7 +1058,7 @@ function editBookDialog(b) {
   <div class="row"><div><label>Date de parution</label><input id="f-pd" value="${esc(b.pubdate || '')}" placeholder="2012 ou 2012-10-05"></div><div><label>Éditeur</label><input id="f-pub" value="${esc(b.publisher || '')}"></div></div>
   <label>Résumé</label><textarea id="f-sum" rows="5">${esc(b.summary || '')}</textarea>
   <label>Couverture (URL)</label><input id="f-cv" value="${esc(b.cover || '')}">
-  <div class="row"><div><label>Page actuelle</label><input id="f-page" type="number" min="0" value="${b.page || ''}"></div><div><label>Prêté à</label><input id="f-loan" value="${esc(b.loan || '')}"></div></div>
+  <div class="row"><div><label>Page actuelle</label><input id="f-page" type="number" min="0" value="${b.page || ''}"></div><input id="f-loan" type="hidden" value="${esc(b.loan || '')}"></div>
   <label>Étiquettes</label><input id="f-tags" value="${esc(b.tags || '')}">
   <label>Avis / notes de lecture</label><textarea id="f-rv" rows="4">${esc(b.review || '')}</textarea>
   <div class="row" style="margin-top:14px"><button class="primary" id="ok">Enregistrer</button><button class="ghost" id="ko">Annuler</button>${isNew ? '' : '<button class="ghost danger" id="del">Supprimer</button>'}</div>`);
