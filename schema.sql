@@ -34,6 +34,7 @@ create table if not exists public.ml_books (
   summary    text,
   kind       text,
   calibre_id int,
+  fav        int,
   loan       text,
   added_at   timestamptz default now(),
   primary key (user_id, id)
@@ -79,3 +80,4 @@ alter table ml_series add column if not exists cover text;
 alter table ml_books add column if not exists kind text;
 alter table ml_books add column if not exists calibre_id int;
 create index if not exists ml_books_user_calibre on public.ml_books (user_id, calibre_id);
+alter table ml_books add column if not exists fav int;
