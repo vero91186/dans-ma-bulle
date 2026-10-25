@@ -185,6 +185,36 @@ async function checkReleases(s) {
   s.found = Object.values(found); s.checkedAt = new Date().toISOString(); save(); return true;
 }
 
+/* ---------- Type de livre : manga, BD, comics, roman ---------- */
+const KINDS = { manga: 'Manga', bd: 'BD', comics: 'Comics', roman: 'Roman', autre: 'Autre' };
+const PUB_MANGA = /\b(kana|ki oon|pika|kurokawa|kaze|ototo|doki doki|tonkam|akata|meian|mangetsu|nobi nobi|vega|taifu|crunchyroll|noeve|isan|glenat manga|soleil manga|panini manga|delcourt tonkam|shonen|shojo|seinen)\b/;
+const PUB_BD = /\b(dargaud|dupuis|lombard|casterman|delcourt|soleil|bamboo|vents d ouest|fluide glacial|futuropolis|dupuis|drakoo|rue de sevres|sarbacane)\b/;
+const PUB_COMICS = /\b(urban comics|panini comics|marvel|dc comics|image comics|dark horse|delcourt comics|hi comics|vestron)\b/;
+function guessKind(b, fallback) {
+  const t = ' ' + norm(b.tags) + ' ', p = norm(b.publisher), sr = seriesById(b.seriesId);
+  if (/ (manga|mangas|shonen|shojo|seinen|josei|webtoon|manhwa|manhua|light novel) /.test(t)) return /light novel/.test(t) ? 'roman' : 'manga';
+  if (/ (comics|comic|marvel|dc comics|superheros?) /.test(t)) return 'comics';
+  if (/ (bd|bande dessinee|bandes dessinees|franco belge|album|humour bd|graphic novel) /.test(t)) return 'bd';
+  if (/ (roman|romans|novel|fiction|polar|thriller|fantasy|science fiction|policier|litterature|nouvelles?|essai|biographie|historique) /.test(t)) return 'roman';
+  if (sr?.aniStatus) return 'manga';
+  if (PUB_MANGA.test(p)) return 'manga';
+  if (PUB_COMICS.test(p)) return 'comics';
+  if (PUB_BD.test(p)) return 'bd';
+  const cb = / (cbz|cbr|cb7) /.test(t);
+  if (/ (epub|mobi|azw3?|pdf|txt|docx?|fb2|lit) /.test(t) && !cb) return 'roman';
+  if (cb && fallback) return 'bd'; // cbz/cbr sans signe de manga ni éditeur connu : BD par défaut (modifiable)
+  return '';
+}
+function detectKinds() {
+  let n = 0, n2 = 0;
+  const fb = state.series.every(x => x.aniAt2 || !hasBooks(x.id));
+  for (const b of state.books) if (!b.kind) { const k = guessKind(b, fb); if (k) { b.kind = k; n++; } }
+  const bySeries = {};
+  for (const b of state.books) if (b.seriesId && b.kind) { const o = bySeries[b.seriesId] ||= {}; o[b.kind] = (o[b.kind] || 0) + 1; }
+  for (const b of state.books) if (!b.kind && b.seriesId && bySeries[b.seriesId]) { b.kind = Object.entries(bySeries[b.seriesId]).sort((a, c) => c[1] - a[1])[0][0]; n2++; }
+  save(); return [n, n2, fb];
+}
+
 /* ---------- Vues ---------- */
 let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date().getFullYear();
 function render() {
@@ -194,7 +224,7 @@ function render() {
 const coverOf = b => b.cover || seriesById(b.seriesId)?.cover || '';
 function cover(b) { const c = coverOf(b); return `<div class="cv" style="${c ? `background-image:url('${esc(c)}')` : ''}">${c ? '' : esc(b.title)}</div>`; }
 
-let sortBy = 'serie', layout = 'grid';
+let sortBy = 'serie', layout = 'grid', kindF = 'all';
 const SORTS = { serie: 'Série / tome', titre: 'Titre', auteur: 'Auteur', ajout: 'Ajout récent', lecture: 'Lu récemment', note: 'Note' };
 const SK = new WeakMap();
 const skey = b => { let s = SK.get(b); if (s === undefined) { s = norm(b.title + ' ' + b.authors + ' ' + (b.tags || '') + ' ' + (b.isbn || '')); SK.set(b, s); } return s; };
@@ -213,11 +243,11 @@ function vLibrary() {
     lecture: (a, b) => (b.endDate || '').localeCompare(a.endDate || ''),
     note: (a, b) => (b.rating || 0) - (a.rating || 0)
   }[sortBy];
-  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (!q || (skey(b) + ' ' + nsn(b.seriesId)).includes(q))).sort(cmp);
+  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!q || (skey(b) + ' ' + nsn(b.seriesId)).includes(q))).sort(cmp);
   const pct = Math.min(100, Math.round(readY / (state.goal.target || 1) * 100));
   const shown = list.slice(0, limit);
   const body = layout === 'table'
-    ? `<table class="tbl"><thead><tr><th></th><th>Titre</th><th>Auteur</th><th>Série</th><th>T.</th><th>Statut</th><th>Note</th></tr></thead><tbody>${shown.map(b => `<tr data-id="${b.id}"><td>${coverOf(b) ? `<img class="mini" src="${esc(coverOf(b))}" alt="" loading="lazy">` : ''}</td><td>${esc(b.title)}${b.pubdate ? ` <span class="mut">(${esc(b.pubdate.slice(0, 4))})</span>` : ''}${dups.has(b.id) ? ' <span class="chip miss">doublon</span>' : ''}</td><td>${esc(b.authors || '')}</td><td>${esc(sname(b.seriesId))}</td><td>${b.tome || ''}</td><td>${STATUS[b.status] || ''}</td><td>${b.rating ? b.rating + '★' : ''}</td></tr>`).join('')}</tbody></table>`
+    ? `<table class="tbl"><thead><tr><th></th><th>Titre</th><th>Auteur</th><th>Série</th><th>T.</th><th>Statut</th><th>Note</th></tr></thead><tbody>${shown.map(b => `<tr data-id="${b.id}"><td>${coverOf(b) ? `<img class="mini" src="${esc(coverOf(b))}" alt="" loading="lazy">` : ''}</td><td>${esc(b.title)}${b.pubdate ? ` <span class="mut">(${esc(b.pubdate.slice(0, 4))})</span>` : ''}${b.kind ? ` <span class="chip">${KINDS[b.kind] || ''}</span>` : ''}${dups.has(b.id) ? ' <span class="chip miss">doublon</span>' : ''}</td><td>${esc(b.authors || '')}</td><td>${esc(sname(b.seriesId))}</td><td>${b.tome || ''}</td><td>${STATUS[b.status] || ''}</td><td>${b.rating ? b.rating + '★' : ''}</td></tr>`).join('')}</tbody></table>`
     : `<div class="grid">${shown.map(b => `<div class="book" data-id="${b.id}">${b.tome ? `<span class="badge ${b.status === 'read' ? 'read' : ''}">T${b.tome}</span>` : ''}${dups.has(b.id) ? '<span class="badge dup">doublon</span>' : ''}${cover(b)}<div class="t">${esc(b.title)}${b.seriesId ? `<div class="mut">${esc(sname(b.seriesId))}</div>` : ''}</div></div>`).join('')}</div>`;
   view.innerHTML = `
     <div class="card"><b>Objectif ${yr}</b> : ${readY} / ${state.goal.target} livres lus<div class="bar"><i style="width:${pct}%"></i></div></div>
@@ -226,6 +256,7 @@ function vLibrary() {
       <select id="so" style="flex:1">${Object.entries(SORTS).map(([k, l]) => `<option value="${k}" ${sortBy === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <button class="ghost ${layout === 'grid' ? 'on' : ''}" data-l="grid" style="flex:0" title="Grille">▦</button><button class="ghost ${layout === 'table' ? 'on' : ''}" data-l="table" style="flex:0" title="Tableau">☰</button></div>
     <div class="filters">${[['all', 'Tous'], ['toread', 'À lire'], ['reading', 'En cours'], ['read', 'Lus'], ['wish', 'Souhaits']].map(([k, l]) => `<button class="ghost ${filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
+    <div class="filters">${[['all', 'Tous types'], ...Object.entries(KINDS), ['none', 'Sans type']].map(([k, l]) => `<button class="ghost ${kindF === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
     <div class="mut">${list.length} livre(s)</div>
     ${list.length ? body : '<p class="mut">Aucun livre. Appuie sur « Ajouter » ou importe un fichier dans Réglages.</p>'}
     ${list.length > limit ? `<button class="ghost" id="more" style="margin:12px 0;width:100%">Afficher plus (${list.length - limit})</button>` : ''}`;
@@ -234,6 +265,7 @@ function vLibrary() {
   $('#so').onchange = e => { sortBy = e.target.value; vLibrary(); };
   view.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { layout = b.dataset.l; vLibrary(); });
   view.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter = b.dataset.f; limit = 120; vLibrary(); });
+  view.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kindF = b.dataset.k; limit = 120; vLibrary(); });
   view.querySelectorAll('[data-id]').forEach(b => b.onclick = () => editBook(state.books.find(x => x.id === b.dataset.id)));
 }
 
@@ -294,7 +326,7 @@ function vSettings() {
   view.innerHTML = `<h2>Objectif de lecture</h2><div class="row"><div><label>Année</label><input id="gy" type="number" value="${state.goal.year}"></div><div><label>Livres à lire</label><input id="gt" type="number" value="${state.goal.target}"></div></div>
   <h2>Importer des fiches</h2><p class="mut">CSV, TSV, JSON ou liste d’ISBN (.txt) : export Calibre, Goodreads, tableur… Les colonnes (titre, auteur, série, tome, ISBN, statut, note, dates…) sont reconnues automatiquement. Les livres déjà présents sont ignorés.</p>
   <button class="primary" id="imp">Choisir un fichier</button><input type="file" id="fimp" accept=".csv,.tsv,.txt,.json" hidden><div id="impres" class="mut" style="margin-top:8px"></div>
-  <button class="ghost" id="enr" style="margin-top:8px">Compléter couvertures et infos via ISBN</button><button class="ghost" id="enrs" style="margin-top:8px">Compléter séries : nombre de tomes et couverture (AniList)</button><button class="ghost" id="enrt" style="margin-top:8px">Chercher les couvertures manquantes par titre</button><div id="enrp" class="mut" style="margin-top:6px"></div>
+  <button class="ghost" id="enr" style="margin-top:8px">Compléter couvertures et infos via ISBN</button><button class="ghost" id="enrs" style="margin-top:8px">Compléter séries : nombre de tomes et couverture (AniList)</button> <button class="ghost" id="kinds" style="margin-top:8px">Détecter le type de chaque livre (manga, BD, comics, roman)</button><button class="ghost" id="enrt" style="margin-top:8px">Chercher les couvertures manquantes par titre</button><div id="enrp" class="mut" style="margin-top:6px"></div>
   <p class="mut">Les infos viennent de la BnF (livres français), Google Books et Open Library. Les séries de mangas terminées sont complétées via AniList (≈ 2 s par série, laisse la page ouverte).</p>
   ${accountHTML()}
   <h2>Données</h2><p class="mut">${cloudOn && cloudUser ? 'Synchronisées avec ton compte. L’export JSON reste utile comme sauvegarde.' : 'Tout est stocké sur cet appareil. Exporte régulièrement une sauvegarde.'}</p>
@@ -313,6 +345,7 @@ function vSettings() {
     e.target.value = '';
   };
   $('#enr').onclick = () => enrichAll($('#enrp'));
+  $('#kinds').onclick = () => { const [a, b, fb] = detectKinds(); const left = state.books.filter(x => !x.kind).length; $('#enrp').textContent = `${a} livre(s) typé(s) (format, éditeur, AniList), ${b} de plus d’après leur série. ${left} sans type.` + (fb ? ' Le reste se règle dans la fiche ou via le filtre « Sans type ».' : ' Les CBZ/CBR restent à trancher : lance d’abord « Compléter séries (AniList) » pour repérer les mangas, puis relance cette détection.'); };
   $('#enrt').onclick = () => coversByTitleAll($('#enrp'));
   $('#enrs').onclick = () => enrichSeries($('#enrp'));
   $('#snap').onclick = async () => {
@@ -713,6 +746,7 @@ function editBook(b) {
   open(`<h2 style="margin-top:0">${isNew ? 'Nouveau livre' : 'Modifier'}</h2>
   ${dup ? `<div class="alert">⚠ Déjà dans ta bibliothèque : « ${esc(dup.title)} ».</div>` : ''}
   <label>Titre</label><input id="f-title" value="${esc(b.title)}">
+  <label>Type</label><select id="f-kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
   <label>Auteur(s)</label><input id="f-auth" value="${esc(b.authors)}">
   <div class="row"><div><label>Série</label><input id="f-ser" list="sl" value="${esc(s?.name || '')}"><datalist id="sl">${state.series.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist></div><div style="flex:.5"><label>Tome n°</label><input id="f-tome" type="number" min="1" value="${b.tome || ''}"></div></div>
   <div class="row"><div><label>Statut</label><select id="f-st">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${b.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div><label>Note /5</label><input id="f-rt" type="number" min="0" max="5" step="0.5" value="${b.rating || ''}"></div></div>
@@ -734,7 +768,7 @@ function editBook(b) {
     const title = tt.value.trim(); if (!title) { toast('Titre requis'); return; }
     const name = $('#f-ser').value.trim(); let sr = null;
     if (name) sr = getOrCreateSeries(name);
-    const o = { ...b, title, authors: $('#f-auth').value.trim(), seriesId: sr?.id || null, tome: +tm.value || null, status: $('#f-st').value, rating: +$('#f-rt').value || null, startDate: $('#f-sd').value, endDate: $('#f-ed').value, isbn: $('#f-isbn').value.trim(), pages: +$('#f-pg').value || null, cover: $('#f-cv').value.trim(), page: +$('#f-page').value || null, loan: $('#f-loan').value.trim(), tags: $('#f-tags').value.trim(), review: $('#f-rv').value.trim(), pubdate: $('#f-pd').value.trim(), publisher: $('#f-pub').value.trim(), summary: $('#f-sum').value.trim() };
+    const o = { ...b, title, authors: $('#f-auth').value.trim(), seriesId: sr?.id || null, tome: +tm.value || null, status: $('#f-st').value, rating: +$('#f-rt').value || null, startDate: $('#f-sd').value, endDate: $('#f-ed').value, isbn: $('#f-isbn').value.trim(), pages: +$('#f-pg').value || null, cover: $('#f-cv').value.trim(), page: +$('#f-page').value || null, loan: $('#f-loan').value.trim(), tags: $('#f-tags').value.trim(), review: $('#f-rv').value.trim(), pubdate: $('#f-pd').value.trim(), publisher: $('#f-pub').value.trim(), summary: $('#f-sum').value.trim(), kind: $('#f-kind').value };
     if (isNew) { const d = findDuplicate(o); if (d && !confirm(`« ${d.title} » existe déjà. Ajouter quand même ?`)) return; o.id = uid(); o.addedAt = new Date().toISOString(); state.books.push(o); }
     else state.books[state.books.findIndex(x => x.id === o.id)] = o;
     save(); close(); render(); toast('Enregistré');

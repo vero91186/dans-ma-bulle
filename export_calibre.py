@@ -30,6 +30,7 @@ series = {b: (n) for b, n in q.execute('select l.book, s.name from books_series_
 editeurs = {b: n for b, n in q.execute('select l.book, p.name from books_publishers_link l join publishers p on p.id = l.publisher')}
 notes = {b: r for b, r in q.execute('select l.book, r.rating from books_ratings_link l join ratings r on r.id = l.rating')}
 idents = groupe("select book, type || ':' || val from identifiers")
+formats = groupe('select book, lower(format) from data')
 
 sortie = os.path.join(os.path.expanduser('~'), 'Desktop', 'catalogue_calibre.csv')
 if not os.path.isdir(os.path.dirname(sortie)):
@@ -46,7 +47,7 @@ with open(sortie, 'w', newline='', encoding='utf-8-sig') as f:
         if date.startswith('0101'):  # « pas de date » dans Calibre
             date = ''
         w.writerow([bid, titre, ' & '.join(auteurs.get(bid, [])), series.get(bid, ''), idx if bid in series else '',
-                    isbn_id, ','.join(ids), notes.get(bid, ''), ', '.join(tags.get(bid, [])), date, editeurs.get(bid, '')])
+                    isbn_id, ','.join(ids), notes.get(bid, ''), ', '.join(tags.get(bid, []) + sorted(set(formats.get(bid, [])))), date, editeurs.get(bid, '')])
         n += 1
 con.close()
 shutil.rmtree(tmp, ignore_errors=True)

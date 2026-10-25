@@ -32,6 +32,7 @@ create table if not exists public.ml_books (
   tags       text,
   review     text,
   summary    text,
+  kind       text,
   loan       text,
   added_at   timestamptz default now(),
   primary key (user_id, id)
@@ -74,3 +75,4 @@ create policy "settings: mes lignes" on public.ml_settings for all to authentica
 -- Mise à jour d'une base existante (rejouable) :
 alter table ml_books add column if not exists summary text;
 alter table ml_series add column if not exists cover text;
+alter table ml_books add column if not exists kind text;
