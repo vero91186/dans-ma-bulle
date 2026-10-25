@@ -86,7 +86,7 @@ const authorsText = b => authorsDisp(b).join(', ');
 const isVal = b => !!(b.extra && b.extra.validated);
 const isHidden = b => !!(b.extra && b.extra.hidden);
 function dupKeys() {
-  const m = {}; state.books.forEach(b => { if (isHidden(b)) return; const k = b.isbn || (norm(b.title) + '|' + norm(b.authors)); (m[k] = m[k] || []).push(b.id); if (b.seriesId && b.tome) (m['s:' + b.seriesId + ':' + b.tome] = m['s:' + b.seriesId + ':' + b.tome] || []).push(b.id); });
+  const m = {}; state.books.forEach(b => { if (isHidden(b) || (b.extra && b.extra.nodup)) return; const k = b.isbn || (norm(b.title) + '|' + norm(b.authors)); (m[k] = m[k] || []).push(b.id); if (b.seriesId && b.tome) (m['s:' + b.seriesId + ':' + b.tome] = m['s:' + b.seriesId + ':' + b.tome] || []).push(b.id); });
   const d = new Set(); Object.values(m).forEach(a => a.length > 1 && a.forEach(i => d.add(i))); return d;
 }
 const bookScore = b => (b.status !== 'toread' ? 4 : 0) + (b.rating ? 2 : 0) + (b.fav ? 2 : 0) + (b.review ? 2 : 0) + (b.cover ? 1 : 0) + (b.summary ? 1 : 0) + (b.startDate || b.endDate ? 2 : 0) + (b.isbn ? 1 : 0);
@@ -272,7 +272,7 @@ function detectKinds() {
 let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date().getFullYear();
 function render() {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  ({ classify: vClassify, home: vHome, library: vLibrary, tracking: vTracking, series: vSeries, releases: vReleases, settings: vSettings, stats: vStats, check: vCheck, biblio: vBiblio })[tab]();
+  ({ classify: vClassify, home: vHome, library: vLibrary, tracking: vTracking, series: vSeries, releases: vReleases, settings: vSettings, stats: vStats, check: vCheck, biblio: vBiblio, dups: vDups, shop: vShop })[tab]();
   if (tab === 'home' && typeof homeExtras === 'function') homeExtras();
   if (tab === 'settings' && typeof settingsExtras === 'function') settingsExtras();
   if (typeof selBar === 'function') selBar();
@@ -337,7 +337,7 @@ function vLibrary() {
     : `<div class="grid">${shown.map(b => `<div class="book" data-id="${b.id}">${b.tome ? `<span class="badge ${b.status === 'read' ? 'read' : ''}">T${b.tome}</span>` : ''}${dups.has(b.id) ? '<span class="badge dup">doublon</span>' : ''}${cover(b)}<div class="t">${esc(b.title)}${b.seriesId ? `<div class="mut">${esc(sname(b.seriesId))}</div>` : ''}</div></div>`).join('')}</div>`;
   view.innerHTML = `
     <div class="card"><b>Objectif ${yr}</b> : ${readY} / ${state.goal.target} livres lus<div class="bar"><i style="width:${pct}%"></i></div></div>
-    ${dups.size ? `<div class="alert">⚠ ${dups.size} livres en doublon.</div>` : ''}
+    ${dups.size ? `<div class="alert">⚠ ${dups.size} livres en doublon. <a href="#" id="gotodup"><b>Les comparer et trancher →</b></a></div>` : ''}
     <div class="row"><button class="ghost ${filterOpen ? 'on' : ''}" id="fbtn" style="flex:0;white-space:nowrap">⚲ Filtrer${nActive() ? ' (' + nActive() + ')' : ''}</button>
       <input id="q" placeholder="Rechercher une série, un titre, un auteur…" value="${esc(query)}" style="flex:3">
       ${layout === 'series' ? `<select id="gb" style="flex:1" title="Regrouper par">${Object.entries(GROUPS).map(([k, l]) => `<option value="${k}" ${groupBy === k ? 'selected' : ''}>Par ${l.toLowerCase()}</option>`).join('')}</select>` : `<select id="so" style="flex:1">${Object.entries(SORTS).map(([k, l]) => `<option value="${k}" ${sortBy === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`}
@@ -352,6 +352,7 @@ function vLibrary() {
     ${list.length ? body : '<p class="mut">Aucun livre. Appuie sur « Ajouter » ou importe un fichier dans Réglages.</p>'}
     ${list.length > shownCount ? `<button class="ghost" id="more" style="margin:12px 0;width:100%">Afficher plus (${list.length - shownCount})</button>` : ''}`;
   selList = list; $('#selb').onclick = () => { selMode = !selMode; if (!selMode) sel.clear(); vLibrary(); selBar(); };
+  if ($('#gotodup')) $('#gotodup').onclick = e => { e.preventDefault(); tab = 'dups'; render(); };
   if ($('#fbib')) $('#fbib').onclick = e => { e.preventDefault(); openBiblio(authorF); };
   const mo = $('#more');  // (more : voir ci-dessous) if (mo) mo.onclick = () => { limit += 120; vLibrary(); };
   $('#q').oninput = e => { query = e.target.value; limit = 120; const p = e.target.selectionStart; vLibrary(); const i = $('#q'); i.focus(); i.setSelectionRange(p, p); };
@@ -440,14 +441,16 @@ function vHome() {
 
 function vSeries() {
   const rows = state.series.filter(s => hasBooks(s.id) || s.total).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-  view.innerHTML = `<div class="row"><h2 style="flex:3">Séries (${rows.length})</h2><button class="ghost" id="cls" style="flex:0;white-space:nowrap">À classer</button></div>` + (rows.map(s => {
+  view.innerHTML = `<div class="row"><h2 style="flex:3">Séries (${rows.length})</h2><button class="ghost" id="shp" style="flex:0;white-space:nowrap">🛒 Courses</button><button class="ghost" id="cls" style="flex:0;white-space:nowrap">À classer</button></div>` + (rows.map(s => {
     const own = ownedTomes(s.id), miss = missingTomes(s), max = Math.max(s.total || 0, ...own, 0);
-    return `<div class="card" data-s="${s.id}"><b>${esc(s.name)}</b> <span class="mut">${own.length}${max ? ' / ' + max : ''} tomes${s.total ? '' : ' (total inconnu)'}</span>
+    return `<div class="card" data-s="${s.id}"><b>${esc(s.name)}</b> <span class="mut">${own.length}${max ? ' / ' + max : ''} tomes${s.total ? '' : ' (total inconnu)'}</span>${progressLine(s)}
       <div class="bar"><i style="width:${max ? own.length / max * 100 : 0}%"></i></div>
-      ${miss.length ? `<div class="chips">${miss.map(n => `<span class="chip miss">T${n}</span>`).join('')}</div>` : '<div class="mut">Série complète ✔</div>'}</div>`;
+      ${miss.length ? `<div class="chips">${miss.map(n => `<span class="chip miss">T${n}</span>`).join('')}</div><button class="ghost" data-wish="${s.id}" style="margin-top:6px">♡ Tout en wishlist (${miss.length})</button>` : '<div class="mut">Série complète ✔</div>'}</div>`;
   }).join('') || '<p class="mut">Les séries apparaissent quand tu renseignes une série sur un livre.</p>');
   view.querySelectorAll('[data-s]').forEach(c => c.onclick = () => editSeries(seriesById(c.dataset.s)));
   $('#cls').onclick = () => { tab = 'classify'; render(); };
+  $('#shp').onclick = () => { tab = 'shop'; render(); };
+  view.querySelectorAll('[data-wish]').forEach(b => b.onclick = ev => { ev.stopPropagation(); wishMissing(seriesById(b.dataset.wish)); });
 }
 
 function vReleases() {
@@ -1004,7 +1007,7 @@ function openFiche(id) {
         ${row('Illustrateur', ex('illus', 'Illustrateur(s)'))}
         ${row('Traducteur', ex('trad', 'Traducteur(s)'))}
       </div>
-      <div class="fcard"><div class="fch">▭ SÉRIE <span class="fa"><button class="ghost" id="f-serfull">⟳ Compléter la série</button><button class="ghost" id="f-tomes">Voir les tomes ›</button></span></div><div class="mut" id="f-serp" style="padding:0 6px 6px"></div>
+      <div class="fcard"><div class="fch">▭ SÉRIE <span class="fa"><button class="ghost" id="f-serfull">⟳ Compléter la série</button><button class="ghost" id="f-tomes">Voir les tomes ›</button></span></div>${sr ? `<div style="padding:0 6px">${progressLine(sr)}</div>` : ''}<div class="mut" id="f-serp" style="padding:0 6px 6px"></div>
         ${row('Série', `<input data-f="series" list="dl-ser" value="${esc(sr?.name || '')}"><datalist id="dl-ser">${state.series.slice(0, 3000).map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>`)}
         ${row('Tome', inp('tome', b.tome, '', 'type="number" min="1"'))}
       </div>
@@ -1080,7 +1083,7 @@ function editBookDialog(b) {
 }
 function editSeries(s) {
   const own = ownedTomes(s.id);
-  open(`<h2 style="margin-top:0">${esc(s.name)}</h2><p class="mut">Tomes possédés : ${own.join(', ') || 'aucun'}</p>
+  open(`<h2 style="margin-top:0">${esc(s.name)}</h2><p class="mut">Tomes possédés : ${own.join(', ') || 'aucun'}</p>${progressLine(s)}
   <label>Nom</label><input id="s-name" value="${esc(s.name)}">
   <label>Nombre total de tomes (laisser vide si inconnu / en cours)</label><input id="s-tot" type="number" min="1" value="${s.total || ''}">
   <h2>Annoncer un tome</h2><p class="mut">Pour noter une sortie que tu connais (éditeur, site, réseaux) et qui n’apparaît pas automatiquement.</p>

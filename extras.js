@@ -75,9 +75,14 @@ function homeExtras() {
       try { new Notification('Dans ma bulle', { body: al.slice(0, 3).map(a => `${a.name} T${a.tome} (${a.why})`).join('\n') }); sessionStorage.setItem('ml_notified', '1'); } catch (e) {}
     }
   }
+  const nWish = state.books.filter(b => b.status === 'wish' && !isHidden(b)).length;
+  if (nWish) h += `<div class="alert" data-go="shop" style="cursor:pointer">🛒 <b>${nWish}</b> livre(s) dans ta wishlist → liste de courses</div>`;
   if (chk) h += `<div class="alert" data-go="check" style="cursor:pointer">🔎 <b>${chk}</b> fiche(s) à vérifier (sans couverture, résumé ou année) → ouvrir</div>`;
+  h += resumeHTML();
   if (!h) return;
   view.insertAdjacentHTML('afterbegin', h);
+  view.querySelectorAll('[data-go]').forEach(x => { if (!x.onclick) x.onclick = () => { tab = x.dataset.go; render(); window.scrollTo(0, 0); }; });
+  view.querySelectorAll('[data-resume]').forEach(x => x.onclick = () => editBook(state.books.find(b => b.id === x.dataset.resume)));
   view.querySelectorAll('[data-go="check"]').forEach(e => e.onclick = () => { tab = 'check'; render(); window.scrollTo(0, 0); });
   const ok = $('#relok'); if (ok) ok.onclick = () => { relMark(relNow()); $('#relbox').remove(); };
   const go = $('#relgo'); if (go) go.onclick = () => { relMark(relNow()); tab = 'releases'; render(); };
@@ -290,4 +295,122 @@ async function vBiblio() {
     }
     biblioSel = new Set(); save(); toast(`${chosen.length} livre(s) ajouté(s) à ta wishlist ♡`); vBiblio();
   };
+}
+
+/* ---------- Progression des séries, tomes manquants → wishlist ---------- */
+let _sb = { v: -1, n: -1, m: null };
+function seriesBooks() {
+  if (_sb.m && _sb.v === saveVer && _sb.n === state.books.length) return _sb.m;
+  const m = new Map(); for (const b of state.books) if (b.seriesId && !isHidden(b)) (m.get(b.seriesId) || m.set(b.seriesId, []).get(b.seriesId)).push(b);
+  _sb = { v: saveVer, n: state.books.length, m }; return m;
+}
+function seriesProgress(s) {
+  const bs = (seriesBooks().get(s.id) || []).filter(b => b.tome);
+  const own = bs.filter(b => b.status !== 'wish'), ownT = new Set(own.map(b => +b.tome));
+  const read = own.filter(b => b.status === 'read').map(b => +b.tome), lastRead = read.length ? Math.max(...read) : 0;
+  const max = Math.max(s.total || 0, ...ownT, 0);
+  const cand = own.filter(b => b.status !== 'read').sort((a, b) => a.tome - b.tome);
+  const nextBook = cand.find(b => b.tome > lastRead) || cand[0] || null;
+  return { own: ownT.size, max, lastRead, nextBook, next: nextBook ? +nextBook.tome : null, nextMissing: lastRead && !ownT.has(lastRead + 1) && (!max || lastRead + 1 <= max) ? lastRead + 1 : null };
+}
+function progressLine(s) {
+  const p = seriesProgress(s); if (!p.own) return '';
+  const nx = p.next ? `prochain à lire : <b>T${p.next}</b>` : p.nextMissing ? `tome suivant <b>T${p.nextMissing}</b> pas encore possédé` : p.lastRead ? 'à jour dans ta lecture ✔' : '';
+  return `<div class="mut" style="font-size:.85rem;margin:4px 0">${p.own}/${p.max || '?'} tomes possédés${p.lastRead ? ' · dernier lu : T' + p.lastRead : ''}${nx ? ' · ' + nx : ''}</div>`;
+}
+function wishMissing(s) {
+  const wished = new Set((seriesBooks().get(s.id) || []).filter(b => b.status === 'wish').map(b => +b.tome));
+  const tomes = missingTomes(s).filter(n => !wished.has(n)); if (!tomes.length) return toast('Rien à ajouter : tout est déjà possédé ou souhaité');
+  if (tomes.length > 25 && !confirm(`Ajouter ${tomes.length} tomes de « ${s.name} » à ta wishlist ?`)) return;
+  const own = (seriesBooks().get(s.id) || []).filter(b => b.status !== 'wish'), top = f => { const c = new Map(); own.forEach(b => b[f] && c.set(b[f], (c.get(b[f]) || 0) + 1)); return [...c].sort((a, b) => b[1] - a[1])[0]?.[0] || null; };
+  const authors = top('authors'), kind = top('kind'), publisher = top('publisher'), now = new Date().toISOString();
+  for (const n of tomes.slice(0, 200)) state.books.push({ id: uid(), title: `${s.name} T${n}`, authors, seriesId: s.id, tome: n, status: 'wish', kind, publisher, addedAt: now, extra: { src: { wish: 'tomes manquants' } } });
+  save(); toast(`${Math.min(200, tomes.length)} tome(s) ajouté(s) à ta wishlist ♡`); render();
+}
+
+/* ---------- Doublons : comparer côte à côte ---------- */
+let dupLim = 25;
+function dupGroups() {
+  const books = state.books.filter(b => !isHidden(b) && !(b.extra && b.extra.nodup)), par = new Map();
+  const find = x => { while (par.get(x) !== x) { par.set(x, par.get(par.get(x))); x = par.get(x); } return x; };
+  const join = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) par.set(ra, rb); };
+  const seen = new Map(), key = (k, id) => { if (seen.has(k)) join(seen.get(k), id); else seen.set(k, id); };
+  for (const b of books) {
+    par.set(b.id, b.id);
+    const isbn = (b.isbn || '').replace(/\D/g, ''); if (isbn.length >= 10) key('i' + isbn, b.id);
+    const t = norm(b.title); if (t) key('t' + t + '|' + norm(b.authors), b.id);
+    if (b.seriesId && b.tome) key('s' + b.seriesId + ':' + b.tome, b.id);
+  }
+  const g = new Map(); for (const b of books) { const r = find(b.id); (g.get(r) || g.set(r, []).get(r)).push(b); }
+  const sc = b => bookScore(b) + (b.calibreId ? 3 : 0) + (isVal(b) ? 3 : 0);
+  return [...g.values()].filter(a => a.length > 1).map(a => a.sort((x, y) => sc(y) - sc(x))).sort((a, b) => (seriesById(a[0].seriesId)?.name || a[0].title).localeCompare(seriesById(b[0].seriesId)?.name || b[0].title, 'fr'));
+}
+function keepBook(group, keepId) {
+  const k = group.find(b => b.id === keepId); if (!k) return;
+  for (const o of group) {
+    if (o.id === k.id) continue;
+    for (const f of ['cover', 'summary', 'pages', 'pubdate', 'publisher', 'isbn', 'kind', 'authors', 'review', 'startDate']) if (!k[f] && o[f]) k[f] = o[f];
+    if (o.fav && !k.fav) k.fav = 1; if (o.rating && !k.rating) k.rating = o.rating;
+    if (o.status === 'read' && k.status !== 'read') { k.status = 'read'; if (!k.endDate && o.endDate) k.endDate = o.endDate; }
+    if (o.status === 'reading' && k.status === 'toread') { k.status = 'reading'; if (!k.page && o.page) k.page = o.page; }
+    o.extra = Object.assign({}, o.extra || {}, { hidden: true });
+  }
+}
+function vDups() {
+  const groups = dupGroups();
+  view.innerHTML = `<div class="row"><h2 style="flex:3">Doublons (${groups.length})</h2><button class="ghost" id="dp-back" style="flex:0;white-space:nowrap">← Retour</button></div>
+    <p class="mut">Compare les fiches et garde la bonne : les autres sont <b>masquées</b> (jamais supprimées, filtre « Masqués » pour les retrouver) et ce qui manquait à la fiche gardée (couverture, résumé, lecture…) y est repris. Calibre n’est pas touché.</p>
+    ${groups.length ? `<div class="row"><button class="ghost" id="dp-auto">Garder automatiquement la fiche conseillée pour les ${groups.length} groupes</button></div>` : '<p>Aucun doublon 🎉</p>'}
+    ${groups.slice(0, dupLim).map((g, gi) => `<div class="card dpg"><div class="mut">${esc(seriesById(g[0].seriesId)?.name || g[0].title)}${g[0].tome ? ' · T' + g[0].tome : ''}</div>
+      <div class="dprow">${g.map((b, j) => `<div class="dpc ${j === 0 ? 'rec' : ''}"><div class="dpcv" style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}"></div>
+        <div class="dpt"><b>${esc(b.title)}</b>${j === 0 ? ' <span class="chip soon">conseillée</span>' : ''}</div>
+        <div class="mut">${esc(authorsText(b))}</div>
+        <div class="mut">${[b.tome ? 'T' + b.tome : '', b.publisher, b.pubdate && b.pubdate.slice(0, 4), b.isbn].filter(Boolean).map(esc).join(' · ')}</div>
+        <div class="mut">${b.calibreId ? '📚 Calibre' : '✎ Site'} · ${STATUS[b.status] || ''}${b.fav ? ' · ♥' : ''}${isVal(b) ? ' · ✓ validée' : ''}${b.tags ? ' · ' + esc(b.tags.split(',').slice(-3).join(',')) : ''}</div>
+        <button class="primary" data-keep="${gi}:${b.id}">Garder celle-ci</button></div>`).join('')}</div>
+      <button class="ghost" data-both="${gi}" style="margin-top:8px">Ce ne sont pas des doublons (garder les deux)</button></div>`).join('')}
+    ${groups.length > dupLim ? `<button class="ghost" id="dp-more" style="width:100%;margin:10px 0">Afficher plus (${groups.length - dupLim})</button>` : ''}`;
+  $('#dp-back').onclick = () => { tab = 'library'; render(); };
+  if ($('#dp-more')) $('#dp-more').onclick = () => { dupLim += 25; vDups(); };
+  if ($('#dp-auto')) $('#dp-auto').onclick = () => { if (!confirm(`Garder la fiche conseillée et masquer les autres pour ${groups.length} groupes ?`)) return; groups.forEach(g => keepBook(g, g[0].id)); save(); toast('Doublons traités'); vDups(); };
+  view.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => { const [gi, id] = b.dataset.keep.split(':'); keepBook(groups[+gi], id); save(); toast('Fiche gardée, doublon masqué'); vDups(); });
+  view.querySelectorAll('[data-both]').forEach(b => b.onclick = () => { groups[+b.dataset.both].forEach(x => x.extra = Object.assign({}, x.extra || {}, { nodup: true })); save(); toast('Noté : ce ne sont pas des doublons'); vDups(); });
+}
+
+/* ---------- Liste de courses (wishlist) ---------- */
+function vShop() {
+  const wish = state.books.filter(b => b.status === 'wish' && !isHidden(b)), groups = new Map();
+  wish.forEach(b => { const n = seriesById(b.seriesId)?.name || 'Autres livres'; (groups.get(n) || groups.set(n, []).get(n)).push(b); });
+  const names = [...groups.keys()].sort((a, b) => (a === 'Autres livres') - (b === 'Autres livres') || a.localeCompare(b, 'fr'));
+  names.forEach(n => groups.get(n).sort((a, b) => (a.tome || 0) - (b.tome || 0) || a.title.localeCompare(b.title, 'fr')));
+  const total = wish.reduce((a, b) => a + (+(b.extra && b.extra.price) || 0), 0);
+  const q = b => encodeURIComponent(b.isbn || b.title + ' ' + (b.authors || '').split(/[,&]/)[0]);
+  const links = b => `<a href="https://www.bdfugue.com/a/?ean=${esc((b.isbn || '').replace(/\D/g, ''))}" target="_blank" rel="noopener" class="${b.isbn ? '' : 'off'}">BDfugue</a><a href="https://www.fnac.com/SearchResult/ResultList.aspx?Search=${q(b)}" target="_blank" rel="noopener">Fnac</a><a href="https://www.decitre.fr/rechercher/result?q=${q(b)}" target="_blank" rel="noopener">Decitre</a><a href="https://www.amazon.fr/s?k=${q(b)}" target="_blank" rel="noopener">Amazon</a>`;
+  view.innerHTML = `<div class="row noprint"><h2 style="flex:3">🛒 Liste de courses</h2><button class="ghost" id="sh-back" style="flex:0;white-space:nowrap">← Retour</button></div>
+    <p class="mut noprint">${wish.length} livre(s) souhaité(s). Coche « acheté » quand c’est fait : le livre passe dans ta bibliothèque. Les prix sont à saisir toi-même (les librairies ne les donnent pas automatiquement).</p>
+    <div class="row noprint"><button class="ghost" id="sh-print">🖨 Imprimer / PDF</button><button class="ghost" id="sh-copy">Copier la liste</button><b style="flex:1;text-align:right" id="sh-total">Total estimé : ${total.toFixed(2).replace('.', ',')} €</b></div>
+    ${names.map(n => `<div class="card shg"><b>${esc(n)}</b> <span class="mut">${groups.get(n).length}</span>${groups.get(n).map(b => `<div class="shr"><label class="shl"><input type="checkbox" data-buy="${b.id}"> <span>${esc(b.tome && seriesById(b.seriesId) ? 'T' + b.tome + (b.title.replace(seriesById(b.seriesId).name, '').trim() && !/^T?\d+$/i.test(b.title.replace(seriesById(b.seriesId).name, '').trim()) ? ' · ' + b.title.replace(seriesById(b.seriesId).name, '').trim() : '') : b.title)}</span></label>
+      <span class="mut shi">${esc(b.isbn || '')}</span><input class="shp noprint-in" type="number" step="0.01" min="0" placeholder="€" data-price="${b.id}" value="${(b.extra && b.extra.price) || ''}"><span class="shk noprint">${links(b)}</span></div>`).join('')}</div>`).join('') || '<p class="mut">Ta wishlist est vide. Ajoute des tomes manquants depuis « Séries » ou une bibliographie d’auteur.</p>'}`;
+  $('#sh-back').onclick = () => { tab = 'series'; render(); };
+  $('#sh-print').onclick = () => window.print();
+  $('#sh-copy').onclick = async () => {
+    const t = names.map(n => n + '\n' + groups.get(n).map(b => `  [ ] ${b.tome ? 'T' + b.tome + ' ' : ''}${b.tome ? '' : b.title}${b.isbn ? ' (' + b.isbn + ')' : ''}${b.extra && b.extra.price ? ' – ' + b.extra.price + ' €' : ''}`).join('\n')).join('\n\n');
+    try { await navigator.clipboard.writeText(t); toast('Liste copiée'); } catch (e) { toast('Copie impossible'); }
+  };
+  view.querySelectorAll('[data-buy]').forEach(c => c.onchange = () => { const b = state.books.find(x => x.id === c.dataset.buy); if (!c.checked) return; b.status = 'toread'; save(); toast('Ajouté à ta bibliothèque ✔'); vShop(); });
+  view.querySelectorAll('[data-price]').forEach(i => i.onchange = () => { const b = state.books.find(x => x.id === i.dataset.price); b.extra = Object.assign({}, b.extra || {}); if (+i.value > 0) b.extra.price = +i.value; else delete b.extra.price; save(); const t = state.books.filter(x => x.status === 'wish' && !isHidden(x)).reduce((a, x) => a + (+(x.extra && x.extra.price) || 0), 0); $('#sh-total').textContent = 'Total estimé : ' + t.toFixed(2).replace('.', ',') + ' €'; });
+}
+
+/* ---------- Accueil : reprendre où j'en étais ---------- */
+function resumeHTML() {
+  const rows = [];
+  for (const s of state.series) {
+    const bs = seriesBooks().get(s.id); if (!bs) continue;
+    const reads = bs.filter(b => b.status === 'read' && b.tome); if (!reads.length) continue;
+    const last = reads.map(b => b.endDate || b.startDate || '').sort().pop() || '';
+    const p = seriesProgress(s); if (!p.next && !p.nextMissing) continue;
+    rows.push({ s, p, last });
+  }
+  rows.sort((a, b) => b.last.localeCompare(a.last)); const top = rows.slice(0, 6); if (!top.length) return '';
+  return `<h2>Reprendre où j’en étais</h2>` + top.map(({ s, p }) => `<div class="card" ${p.nextBook ? `data-resume="${p.nextBook.id}"` : `data-go="series"`} style="cursor:pointer"><b>${esc(s.name)}</b> <span class="mut">dernier lu : T${p.lastRead}</span><div>${p.next ? `→ prochain : <b>T${p.next}</b>` : `→ <b>T${p.nextMissing}</b> <span class="mut">pas encore possédé</span>`}</div></div>`).join('');
 }
