@@ -163,7 +163,7 @@ for c in calibre:
              'publisher': c['publisher'] or b.get('publisher'),
              'tags': tags_avec_formats(anciens or c['tl'], c['fm']),
              'kind': b.get('kind') or type_livre(', '.join(c['tl']), c['publisher'], c['fm']),
-             'extra': dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'}))}
+             'extra': {k: v for k, v in dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'})).items() if k != 'removed'}}
     if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'tags', 'kind', 'extra')):
         maj.append(ligne)
 
@@ -173,7 +173,18 @@ def envoyer(table, rows, taille=400, upsert=False):
     for i in range(0, len(rows), taille):
         call('POST', '/rest/v1/' + table + suffixe, rows[i:i + taille], token=tok, extra=extra)
         print('  …', min(i + taille, len(rows)), '/', len(rows))
+# Livres supprimés de Calibre : on les MARQUE (jamais supprimés). Garde-fou : on ne marque rien si Calibre paraît vide ou amputé (lecteur Y: déconnecté, base abîmée).
+ids_calibre = {c['cid'] for c in calibre}
+reliees = [b for b in en_ligne if b.get('calibre_id')]
+disparus = [b for b in reliees if b['calibre_id'] not in ids_calibre and not (b.get('extra') or {}).get('removed')]
+retires = []
+if disparus:
+    if len(ids_calibre) >= 0.9 * len(reliees):
+        retires = [{'id': b['id'], 'extra': dict(b.get('extra') or {}, removed=True)} for b in disparus]
+    else:
+        print('ATTENTION : %d fiches ne sont plus dans Calibre mais la base Calibre semble incomplète (%d livres pour %d reliés) : rien n’est marqué.' % (len(disparus), len(ids_calibre), len(reliees)))
 envoyer('ml_series', nouvelles_series)
 envoyer('ml_books', nouveaux)
 envoyer('ml_books', maj, upsert=True)
-print('%d nouveau(x) livre(s), %d fiche(s) mise(s) à jour, %d nouvelle(s) série(s).' % (len(nouveaux), len(maj), len(nouvelles_series)))
+envoyer('ml_books', retires, upsert=True)
+print('%d nouveau(x) livre(s), %d fiche(s) mise(s) à jour, %d nouvelle(s) série(s), %d livre(s) retiré(s) de Calibre (marqués).' % (len(nouveaux), len(maj), len(nouvelles_series), len(retires)))
