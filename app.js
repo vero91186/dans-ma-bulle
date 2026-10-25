@@ -257,7 +257,7 @@ let authorF = '', pubF = '';
 const topValues = (get, n) => { const c = new Map(); for (const b of state.books) for (const v of get(b)) if (v) c.set(v, (c.get(v) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]).sort((a, b) => a.localeCompare(b, 'fr')); };
 const FLT = { hidden: 'Masqués',  fav: '♥ Favoris', rated: '★ Notés', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons' };
 const setLayout = l => { layout = l; try { localStorage.setItem('ml_layout', l); } catch (e) {} };
-try { const th = localStorage.getItem('ml_theme'); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
+try { const th = localStorage.getItem('ml_theme') || 'dark'; if (th !== 'auto') document.documentElement.dataset.theme = th; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
 const SORTS = { serie: 'Série / tome', titre: 'Titre', auteur: 'Auteur', ajout: 'Ajout récent', lecture: 'Lu récemment', note: 'Note' };
 const SK = new WeakMap();
 const skey = b => { let s = SK.get(b); if (s === undefined) { s = norm(b.title + ' ' + b.authors + ' ' + (b.tags || '') + ' ' + (b.isbn || '')); SK.set(b, s); } return s; };
@@ -413,7 +413,7 @@ function vReleases() {
 
 function vSettings() {
   view.innerHTML = `<h2>Objectif de lecture</h2><div class="row"><div><label>Année</label><input id="gy" type="number" value="${state.goal.year}"></div><div><label>Livres à lire</label><input id="gt" type="number" value="${state.goal.target}"></div></div>
-  <h2>Apparence</h2><select id="theme"><option value="">Automatique (selon l’appareil)</option><option value="light">Clair</option><option value="dark">Sombre</option></select>
+  <h2>Apparence</h2><select id="theme"><option value="dark">Sombre (bleu nuit)</option><option value="light">Clair</option><option value="auto">Automatique (selon l’appareil)</option></select>
   <h2>Importer des fiches</h2><p class="mut">CSV, TSV, JSON ou liste d’ISBN (.txt) : export Calibre, Goodreads, tableur… Les colonnes (titre, auteur, série, tome, ISBN, statut, note, dates…) sont reconnues automatiquement. Les livres déjà présents sont ignorés.</p>
   <button class="primary" id="imp">Choisir un fichier</button><input type="file" id="fimp" accept=".csv,.tsv,.txt,.json" hidden><div id="impres" class="mut" style="margin-top:8px"></div>
   <button class="ghost" id="enr" style="margin-top:8px">Compléter couvertures et infos via ISBN</button><button class="ghost" id="enrs" style="margin-top:8px">Compléter séries : nombre de tomes et couverture (AniList)</button> <button class="ghost" id="dupt" style="margin-top:8px">Nettoyer les doublons de tomes</button> <button class="ghost" id="kinds" style="margin-top:8px">Détecter le type de chaque livre (manga, BD, comics, roman)</button><button class="ghost" id="enrt" style="margin-top:8px">Chercher les couvertures manquantes par titre</button><div id="enrp" class="mut" style="margin-top:6px"></div>
@@ -435,8 +435,8 @@ function vSettings() {
     e.target.value = '';
   };
   $('#enr').onclick = () => enrichAll($('#enrp'));
-  try { $('#theme').value = localStorage.getItem('ml_theme') || ''; } catch (e) {}
-  $('#theme').onchange = e => { const v = e.target.value; try { v ? localStorage.setItem('ml_theme', v) : localStorage.removeItem('ml_theme'); } catch (_) {} if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme; };
+  try { $('#theme').value = localStorage.getItem('ml_theme') || 'dark'; } catch (e) {}
+  $('#theme').onchange = e => { const v = e.target.value; try { localStorage.setItem('ml_theme', v); } catch (_) {} if (v !== 'auto') document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme; };
   $('#dupt').onclick = vDupTomes;
   $('#kinds').onclick = () => { const [a, b, fb] = detectKinds(); const left = state.books.filter(x => !x.kind).length; $('#enrp').textContent = `${a} livre(s) typé(s) (format, éditeur, AniList), ${b} de plus d’après leur série. ${left} sans type.` + (fb ? ' Le reste se règle dans la fiche ou via le filtre « Sans type ».' : ' Les CBZ/CBR restent à trancher : lance d’abord « Compléter séries (AniList) » pour repérer les mangas, puis relance cette détection.'); };
   $('#enrt').onclick = () => coversByTitleAll($('#enrp'));
