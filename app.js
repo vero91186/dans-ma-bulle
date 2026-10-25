@@ -100,9 +100,10 @@ function guessTome(title) {
   const m = /(?:tome|t\.?|vol(?:ume)?\.?|n[°o]|#)\s*(\d{1,3})\b/i.exec(title) || /\b(\d{1,3})\s*$/.exec(title.trim());
   return m ? +m[1] : null;
 }
+const sKey = n => String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); // garde la ponctuation : « Harmony » ≠ « <harmony/> »
 function getOrCreateSeries(name) {
-  if (!name) return null; const n = norm(name);
-  let s = state.series.find(x => norm(x.name) === n);
+  if (!name) return null; const n = sKey(name);
+  let s = state.series.find(x => sKey(x.name) === n);
   if (!s) { s = { id: uid(), name: name.trim(), total: null, found: [], checkedAt: null }; state.series.push(s); }
   return s;
 }

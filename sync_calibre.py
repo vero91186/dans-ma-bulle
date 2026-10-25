@@ -17,6 +17,10 @@ if os.path.isdir(src):
 if not os.path.isfile(src):
     sys.exit('metadata.db introuvable : ' + src)
 
+def skey(s):
+    s = unicodedata.normalize('NFD', str(s or '').lower())
+    return re.sub(r'\s+', ' ', ''.join(c for c in s if not unicodedata.combining(c))).strip()  # garde la ponctuation : « Harmony » != « <harmony/> »
+
 def norm(s):
     s = unicodedata.normalize('NFD', str(s or '').lower())
     s = ''.join(c for c in s if not unicodedata.combining(c))
@@ -108,7 +112,7 @@ print(len(calibre), 'livres dans Calibre')
 
 # ---------- Supabase : état actuel ----------
 series_en_ligne = lire('ml_series', 'id,name')
-par_serie = {norm(s['name']): s['id'] for s in series_en_ligne}
+par_serie = {skey(s['name']): s['id'] for s in series_en_ligne}
 en_ligne = lire('ml_books', 'id,calibre_id,title,authors,isbn,series_id,tome,publisher,tags,kind')
 print(len(en_ligne), 'livres déjà en ligne')
 par_cid = {b['calibre_id']: b for b in en_ligne if b.get('calibre_id')}
@@ -131,7 +135,7 @@ def reliee(c):
 
 def serie_id(nom):
     if not nom: return None
-    n = norm(nom)
+    n = skey(nom)
     if n not in par_serie:
         par_serie[n] = uid(); nouvelles_series.append({'id': par_serie[n], 'name': nom.strip(), 'found': []})
     return par_serie[n]
