@@ -49,6 +49,23 @@ auth = call('POST', '/auth/v1/token?grant_type=password', {'email': email, 'pass
 tok = auth['access_token']
 print('Connecté :', email)
 
+# Automatisation : mot de passe retenu (sur ton PC uniquement) + tâche planifiée Windows créée une seule fois
+try:
+    if not str(cfg.get('password', '')) or str(cfg.get('password')).startswith('ton mot de passe'):
+        cfg['password'] = mdp
+        with open(cfg_path, 'w', encoding='utf-8') as f: json.dump(cfg, f, ensure_ascii=False, indent=2)
+        print('Mot de passe enregistré dans sync_config.json (sur ton PC) pour les synchros automatiques.')
+    if os.name == 'nt':
+        import subprocess
+        bat = os.path.join(HERE, 'lancer_sync_calibre.bat'); nom = 'Dans ma bulle - sync Calibre'
+        if os.path.isfile(bat) and subprocess.call(['schtasks', '/Query', '/TN', nom], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
+            tr = '"%s" auto' % bat
+            r1 = subprocess.call(['schtasks', '/Create', '/F', '/SC', 'HOURLY', '/MO', '2', '/TN', nom, '/TR', tr], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.call(['schtasks', '/Create', '/F', '/SC', 'ONLOGON', '/TN', nom + ' (ouverture)', '/TR', tr], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            print('Synchronisation automatique programmée (ouverture de session + toutes les 2 h).' if r1 == 0 else 'Impossible de programmer la tâche automatique (lance planifier_sync_calibre.bat).')
+except Exception as e:
+    print('Automatisation non configurée :', e)
+
 def lire(table, cols):
     out, start = [], 0
     while True:
