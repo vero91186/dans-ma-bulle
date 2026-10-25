@@ -107,6 +107,9 @@ def tags_avec_formats(tags_list, fmts):
         if f not in [x.lower() for x in t]: t.append(f)
     return ', '.join(t) or None
 
+def avec_src(extra, **kv):
+    e = dict(extra or {}); e['src'] = dict(e.get('src') or {}, **kv); return e
+
 # ---------- Calibre (copie en lecture seule) ----------
 tmp = tempfile.mkdtemp(prefix='bulle_'); dst = os.path.join(tmp, 'metadata.db'); shutil.copy2(src, dst)
 con = sqlite3.connect('file:' + dst.replace('\\', '/') + '?mode=ro', uri=True)
@@ -193,6 +196,7 @@ for c in calibre:
              'tags': tags_avec_formats(anciens or c['tl'], c['fm']),
              'kind': b.get('kind') or type_livre(', '.join(c['tl']), c['publisher'], c['fm']),
              'extra': {k: v for k, v in dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'}), **({'added': c['added']} if c['added'] else {})).items() if k != 'removed'}}
+    if c['publisher']: ligne['extra'] = avec_src(ligne['extra'], publisher='Calibre')
     if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'tags', 'kind', 'extra')):
         maj.append(ligne)
 
@@ -212,6 +216,9 @@ if disparus:
         retires = [{'id': b['id'], 'extra': dict(b.get('extra') or {}, removed=True)} for b in disparus]
     else:
         print('ATTENTION : %d fiches ne sont plus dans Calibre mais la base Calibre semble incomplète (%d livres pour %d reliés) : rien n’est marqué.' % (len(disparus), len(ids_calibre), len(reliees)))
+for r in nouveaux:
+    k = {n: 'Calibre' for n in ('publisher', 'pubdate') if r.get(n)}
+    if k: r['extra'] = avec_src(r['extra'], **k)
 envoyer('ml_series', nouvelles_series)
 envoyer('ml_books', nouveaux)
 envoyer('ml_books', maj, upsert=True)
@@ -225,13 +232,13 @@ def propre(t):
     t = _html.unescape(re.sub(r'<[^>]+>', '', t))
     return re.sub(r'\n{3,}', '\n\n', re.sub(r'[ \t]+', ' ', t)).strip()[:4000]
 par_cid_calibre = {c['cid']: c for c in calibre}
-etat = lire('ml_books', 'id,calibre_id,cover,summary')
+etat = lire('ml_books', 'id,calibre_id,cover,summary,extra')
 a_resumer = []
 for b in etat:
     c = par_cid_calibre.get(b.get('calibre_id'))
     if c and not (b.get('summary') or '').strip():
         t = propre(c['comment'])
-        if len(t) >= 20: a_resumer.append({'id': b['id'], 'summary': t})
+        if len(t) >= 20: a_resumer.append({'id': b['id'], 'summary': t, 'extra': avec_src(b.get('extra'), summary='Calibre')})
 envoyer('ml_books', a_resumer, upsert=True)
 print('%d résumé(s) repris de Calibre.' % len(a_resumer))
 
@@ -262,7 +269,7 @@ if cfg.get('couvertures', True):
             urllib.request.urlopen(req, timeout=60).read()
         except urllib.error.HTTPError as e:
             raise RuntimeError('Stockage refusé (%s) : %s' % (e.code, e.read().decode('utf-8', 'replace')[:200]))
-        return {'id': b['id'], 'cover': '%s/storage/v1/object/public/%s/%s?v=%d' % (URL, BUCKET, chemin, int(os.path.getmtime(f)))}
+        return {'id': b['id'], 'extra': avec_src(b.get('extra'), cover='Calibre'), 'cover': '%s/storage/v1/object/public/%s/%s?v=%d' % (URL, BUCKET, chemin, int(os.path.getmtime(f)))}
     a_couvrir = [b for b in etat if b.get('calibre_id') in par_cid_calibre and not (b.get('cover') or '').strip()]
     print('%d livre(s) sans couverture en ligne : envoi des couvertures de Calibre…' % len(a_couvrir))
     fait, lot = 0, []
@@ -305,46 +312,47 @@ if cfg.get('internet', True):
             with urllib.request.urlopen(req, timeout=20) as r: return r.status == 200 and int(r.headers.get('Content-Length') or 2000) > 1500
         except Exception: return False
     def par_isbn(isbn):
-        r = {}
+        r = {}; S = r.setdefault('_s', {})
+        def put(k, v, n): r[k] = v; S[k] = n
         if not gdown[0]:
             j = web('https://www.googleapis.com/books/v1/volumes?q=isbn:%s%s' % (isbn, '&key=' + GKEY if GKEY else ''))
             if j and j.get('error'):
                 gdown[0] = True
             elif j and j.get('items'):
                 v = j['items'][0].get('volumeInfo', {})
-                if v.get('description') and francais(v['description']): r['summary'] = v['description']
-                if v.get('imageLinks', {}).get('thumbnail'): r['cover'] = v['imageLinks']['thumbnail'].replace('http://', 'https://')
-                if v.get('pageCount'): r['pages'] = int(v['pageCount'])
-                if v.get('publisher'): r['publisher'] = v['publisher']
-                if annee(v.get('publishedDate')): r['pubdate'] = annee(v['publishedDate'])
+                if v.get('description') and francais(v['description']): put('summary', v['description'], 'Google Books')
+                if v.get('imageLinks', {}).get('thumbnail'): put('cover', v['imageLinks']['thumbnail'].replace('http://', 'https://'), 'Google Books')
+                if v.get('pageCount'): put('pages', int(v['pageCount']), 'Google Books')
+                if v.get('publisher'): put('publisher', v['publisher'], 'Google Books')
+                if annee(v.get('publishedDate')): put('pubdate', annee(v['publishedDate']), 'Google Books')
         x = web('https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=dublincore&maximumRecords=1&query=' +
                 urllib.parse.quote('bib.isbn adj "%s"' % isbn), brut=True)
         if x:
             try:
                 for e in ET.fromstring(x).iter():
                     t = (e.text or '').strip(); n = e.tag.split('}')[-1]
-                    if n == 'publisher' and t and 'publisher' not in r: r['publisher'] = re.split(r'\s*[,;(]', t)[0].strip(' :')
-                    elif n == 'date' and annee(t) and 'pubdate' not in r: r['pubdate'] = annee(t)
+                    if n == 'publisher' and t and 'publisher' not in r: put('publisher', re.split(r'\s*[,;(]', t)[0].strip(' :'), 'BnF')
+                    elif n == 'date' and annee(t) and 'pubdate' not in r: put('pubdate', annee(t), 'BnF')
                     elif n == 'format' and 'pages' not in r:
                         m = re.search(r'(\d+)\s*p\b', t)
-                        if m: r['pages'] = int(m.group(1))
+                        if m: put('pages', int(m.group(1)), 'BnF')
             except ET.ParseError: pass
         j = web('https://openlibrary.org/api/books?bibkeys=ISBN:%s&format=json&jscmd=data' % isbn)
         v = (j or {}).get('ISBN:' + isbn)
         if v:
-            if v.get('cover', {}).get('medium') and 'cover' not in r: r['cover'] = v['cover']['medium']
-            if v.get('number_of_pages') and 'pages' not in r: r['pages'] = int(v['number_of_pages'])
-            if v.get('publishers') and 'publisher' not in r: r['publisher'] = v['publishers'][0].get('name')
-            if annee(v.get('publish_date')) and 'pubdate' not in r: r['pubdate'] = annee(v['publish_date'])
+            if v.get('cover', {}).get('medium') and 'cover' not in r: put('cover', v['cover']['medium'], 'Open Library')
+            if v.get('number_of_pages') and 'pages' not in r: put('pages', int(v['number_of_pages']), 'Open Library')
+            if v.get('publishers') and 'publisher' not in r: put('publisher', v['publishers'][0].get('name'), 'Open Library')
+            if annee(v.get('publish_date')) and 'pubdate' not in r: put('pubdate', annee(v['publish_date']), 'Open Library')
         if 'cover' not in r:
             u = 'https://covers.openlibrary.org/b/isbn/%s-M.jpg?default=false' % isbn
-            if img_ok(u): r['cover'] = u
+            if img_ok(u): put('cover', u, 'Open Library')
         if 'summary' not in r:
             e = web('https://openlibrary.org/isbn/%s.json' % isbn)
             w = web('https://openlibrary.org%s.json' % e['works'][0]['key']) if e and e.get('works') else None
             d = (w or e or {}).get('description')
             d = d.get('value') if isinstance(d, dict) else d
-            if d and len(d) > 30 and francais(d): r['summary'] = d.strip()
+            if d and len(d) > 30 and francais(d): put('summary', d.strip(), 'Open Library')
         return r
     def par_titre(base, tome, auteur):
         u = 'https://openlibrary.org/search.json?limit=10&fields=title,cover_i&title=%s%s' % (urllib.parse.quote((base + ' ' + str(tome)).strip()), '&author=' + urllib.parse.quote(auteur.split(',')[0].strip()) if auteur else '')
@@ -353,7 +361,7 @@ if cfg.get('internet', True):
             t = norm(d.get('title', ''))
             if not d.get('cover_i') or nb not in t: continue
             if tome and not re.search(r'(^| )(t|tome|vol|volume|no|n)?0*%d( |$)' % tome, t): continue
-            return {'cover': 'https://covers.openlibrary.org/b/id/%d-M.jpg' % d['cover_i']}
+            return {'cover': 'https://covers.openlibrary.org/b/id/%d-M.jpg' % d['cover_i'], '_s': {'cover': 'Open Library'}}
         return {}
     noms_series = {s['id']: s['name'] for s in lire('ml_series', 'id,name')}
     etat = lire('ml_books', 'id,title,authors,isbn,series_id,tome,cover,summary,pages,publisher,pubdate,extra')
@@ -368,14 +376,16 @@ if cfg.get('internet', True):
             r = par_isbn(b['isbn'])
         if 'cover' not in r and not (b.get('cover') or '').strip():
             sn = noms_series.get(b.get('series_id')); base = sn or re.sub(r'\s*[-–:]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$', '', b['title'], flags=re.I).strip()
-            if base: r.update(par_titre(base, b.get('tome'), b.get('authors') or ''))
+            if base:
+                t = par_titre(base, b.get('tome'), b.get('authors') or ''); r.update({k: v for k, v in t.items() if k != '_s'}); r.setdefault('_s', {}).update(t.get('_s', {}))
         time.sleep(0.3)
         ligne = {'id': b['id']}
         for k in ('cover', 'summary', 'pages', 'publisher', 'pubdate'):
             actuel = b.get(k)
             ligne[k] = actuel if (actuel not in (None, '', 0)) else r.get(k, actuel)
-        ligne['extra'] = dict(b.get('extra') or {}, net=maintenant.isoformat())
         gagne = sum(1 for k in ('cover', 'summary', 'pages', 'publisher', 'pubdate') if b.get(k) in (None, '', 0) and ligne[k] not in (None, '', 0))
+        nouv = {k: r['_s'][k] for k in ('cover', 'summary', 'pages', 'publisher', 'pubdate') if b.get(k) in (None, '', 0) and ligne[k] not in (None, '', 0) and k in r.get('_s', {})}
+        ligne['extra'] = avec_src(dict(b.get('extra') or {}, net=maintenant.isoformat()), **nouv)
         return ligne, gagne
     lot, fait, gagnes = [], 0, 0
     with concurrent.futures.ThreadPoolExecutor(4) as ex:

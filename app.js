@@ -369,6 +369,13 @@ function vLibrary() {
   } else view.querySelectorAll('[data-id]').forEach(b => b.onclick = () => editBook(state.books.find(x => x.id === b.dataset.id)));
 }
 
+function provenance(b) {
+  const s = Object.assign({}, (b.extra && b.extra.src) || {});
+  if (b.cover && !s.cover) s.cover = /\/storage\/v1\/object\/public\/couvertures\//.test(b.cover) ? 'Calibre' : /openlibrary/.test(b.cover) ? 'Open Library' : /google|gstatic/.test(b.cover) ? 'Google Books' : '';
+  const L = { cover: 'Couverture', summary: 'Résumé', pages: 'Pages', publisher: 'Éditeur', pubdate: 'Année' };
+  const t = Object.keys(L).filter(k => b[k] && s[k]).map(k => `${L[k]} : <b>${esc(s[k])}</b>`);
+  return t.length ? `<div class="mut" style="font-size:12px;padding:6px 0">Provenance — ${t.join(' · ')}</div>` : '';
+}
 function addedPerDay() {
   const m = {};
   for (const b of state.books) { const d = ((b.extra && b.extra.added) || (b.addedAt || '')).slice(0, 10); if (d.length === 10) m[d] = (m[d] || 0) + 1; }
@@ -946,6 +953,7 @@ function openFiche(id) {
     </div>
     <div class="fright">
       <div class="fcard"><div class="fch">ⓘ INFORMATIONS <span class="fa"><button class="ghost" id="f-sync" title="Compléter via ISBN">⟳</button><button class="ghost" id="f-sum">Résumé ›</button></span></div>
+        ${provenance(b)}
         <div id="f-sumbox" hidden><textarea data-f="summary" rows="6" placeholder="Résumé">${esc(b.summary || '')}</textarea></div>
         ${row('Titre', inp('title', b.title))}
         ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
