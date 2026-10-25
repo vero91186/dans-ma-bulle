@@ -292,11 +292,12 @@ function vLibrary() {
         <div><label>Éditeur</label><input id="f-pu" list="dl-pu" value="${esc(pubF)}" placeholder="Nom de l’éditeur"><datalist id="dl-pu">${topValues(b => [b.publisher], 800).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div></div>
       <div class="mut" style="margin-top:8px">Autres</div><div class="filters">${Object.entries(FLT).map(([k, l]) => `<button class="ghost ${flt[k] ? 'on' : ''}" data-x="${k}">${l}</button>`).join('')}</div>
       <button class="ghost" id="fclr">Tout réinitialiser</button></div>` : ''}
-    <div class="cnt"><b>${list.length}</b> livre${list.length > 1 ? 's' : ''}</div>
+    <div class="cnt"><b>${list.length}</b> livre${list.length > 1 ? 's' : ''}${list.length && list.length < state.books.length ? ` · <a href="#" id="fenr">⟳ Compléter ces ${list.length} livres</a>` : ''}</div><div id="fenp" class="mut" style="text-align:center"></div>
     ${list.length ? body : '<p class="mut">Aucun livre. Appuie sur « Ajouter » ou importe un fichier dans Réglages.</p>'}
     ${list.length > shownCount ? `<button class="ghost" id="more" style="margin:12px 0;width:100%">Afficher plus (${list.length - shownCount})</button>` : ''}`;
   const mo = $('#more');  // (more : voir ci-dessous) if (mo) mo.onclick = () => { limit += 120; vLibrary(); };
   $('#q').oninput = e => { query = e.target.value; limit = 120; const p = e.target.selectionStart; vLibrary(); const i = $('#q'); i.focus(); i.setSelectionRange(p, p); };
+  if ($('#fenr')) $('#fenr').onclick = async e => { e.preventDefault(); if (list.length > 150 && !confirm(`Compléter ${list.length} livres peut prendre longtemps. Continuer ?`)) return; await enrichBooks(list, $('#fenp')); };
   $('#fbtn').onclick = () => { filterOpen = !filterOpen; vLibrary(); };
   if ($('#gb')) $('#gb').onchange = e => { groupBy = e.target.value; try { localStorage.setItem('ml_group', groupBy); } catch (_) {} limit = 120; vLibrary(); };
   view.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { flt[b.dataset.x] = !flt[b.dataset.x]; limit = 120; vLibrary(); });
@@ -600,7 +601,7 @@ async function coverByTitle(b) {
   for (const it of j.items || []) {
     const v = it.volumeInfo, t = norm(v.title + ' ' + (v.subtitle || ''));
     if (!v.imageLinks?.thumbnail || !t.includes(nb)) continue;
-    if (b.tome && !new RegExp('(^| )0*' + b.tome + '( |$)').test(t)) continue;
+    if (b.tome && !new RegExp('(^| )(t|tome|vol|volume|no|n)?0*' + b.tome + '( |$)').test(t)) continue;
     return v.imageLinks.thumbnail.replace('http://', 'https://');
   }
   return null;
@@ -620,6 +621,48 @@ async function coversByTitleAll(el) {
     await sleep(400);
   }
   save(); el.textContent = `${n} couverture(s) trouvée(s)${enrichStop ? ' (interrompu)' : ''}.`;
+}
+
+/* ---------- Compléter à la carte : un livre, une série, une sélection ---------- */
+async function fillBook(b) {
+  const snap = () => JSON.stringify([b.cover, b.authors, b.pages, b.publisher, b.pubdate, b.summary]), before = snap();
+  if (b.isbn) {
+    const r = await lookupISBN(b.isbn);
+    if (r) {
+      if (!b.cover && r.cover) b.cover = r.cover; if (!b.authors && r.authors) b.authors = r.authors; if (!b.pages && r.pages) b.pages = +r.pages;
+      if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (!b.summary && r.summary) b.summary = r.summary;
+      if (/^ISBN /.test(b.title) && r.title) b.title = r.title;
+    }
+  }
+  if (!b.cover) { const c = await coverByTitle(b); if (c) b.cover = c; }
+  b.enrichedAt = Date.now(); b.covTried = Date.now();
+  return snap() !== before;
+}
+async function enrichBooks(list, el) {
+  if (!list.length) { el.textContent = 'Aucun livre à compléter.'; return 0; }
+  enrichStop = false; let n = 0, lim = 0;
+  el.innerHTML = '<button class="ghost" id="stop">Arrêter</button> <span id="enp"></span>';
+  $('#stop').onclick = () => { enrichStop = true; };
+  for (let i = 0; i < list.length && !enrichStop; i++) {
+    const p = $('#enp'); if (p) p.textContent = ` ${i + 1}/${list.length}`;
+    try { if (await fillBook(list[i])) n++; lim = 0; }
+    catch (e) { if (++lim > 4) { el.textContent = `Limite Google atteinte (quota du jour). ${n} fiche(s) complétée(s) ; réessaie plus tard.`; save(); return n; } await sleep(15000); i--; continue; }
+    if (i % 20 === 19) save();
+    await sleep(300);
+  }
+  save(); el.textContent = `${n} fiche(s) complétée(s) sur ${list.length}${enrichStop ? ' (interrompu)' : ''}.`; return n;
+}
+async function enrichSeriesFull(s, el) {
+  el.textContent = 'Recherche AniList…';
+  try {
+    const m = await anilistSeries(s.name); s.aniAt2 = Date.now();
+    if (m) { s.aniStatus = m.status; if (!s.cover && m.coverImage?.large) s.cover = m.coverImage.large; if (!s.total && m.volumes && m.status === 'FINISHED') s.total = m.volumes; }
+  } catch (e) {}
+  el.textContent = 'Recherche des sorties…'; await checkReleases(s);
+  const list = state.books.filter(b => b.seriesId === s.id);
+  const n = await enrichBooks(list, el);
+  for (const b of list) if (!b.kind) { const k = guessKind(b, true); if (k) b.kind = k; }
+  save(); return n;
 }
 
 /* ---------- Suivi de lecture ---------- */
@@ -863,7 +906,7 @@ function openFiche(id) {
         ${row('Illustrateur', ex('illus', 'Illustrateur(s)'))}
         ${row('Traducteur', ex('trad', 'Traducteur(s)'))}
       </div>
-      <div class="fcard"><div class="fch">▭ SÉRIE <span class="fa"><button class="ghost" id="f-tomes">Voir les tomes ›</button></span></div>
+      <div class="fcard"><div class="fch">▭ SÉRIE <span class="fa"><button class="ghost" id="f-serfull">⟳ Compléter la série</button><button class="ghost" id="f-tomes">Voir les tomes ›</button></span></div><div class="mut" id="f-serp" style="padding:0 6px 6px"></div>
         ${row('Série', `<input data-f="series" list="dl-ser" value="${esc(sr?.name || '')}"><datalist id="dl-ser">${state.series.slice(0, 3000).map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>`)}
         ${row('Tome', inp('tome', b.tome, '', 'type="number" min="1"'))}
       </div>
@@ -887,13 +930,12 @@ function openFiche(id) {
   $('#f-sum').onclick = () => { const bx = $('#f-sumbox'); bx.hidden = !bx.hidden; };
   if (b.summary) $('#f-sumbox').hidden = false;
   $('#f-sync').onclick = async () => {
-    if (!b.isbn) return toast('Renseigne d’abord l’ISBN'); toast('Recherche…');
-    const r = await lookupISBN(b.isbn); if (!r) return toast('Rien trouvé pour cet ISBN');
-    if (!b.cover && r.cover) b.cover = r.cover; if (!b.authors && r.authors) b.authors = r.authors; if (!b.pages && r.pages) b.pages = +r.pages;
-    if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (!b.summary && r.summary) b.summary = r.summary;
-    save(); openFiche(b.id); toast('Fiche complétée');
+    toast('Recherche…');
+    let ok = false; try { ok = await fillBook(b); } catch (e) { return toast('Limite Google atteinte, réessaie plus tard'); }
+    save(); openFiche(b.id); toast(ok ? 'Fiche complétée' : 'Rien de nouveau trouvé');
   };
   $('#f-books').onclick = () => { authorF = au[0] || ''; pubF = ''; query = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); el.remove(); document.body.classList.remove('fiche-on'); tab = 'library'; render(); };
+  $('#f-serfull').onclick = async () => { if (!sr) return toast('Ce livre n’a pas de série'); await enrichSeriesFull(sr, $('#f-serp')); const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; };
   $('#f-tomes').onclick = () => { if (!sr) return toast('Ce livre n’a pas de série'); query = sr.name; authorF = ''; pubF = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); el.remove(); document.body.classList.remove('fiche-on'); tab = 'library'; render(); };
   $('#f-back').onclick = close2; $('#f-ok').onclick = () => { close2(); toast('Enregistré'); };
   $('#f-del').onclick = () => { if (confirm('Supprimer ce livre ?')) { state.books = state.books.filter(z => z.id !== b.id); state.sessions = state.sessions.filter(z => z.bookId !== b.id); save(); close2(); } };
@@ -941,8 +983,10 @@ function editSeries(s) {
   <h2>Annoncer un tome</h2><p class="mut">Pour noter une sortie que tu connais (éditeur, site, réseaux) et qui n’apparaît pas automatiquement.</p>
   <div class="row"><div style="flex:.5"><label>Tome n°</label><input id="a-t" type="number" min="1"></div><div><label>Date de sortie</label><input id="a-d" type="date"></div><div style="flex:.6"><label>&nbsp;</label><button class="ghost" id="a-ok">Ajouter</button></div></div>
   <div class="chips" id="a-list">${(s.found || []).filter(f => f.manual).map(f => `<span class="chip soon">T${f.tome} · ${esc(f.date || 'date ?')} <a href="#" data-del="${f.tome}" style="color:inherit">✕</a></span>`).join('')}</div>
+  <h2>Compléter</h2><button class="ghost" id="s-full">⟳ Compléter cette série (infos, couvertures, nombre de tomes, sorties)</button><div class="mut" id="s-prog" style="margin-top:6px"></div>
   <div class="row" style="margin-top:14px"><button class="primary" id="ok">Enregistrer</button><button class="ghost" id="ko">Annuler</button></div>`);
   $('#ko').onclick = close;
+  $('#s-full').onclick = async () => { await enrichSeriesFull(s, $('#s-prog')); $('#s-tot').value = s.total || ''; render(); };
   $('#a-ok').onclick = () => {
     const t = +$('#a-t').value; if (!t) return toast('Indique le numéro du tome');
     s.found = (s.found || []).filter(f => f.tome !== t); s.found.push({ tome: t, title: `${s.name} T${t}`, date: $('#a-d').value, isbn: '', manual: true });
