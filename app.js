@@ -66,6 +66,23 @@ function upcoming(s) {
   const own = new Set(ownedTomes(s.id)); const now = new Date().toISOString().slice(0, 10);
   return (s.found || []).filter(f => !own.has(f.tome)).map(f => ({ ...f, future: f.date && f.date > now })).sort((a, b) => a.tome - b.tome);
 }
+/* Auteurs en « NOM Prénom » (d'après le tri Calibre si connu, sinon déduit du nom) */
+const PART = /^(de|du|des|d'|la|le|les|van|von|der|den|di|da|del|dos|al|el|ben|bin|ter|ten)$/i;
+function nomPrenom(n) {
+  n = (n || '').trim(); if (!n) return '';
+  if (n.includes(',')) { const i = n.indexOf(','); return (n.slice(0, i).trim().toUpperCase() + ' ' + n.slice(i + 1).trim()).trim(); }
+  const w = n.split(/\s+/); if (w.length === 1) return n.toUpperCase();
+  if (w[0].length > 1 && w[0] === w[0].toUpperCase() && w[0] !== w[0].toLowerCase()) return n;   // déjà « NOM Prénom »
+  let i = w.length - 1; while (i > 1 && PART.test(w[i - 1])) i--;
+  return (w.slice(i).join(' ').toUpperCase() + ' ' + w.slice(0, i).join(' ')).trim();
+}
+const _AD = new WeakMap();
+function authorsDisp(b) {
+  let r = _AD.get(b); const src = (b.extra && b.extra.asort) || b.authors || ''; if (r && r.s === src) return r.v;
+  const v = (b.extra && b.extra.asort ? src.split(/\s*&\s*/) : src.split(/\s*[,&]\s*/)).map(nomPrenom).filter(Boolean);
+  _AD.set(b, { s: src, v }); return v;
+}
+const authorsText = b => authorsDisp(b).join(', ');
 const isVal = b => !!(b.extra && b.extra.validated);
 const isHidden = b => !!(b.extra && b.extra.hidden);
 function dupKeys() {
@@ -267,13 +284,13 @@ let sortBy = 'serie', kindF = 'all';
 let layout = 'series'; try { layout = localStorage.getItem('ml_layout') || 'series'; } catch (e) {}
 const GROUPS = { serie: 'Série', auteur: 'Auteur', editeur: 'Éditeur', type: 'Type', annee: 'Année de parution', statut: 'Statut' };
 let groupBy = 'serie'; try { groupBy = localStorage.getItem('ml_group') || 'serie'; } catch (e) {}
-let flt = { removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, rated: false, valid: false, unvalid: false }, filterOpen = false;
+let flt = { removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, valid: false, unvalid: false }, filterOpen = false;
 let authorF = '', pubF = '';
 const topValues = (get, n) => { const c = new Map(); for (const b of state.books) for (const v of get(b)) if (v) c.set(v, (c.get(v) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]).sort((a, b) => a.localeCompare(b, 'fr')); };
-const FLT = { removed: 'Retirés de Calibre', hidden: 'Masqués',  fav: '♥ Favoris', rated: '★ Notés', valid: '✓ Validées', unvalid: 'Non validées', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons' };
+const FLT = { removed: 'Retirés de Calibre', hidden: 'Masqués',  fav: '♥ Favoris', valid: '✓ Validées', unvalid: 'Non validées', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons' };
 const setLayout = l => { layout = l; try { localStorage.setItem('ml_layout', l); } catch (e) {} };
 try { const th = localStorage.getItem('ml_theme') || 'dark'; if (th !== 'auto') document.documentElement.dataset.theme = th; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
-const SORTS = { serie: 'Série / tome', titre: 'Titre', auteur: 'Auteur', ajout: 'Ajout récent', lecture: 'Lu récemment', note: 'Note' };
+const SORTS = { serie: 'Série / tome', titre: 'Titre', auteur: 'Auteur', ajout: 'Ajout récent', lecture: 'Lu récemment' };
 const SK = new WeakMap();
 const skey = b => { let s = SK.get(b); if (s === undefined) { s = norm(b.title + ' ' + b.authors + ' ' + (b.tags || '') + ' ' + (b.isbn || '')); SK.set(b, s); } return s; };
 
@@ -287,18 +304,18 @@ function vLibrary() {
   const cmp = {
     serie: (a, b) => (sname(a.seriesId) || a.title).localeCompare(sname(b.seriesId) || b.title, 'fr') || (a.tome || 0) - (b.tome || 0),
     titre: (a, b) => a.title.localeCompare(b.title, 'fr'),
-    auteur: (a, b) => (a.authors || '').localeCompare(b.authors || '', 'fr') || a.title.localeCompare(b.title, 'fr'),
+    auteur: (a, b) => authorsText(a).localeCompare(authorsText(b), 'fr') || a.title.localeCompare(b.title, 'fr'),
     ajout: (a, b) => (b.addedAt || '').localeCompare(a.addedAt || ''),
     lecture: (a, b) => (b.endDate || '').localeCompare(a.endDate || ''),
     note: (a, b) => (b.rating || 0) - (a.rating || 0)
   }[layout === 'series' ? 'serie' : sortBy];
-  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!authorF || norm(b.authors).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.valid || isVal(b)) && (!flt.unvalid || !isVal(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.fav || b.fav) && (!flt.rated || b.rating) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || (skey(b) + ' ' + nsn(b.seriesId)).includes(q))).sort(cmp);
+  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!authorF || norm(b.authors).includes(norm(authorF)) || norm(authorsText(b)).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.valid || isVal(b)) && (!flt.unvalid || !isVal(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.fav || b.fav) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || (skey(b) + ' ' + nsn(b.seriesId)).includes(q))).sort(cmp);
   const pct = Math.min(100, Math.round(readY / (state.goal.target || 1) * 100));
   const shown = list.slice(0, limit);
   const groups = [], gidx = new Map();
   if (layout === 'series') for (const b of list) {
     let key, name;
-    if (groupBy === 'auteur') name = (b.authors || '').split(/[,&]/)[0].trim() || 'Sans auteur';
+    if (groupBy === 'auteur') name = authorsDisp(b)[0] || 'Sans auteur';
     else if (groupBy === 'editeur') name = b.publisher || 'Sans éditeur';
     else if (groupBy === 'type') name = KINDS[b.kind] || 'Sans type';
     else if (groupBy === 'annee') name = (b.pubdate || '').slice(0, 4) || 'Sans date';
@@ -316,7 +333,7 @@ function vLibrary() {
     <div id="az">${[...new Set(groups.map(g => g.letter))].map(l => `<a href="#" data-az="${l}">${l}</a>`).join('')}</div>`;
   const shownCount = layout === 'series' ? cnt : limit;
   const body = layout === 'series' ? seriesBody : layout === 'table'
-    ? `<table class="tbl"><thead><tr><th></th><th>Titre</th><th>Auteur</th><th>Série</th><th>T.</th><th>Statut</th><th>Validée</th></tr></thead><tbody>${shown.map(b => `<tr data-id="${b.id}"><td>${coverOf(b) ? `<img class="mini" src="${esc(coverOf(b))}" alt="" loading="lazy">` : ''}</td><td>${esc(b.title)}${b.pubdate ? ` <span class="mut">(${esc(b.pubdate.slice(0, 4))})</span>` : ''}${b.kind ? ` <span class="chip">${KINDS[b.kind] || ''}</span>` : ''}${dups.has(b.id) ? ' <span class="chip miss">doublon</span>' : ''}</td><td>${esc(b.authors || '')}</td><td>${esc(sname(b.seriesId))}</td><td>${b.tome || ''}</td><td>${STATUS[b.status] || ''}</td><td>${isVal(b) ? '✓' : ''}</td></tr>`).join('')}</tbody></table>`
+    ? `<table class="tbl"><thead><tr><th></th><th>Titre</th><th>Auteur</th><th>Série</th><th>T.</th><th>Statut</th><th>Validée</th></tr></thead><tbody>${shown.map(b => `<tr data-id="${b.id}"><td>${coverOf(b) ? `<img class="mini" src="${esc(coverOf(b))}" alt="" loading="lazy">` : ''}</td><td>${esc(b.title)}${b.pubdate ? ` <span class="mut">(${esc(b.pubdate.slice(0, 4))})</span>` : ''}${b.kind ? ` <span class="chip">${KINDS[b.kind] || ''}</span>` : ''}${dups.has(b.id) ? ' <span class="chip miss">doublon</span>' : ''}</td><td>${esc(authorsText(b))}</td><td>${esc(sname(b.seriesId))}</td><td>${b.tome || ''}</td><td>${STATUS[b.status] || ''}</td><td>${isVal(b) ? '✓' : ''}</td></tr>`).join('')}</tbody></table>`
     : `<div class="grid">${shown.map(b => `<div class="book" data-id="${b.id}">${b.tome ? `<span class="badge ${b.status === 'read' ? 'read' : ''}">T${b.tome}</span>` : ''}${dups.has(b.id) ? '<span class="badge dup">doublon</span>' : ''}${cover(b)}<div class="t">${esc(b.title)}${b.seriesId ? `<div class="mut">${esc(sname(b.seriesId))}</div>` : ''}</div></div>`).join('')}</div>`;
   view.innerHTML = `
     <div class="card"><b>Objectif ${yr}</b> : ${readY} / ${state.goal.target} livres lus<div class="bar"><i style="width:${pct}%"></i></div></div>
@@ -327,7 +344,7 @@ function vLibrary() {
       <button class="ghost ${selMode ? 'on' : ''}" id="selb" style="flex:0" title="Sélection multiple">☑</button><button class="ghost ${layout === 'series' ? 'on' : ''}" data-l="series" style="flex:0" title="Par groupes">▤</button><button class="ghost ${layout === 'grid' ? 'on' : ''}" data-l="grid" style="flex:0" title="Grille">▦</button><button class="ghost ${layout === 'table' ? 'on' : ''}" data-l="table" style="flex:0" title="Tableau">☰</button></div>
     ${filterOpen ? `<div class="card" id="fp"><div class="mut">Statut</div><div class="filters">${[['all', 'Tous'], ['toread', 'À lire'], ['reading', 'En cours'], ['read', 'Lus'], ['wish', 'Souhaits']].map(([k, l]) => `<button class="ghost ${filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
       <div class="mut">Type</div><div class="filters">${[['all', 'Tous types'], ...Object.entries(KINDS), ['none', 'Sans type']].map(([k, l]) => `<button class="ghost ${kindF === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
-      <div class="row"><div><label>Auteur</label><input id="f-au" list="dl-au" value="${esc(authorF)}" placeholder="Nom de l’auteur"><datalist id="dl-au">${topValues(b => (b.authors || '').split(/\s*[,&]\s*/), 2500).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>
+      <div class="row"><div><label>Auteur</label><input id="f-au" list="dl-au" value="${esc(authorF)}" placeholder="Nom de l’auteur"><datalist id="dl-au">${topValues(b => authorsDisp(b), 2500).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>
         <div><label>Éditeur</label><input id="f-pu" list="dl-pu" value="${esc(pubF)}" placeholder="Nom de l’éditeur"><datalist id="dl-pu">${topValues(b => [b.publisher], 800).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div></div>
       <div class="mut" style="margin-top:8px">Autres</div><div class="filters">${Object.entries(FLT).map(([k, l]) => `<button class="ghost ${flt[k] ? 'on' : ''}" data-x="${k}">${l}</button>`).join('')}</div>
       <button class="ghost" id="fclr">Tout réinitialiser</button></div>` : ''}
@@ -763,7 +780,7 @@ function vTracking() {
   }).join('') || '<p class="mut">Aucune lecture en cours. Passe un livre en « En cours » depuis sa fiche.</p>') + `
     <div class="row" style="margin-top:18px"><button class="ghost" id="yp" style="flex:0">◀</button><h2 style="text-align:center;margin:0">Bilan ${Y}</h2><button class="ghost" id="yn" style="flex:0">▶</button></div>
     <div class="tiles"><div class="tile"><b>${readY.length}</b><span>livres lus</span></div><div class="tile"><b>${pagesY}</b><span>pages</span></div>
-      <div class="tile"><b>${avg}</b><span>note moyenne</span></div><div class="tile"><b>${cnt('toread')} / ${cnt('wish')}</b><span>à lire / souhaités</span></div></div>
+      <div class="tile"><b>${state.books.filter(b => b.fav).length}</b><span>favoris</span></div><div class="tile"><b>${cnt('toread')} / ${cnt('wish')}</b><span>à lire / souhaités</span></div></div>
     <div class="months">${months.map(n => `<div style="height:${n / mx * 100}%" title="${n}"></div>`).join('')}</div><div class="monthl">${MN.map(m => `<span>${m}</span>`).join('')}</div>
     ${top.length ? `<h2>Auteurs les plus lus</h2>${top.map(([a, n]) => `<div class="mut">${esc(a)} · ${n}</div>`).join('')}` : ''}
     <h2>Dernières séances</h2>${sess.map(s => `<div class="mut">${s.date} · ${s.pages} p. · ${esc(state.books.find(b => b.id === s.bookId)?.title || '')}</div>`).join('') || '<p class="mut">Pas encore de séance enregistrée.</p>'}`;
@@ -957,7 +974,7 @@ function openFiche(id) {
    <div class="fcols">
     <div class="fleft">
       <div class="fcover" id="f-cv" style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}">${coverOf(b) ? '' : esc(b.title)}</div>
-      <div class="tr"><span class="stars">${[1, 2, 3, 4, 5].map(i => `<i data-star="${i}" class="${(b.rating || 0) >= i ? 'f' : ''}">★</i>`).join('')}</span><button class="fv ${b.fav ? 'on' : ''}" id="f-fav">♥</button></div>
+      <div class="tr"><button class="fv ${b.fav ? 'on' : ''}" id="f-fav">♥</button></div>
       <label>Couverture (adresse de l’image)</label>${inp('cover', b.cover, 'https://…')}
       <div class="fcard"><div class="fch">✎ MÉMO</div><textarea data-f="review" rows="8" placeholder="Impression générale, ressenti…">${esc(b.review || '')}</textarea></div>
       <label>Page actuelle</label>${inp('page', b.page, '', 'type="number" min="0"')}
@@ -1034,7 +1051,7 @@ function editBookDialog(b) {
   <label>Type</label><select id="f-kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
   <label>Auteur(s)</label><input id="f-auth" value="${esc(b.authors)}">
   <div class="row"><div><label>Série</label><input id="f-ser" list="sl" value="${esc(s?.name || '')}"><datalist id="sl">${state.series.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist></div><div style="flex:.5"><label>Tome n°</label><input id="f-tome" type="number" min="1" value="${b.tome || ''}"></div></div>
-  <div class="row"><div><label>Statut</label><select id="f-st">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${b.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><div><label>Note /5</label><input id="f-rt" type="number" min="0" max="5" step="0.5" value="${b.rating || ''}"></div></div>
+  <div class="row"><div><label>Statut</label><select id="f-st">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${b.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><input id="f-rt" type="hidden" value="${b.rating || ''}"></div>
   <div class="row"><div><label>Début</label><input id="f-sd" type="date" value="${b.startDate || ''}"></div><div><label>Fin</label><input id="f-ed" type="date" value="${b.endDate || ''}"></div></div>
   <div class="row"><div><label>ISBN</label><input id="f-isbn" value="${esc(b.isbn || '')}"></div><div><label>Pages</label><input id="f-pg" type="number" value="${b.pages || ''}"></div></div>
   <div class="row"><div><label>Date de parution</label><input id="f-pd" value="${esc(b.pubdate || '')}" placeholder="2012 ou 2012-10-05"></div><div><label>Éditeur</label><input id="f-pub" value="${esc(b.publisher || '')}"></div></div>

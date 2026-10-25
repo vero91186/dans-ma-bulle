@@ -9,7 +9,7 @@
   let authCache = null, authN = -1, sCache = null, sN = -1;
   const authors = () => {
     if (authCache && authN === state.books.length) return authCache;
-    const m = new Map(); for (const b of state.books) for (const a of (b.authors || '').split(/\s*[,&]\s*/)) if (a) { const k = norm(a); const e = m.get(k); if (e) e.n++; else m.set(k, { name: a, k, n: 1 }); }
+    const m = new Map(); for (const b of state.books) for (const a of authorsDisp(b)) if (a) { const k = norm(a); const e = m.get(k); if (e) e.n++; else m.set(k, { name: a, k, n: 1 }); }
     authN = state.books.length; return authCache = [...m.values()];
   };
   const seriesList = () => {
@@ -151,7 +151,7 @@ function vStats() {
   const kinds = count(books, b => KINDS[b.kind] || 'Sans genre'), kTot = books.length || 1;
   const COL = ['#e85d9a', '#5b8def', '#f2b84b', '#4fc3a1', '#a78bfa', '#8892a6'];
   let acc = 0; const conic = kinds.map(([, n], i) => { const a = acc / kTot * 100; acc += n; return `${COL[i % COL.length]} ${a}% ${acc / kTot * 100}%`; }).join(',');
-  const au = k => count(k, b => (b.authors || '').split(/[,&]/)[0].trim()).slice(0, 8);
+  const au = k => count(k, b => authorsDisp(b)[0]).slice(0, 8);
   const topAll = au(books), topRead = au(readAll), topPub = count(books, b => b.publisher).slice(0, 6);
   const years = count(readAll, b => (b.endDate || '').slice(0, 4)).sort((a, b) => a[0].localeCompare(b[0]));
   const ymx = Math.max(1, ...years.map(y => y[1]));
