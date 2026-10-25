@@ -972,8 +972,6 @@ function openFiche(id) {
      <button class="fstat ${b.status}" id="f-st">${b.status === 'read' ? '✓' : b.status === 'reading' ? '▶' : '−'} ${sw[b.status] || 'Non lu'}</button>
      <div class="fbox"><b>Lectures</b><div class="mut">${b.endDate ? 'Lu le ' + esc(b.endDate) : b.startDate ? 'Commencé le ' + esc(b.startDate) : 'Aucune lecture'}</div>
        <div class="row"><input type="date" data-f="startDate" value="${esc(b.startDate || '')}" title="Début"><input type="date" data-f="endDate" value="${esc(b.endDate || '')}" title="Fin"></div></div>
-     <div class="fbox"><b>${b.loan ? 'Prêté à ' + esc(b.loan) : 'Non prêté'}</b>${inp('loan', b.loan, 'Prêté à…')}</div>
-     <div class="fbox"><b>${x.borrowedFrom ? 'Emprunté à ' + esc(x.borrowedFrom) : 'À moi'}</b>${inp('x.borrowedFrom', x.borrowedFrom, 'Emprunté à… (vide = à moi)')}</div>
    </div>
    <div class="fcols">
     <div class="fleft">
@@ -990,8 +988,6 @@ function openFiche(id) {
         <div id="f-sumbox" hidden><textarea data-f="summary" rows="6" placeholder="Résumé">${esc(b.summary || '')}</textarea></div>
         ${row('Titre', inp('title', b.title))}
         ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
-        ${row('Public', ex('public', 'Public visé'))}
-        ${row('Langue d’origine', ex('lang', 'Français'))}
         ${row('Format', inp('x.format', x.format || '', 'Broché, poche, ebook…', 'list="dl-format"') + `<datalist id="dl-format">${FORMATS.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}
         ${row('Édition', ex('edition', 'Collector, nouvelle édition…'))}
         ${row('Publication', inp('pubdate', b.pubdate, '2025-07-02'))}
