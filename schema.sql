@@ -126,3 +126,7 @@ create extension if not exists pg_cron;
 select cron.unschedule('ml-sauvegarde-hebdo') where exists (select 1 from cron.job where jobname = 'ml-sauvegarde-hebdo');
 select cron.schedule('ml-sauvegarde-hebdo', '0 3 * * 0', 'select public.ml_snapshot()');
 select public.ml_snapshot();   -- première sauvegarde tout de suite
+
+-- Contrôle de santé : rapport de la dernière synchro Calibre
+alter table ml_settings add column if not exists sync_info jsonb;
+notify pgrst, 'reload schema';

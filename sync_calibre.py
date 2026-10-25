@@ -220,10 +220,12 @@ if disparus:
 for r in nouveaux:
     k = {n: 'Calibre' for n in ('publisher', 'pubdate') if r.get(n)}
     if k: r['extra'] = avec_src(r['extra'], **k)
+stats = {'version': 2}
 envoyer('ml_series', nouvelles_series)
 envoyer('ml_books', nouveaux)
 envoyer('ml_books', maj, upsert=True)
 envoyer('ml_books', retires, upsert=True)
+stats.update(calibre=len(calibre), nouveaux=len(nouveaux), maj=len(maj), retires=len(retires))
 print('%d nouveau(x) livre(s), %d fiche(s) mise(s) à jour, %d nouvelle(s) série(s), %d livre(s) retiré(s) de Calibre (marqués).' % (len(nouveaux), len(maj), len(nouvelles_series), len(retires)))
 
 # ---------- Résumés et couvertures venant de Calibre (uniquement là où le site n'a rien) ----------
@@ -241,6 +243,7 @@ for b in etat:
         t = propre(c['comment'])
         if len(t) >= 20: a_resumer.append({'id': b['id'], 'summary': t, 'extra': avec_src(b.get('extra'), summary='Calibre')})
 envoyer('ml_books', a_resumer, upsert=True)
+stats['resumes'] = len(a_resumer)
 print('%d résumé(s) repris de Calibre.' % len(a_resumer))
 
 if cfg.get('couvertures', True):
@@ -273,11 +276,11 @@ if cfg.get('couvertures', True):
         return {'id': b['id'], 'extra': avec_src(b.get('extra'), cover='Calibre'), 'cover': '%s/storage/v1/object/public/%s/%s?v=%d' % (URL, BUCKET, chemin, int(os.path.getmtime(f)))}
     a_couvrir = [b for b in etat if b.get('calibre_id') in par_cid_calibre and not (b.get('cover') or '').strip()]
     print('%d livre(s) sans couverture en ligne : envoi des couvertures de Calibre…' % len(a_couvrir))
-    fait, lot = 0, []
+    fait, lot, envoyees = 0, [], 0
     try:
         with concurrent.futures.ThreadPoolExecutor(6) as ex:
             for r in ex.map(lambda b: televerser(b), a_couvrir):
-                if r: lot.append(r)
+                if r: lot.append(r); envoyees += 1
                 fait += 1
                 if len(lot) >= 100:
                     envoyer('ml_books', lot, upsert=True); lot = []
@@ -286,6 +289,7 @@ if cfg.get('couvertures', True):
         print('ARRÊT couvertures :', e)
         print("Si le message parle d'un « bucket » ou d'une règle : lance le SQL « couvertures » (voir README / schema.sql) dans Supabase, puis relance.")
     if lot: envoyer('ml_books', lot, upsert=True)
+    stats['couvertures'] = envoyees
     print('Couvertures de Calibre envoyées.')
 
 # ---------- Compléter avec Internet (BnF, Open Library, Google Books) ce que Calibre n'a pas ----------
@@ -370,7 +374,7 @@ if cfg.get('internet', True):
     def manque(b): return not (b.get('cover') or '').strip() or not (b.get('summary') or '').strip() or not b.get('pages') or not (b.get('publisher') or '').strip() or not b.get('pubdate')
     cibles = [b for b in etat if manque(b) and not (b.get('extra') or {}).get('removed') and not (b.get('extra') or {}).get('validated') and (b.get('extra') or {}).get('net', '') < il_y_a_30j]
     print('%d fiche(s) incomplète(s) à chercher sur Internet (jusqu’à %d ce passage)…' % (len(cibles), MAX))
-    cibles = cibles[:MAX]
+    n_cibles = len(cibles); cibles = cibles[:MAX]
     def chercher(b):
         r = {}
         if b.get('isbn'):
@@ -395,5 +399,16 @@ if cfg.get('internet', True):
             if len(lot) >= 100: envoyer('ml_books', lot, upsert=True); lot = []
             if fait % 200 == 0: print('  Internet :', fait, '/', len(cibles), '—', gagnes, 'info(s) trouvée(s)')
     if lot: envoyer('ml_books', lot, upsert=True)
+    stats.update(internet=fait, infos=gagnes, reste=max(0, n_cibles - fait))
     print('Internet : %d fiche(s) traitée(s), %d information(s) ajoutée(s).%s' % (fait, gagnes, ' Google Books était limité : ajoute google_books_key dans sync_config.json.' if gdown[0] else ''))
     if len([b for b in etat if manque(b)]) > MAX: print('Il en reste : relance la synchro pour continuer (ou monte max_internet_par_passage).')
+
+# ---------- Rapport pour la page « Contrôle de santé » du site ----------
+try:
+    import datetime as _dt
+    stats['at'] = _dt.datetime.now(_dt.timezone.utc).isoformat()
+    call('POST', '/rest/v1/ml_settings?on_conflict=user_id', [{'user_id': auth['user']['id'], 'sync_info': stats}], token=tok,
+         extra={'Prefer': 'resolution=merge-duplicates,return=minimal'})
+    print('Rapport de synchro enregistré (page « Contrôle de santé » du site).')
+except SystemExit as e:
+    print('Rapport non enregistré (lance le SQL du contrôle de santé dans Supabase) :', str(e)[:160])

@@ -79,7 +79,7 @@ function homeExtras() {
   if (nWish) h += `<div class="alert" data-go="shop" style="cursor:pointer">🛒 <b>${nWish}</b> livre(s) dans ta wishlist → liste de courses</div>`;
   if (chk) h += `<div class="alert" data-go="check" style="cursor:pointer">🔎 <b>${chk}</b> fiche(s) à vérifier (sans couverture, résumé ou année) → ouvrir</div>`;
   const nAl = almostList().length;
-  h += `<div class="shortcuts"><button class="ghost" data-go="pick">🎲 Que lire ensuite ?</button><button class="ghost" data-go="almost">🎯 Presque finies${nAl ? ' (' + nAl + ')' : ''}</button><button class="ghost" data-go="wrap">🎁 Bilan ${new Date().getFullYear()}</button></div>`;
+  h += `<div class="shortcuts"><button class="ghost" data-go="pick">🎲 Que lire ensuite ?</button><button class="ghost" data-go="almost">🎯 Presque finies${nAl ? ' (' + nAl + ')' : ''}</button><button class="ghost" data-go="wrap">🎁 Bilan ${new Date().getFullYear()}</button><button class="ghost" data-go="health">🩺 Santé</button></div>`;
   h += resumeHTML();
   if (!h) return;
   view.insertAdjacentHTML('afterbegin', h);
@@ -106,17 +106,17 @@ function selBar() {
       <input id="sb-ser" list="sb-sl" placeholder="Série…"><datalist id="sb-sl">${state.series.slice().sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>
       <button class="primary" id="sb-ok">Appliquer la série</button><button class="ghost" id="sb-nos">Sans série</button><button class="ghost" id="sb-val">✓ Valider</button><button class="ghost" id="sb-fav">♥ Favori</button><button class="ghost" id="sb-enr">⟳ Compléter</button></div>`;
   const chosen = () => state.books.filter(b => sel.has(b.id));
-  const done = msg => { save(); toast(msg); vLibrary(); selBar(); };
+  const done = msg => { undoEnd(msg); save(); toast(msg); vLibrary(); selBar(); };
   const need = () => { if (!sel.size) { toast('Sélectionne d’abord des livres'); return false; } return true; };
   $('#sb-all').onclick = () => { selList.forEach(b => sel.add(b.id)); paintSel(); selBar(); };
   $('#sb-none').onclick = () => { sel.clear(); paintSel(); selBar(); };
   $('#sb-x').onclick = () => { selMode = false; sel.clear(); vLibrary(); selBar(); };
-  $('#sb-kind').onchange = e => { if (!e.target.value || !need()) return (e.target.value = ''); const k = e.target.value; chosen().forEach(b => b.kind = k); done(`Genre « ${KINDS[k]} » appliqué à ${n} livre(s)`); };
-  $('#sb-st').onchange = e => { if (!e.target.value || !need()) return (e.target.value = ''); const k = e.target.value, d = new Date().toISOString().slice(0, 10); chosen().forEach(b => { b.status = k; if (k === 'read' && !b.endDate) b.endDate = d; }); done(`Statut « ${STATUS[k]} » appliqué à ${n} livre(s)`); };
-  $('#sb-ok').onclick = () => { const name = $('#sb-ser').value.trim(); if (!name) return toast('Écris ou choisis une série'); if (!need()) return; const s = getOrCreateSeries(name); chosen().forEach(b => b.seriesId = s.id); done(`${n} livre(s) rangé(s) dans « ${s.name} »`); };
-  $('#sb-nos').onclick = () => { if (!need()) return; if (!confirm(`Retirer la série de ${n} livre(s) ?`)) return; chosen().forEach(b => { b.seriesId = null; }); done('Série retirée'); };
-  $('#sb-val').onclick = () => { if (!need()) return; const all = chosen().every(isVal); chosen().forEach(b => { b.extra = Object.assign({}, b.extra || {}); if (all) delete b.extra.validated; else b.extra.validated = true; }); done(all ? 'Validation retirée' : `${n} fiche(s) validée(s) ✓`); };
-  $('#sb-fav').onclick = () => { if (!need()) return; const all = chosen().every(b => b.fav); chosen().forEach(b => b.fav = all ? 0 : 1); done(all ? 'Favoris retirés' : 'Ajouté aux favoris'); };
+  $('#sb-kind').onchange = e => { if (!e.target.value || !need()) return (e.target.value = ''); const k = e.target.value; undoBegin(chosen()); chosen().forEach(b => b.kind = k); done(`Genre « ${KINDS[k]} » appliqué à ${n} livre(s)`); };
+  $('#sb-st').onchange = e => { if (!e.target.value || !need()) return (e.target.value = ''); const k = e.target.value, d = new Date().toISOString().slice(0, 10); undoBegin(chosen()); chosen().forEach(b => { b.status = k; if (k === 'read' && !b.endDate) b.endDate = d; }); done(`Statut « ${STATUS[k]} » appliqué à ${n} livre(s)`); };
+  $('#sb-ok').onclick = () => { const name = $('#sb-ser').value.trim(); if (!name) return toast('Écris ou choisis une série'); if (!need()) return; undoBegin(chosen()); const s = getOrCreateSeries(name); chosen().forEach(b => b.seriesId = s.id); done(`${n} livre(s) rangé(s) dans « ${s.name} »`); };
+  $('#sb-nos').onclick = () => { if (!need()) return; if (!confirm(`Retirer la série de ${n} livre(s) ?`)) return; undoBegin(chosen()); chosen().forEach(b => { b.seriesId = null; }); done('Série retirée'); };
+  $('#sb-val').onclick = () => { if (!need()) return; const all = chosen().every(isVal); undoBegin(chosen()); chosen().forEach(b => { b.extra = Object.assign({}, b.extra || {}); if (all) delete b.extra.validated; else b.extra.validated = true; }); done(all ? 'Validation retirée' : `${n} fiche(s) validée(s) ✓`); };
+  $('#sb-fav').onclick = () => { if (!need()) return; const all = chosen().every(b => b.fav); undoBegin(chosen()); chosen().forEach(b => b.fav = all ? 0 : 1); done(all ? 'Favoris retirés' : 'Ajouté aux favoris'); };
   $('#sb-enr').onclick = async () => { if (!need()) return; const el = document.createElement('div'); el.className = 'mut'; bar.prepend(el); await enrichBooks(chosen(), el); vLibrary(); selBar(); };
 }
 
@@ -181,6 +181,7 @@ function vStats() {
 
 /* ---------- Réglages : sauvegardes en ligne ---------- */
 async function settingsExtras() {
+  view.insertAdjacentHTML('afterbegin', `<div class="row"><button class="ghost" id="st-health">🩺 Contrôle de santé</button></div>`); $('#st-health').onclick = () => { tab = 'health'; render(); };
   view.insertAdjacentHTML('beforeend', `<h2>Sauvegardes en ligne</h2><div class="card" id="bk-card"><p class="mut">Chargement…</p></div>`);
   const card = $('#bk-card');
   try {
@@ -290,14 +291,14 @@ async function vBiblio() {
   view.querySelectorAll('.bbsel').forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); setAll(miss.filter(e => e.ser && norm(e.ser) === b.dataset.ser), true); });
   $('#bb-add').onclick = () => {
     const chosen = list.filter(e => biblioSel.has(e.key) && !e.owned && !e.wish); if (!chosen.length) return toast('Coche d’abord des livres manquants');
-    const raw = biblioRaw(name), now = new Date().toISOString(), kinds = new Map();
+    undoBegin([]); const raw = biblioRaw(name), now = new Date().toISOString(), kinds = new Map();
     state.books.forEach(b => { if (b.kind && (b.authors || '').includes(raw)) kinds.set(b.kind, (kinds.get(b.kind) || 0) + 1); });
     const kind = [...kinds].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
     for (const e of chosen) {
       const s = e.ser ? getOrCreateSeries(e.ser) : null;
       state.books.push({ id: uid(), title: e.ser ? `${e.ser} T${e.n}` : e.title, authors: raw, seriesId: s ? s.id : null, tome: e.ser ? e.n : null, isbn: e.isbns[0] || null, status: 'wish', publisher: e.publisher || null, pubdate: e.year ? String(e.year) : null, kind, addedAt: now, extra: { src: { wish: 'BnF' } } });
     }
-    biblioSel = new Set(); save(); toast(`${chosen.length} livre(s) ajouté(s) à ta wishlist ♡`); vBiblio();
+    biblioSel = new Set(); undoEnd(`${chosen.length} livre(s) ajouté(s) à la wishlist`); save(); toast(`${chosen.length} livre(s) ajouté(s) à ta wishlist ♡`); vBiblio();
   };
 }
 
@@ -328,8 +329,9 @@ function wishMissing(s) {
   if (tomes.length > 25 && !confirm(`Ajouter ${tomes.length} tomes de « ${s.name} » à ta wishlist ?`)) return;
   const own = (seriesBooks().get(s.id) || []).filter(b => b.status !== 'wish'), top = f => { const c = new Map(); own.forEach(b => b[f] && c.set(b[f], (c.get(b[f]) || 0) + 1)); return [...c].sort((a, b) => b[1] - a[1])[0]?.[0] || null; };
   const authors = top('authors'), kind = top('kind'), publisher = top('publisher'), now = new Date().toISOString();
+  undoBegin([]);
   for (const n of tomes.slice(0, 200)) state.books.push({ id: uid(), title: `${s.name} T${n}`, authors, seriesId: s.id, tome: n, status: 'wish', kind, publisher, addedAt: now, extra: { src: { wish: 'tomes manquants' } } });
-  save(); toast(`${Math.min(200, tomes.length)} tome(s) ajouté(s) à ta wishlist ♡`); render();
+  undoEnd(`${Math.min(200, tomes.length)} tome(s) ajouté(s) à la wishlist`); save(); toast(`${Math.min(200, tomes.length)} tome(s) ajouté(s) à ta wishlist ♡`); render();
 }
 
 /* ---------- Doublons : comparer côte à côte ---------- */
@@ -376,9 +378,9 @@ function vDups() {
     ${groups.length > dupLim ? `<button class="ghost" id="dp-more" style="width:100%;margin:10px 0">Afficher plus (${groups.length - dupLim})</button>` : ''}`;
   $('#dp-back').onclick = () => { tab = 'library'; render(); };
   if ($('#dp-more')) $('#dp-more').onclick = () => { dupLim += 25; vDups(); };
-  if ($('#dp-auto')) $('#dp-auto').onclick = () => { if (!confirm(`Garder la fiche conseillée et masquer les autres pour ${groups.length} groupes ?`)) return; groups.forEach(g => keepBook(g, g[0].id)); save(); toast('Doublons traités'); vDups(); };
-  view.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => { const [gi, id] = b.dataset.keep.split(':'); keepBook(groups[+gi], id); save(); toast('Fiche gardée, doublon masqué'); vDups(); });
-  view.querySelectorAll('[data-both]').forEach(b => b.onclick = () => { groups[+b.dataset.both].forEach(x => x.extra = Object.assign({}, x.extra || {}, { nodup: true })); save(); toast('Noté : ce ne sont pas des doublons'); vDups(); });
+  if ($('#dp-auto')) $('#dp-auto').onclick = () => { if (!confirm(`Garder la fiche conseillée et masquer les autres pour ${groups.length} groupes ?`)) return; undoBegin(groups.flat()); groups.forEach(g => keepBook(g, g[0].id)); undoEnd(`${groups.length} groupes de doublons traités`); save(); toast('Doublons traités'); vDups(); };
+  view.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => { const [gi, id] = b.dataset.keep.split(':'); undoBegin(groups[+gi]); keepBook(groups[+gi], id); undoEnd('Doublon masqué'); save(); toast('Fiche gardée, doublon masqué'); vDups(); });
+  view.querySelectorAll('[data-both]').forEach(b => b.onclick = () => { undoBegin(groups[+b.dataset.both]); groups[+b.dataset.both].forEach(x => x.extra = Object.assign({}, x.extra || {}, { nodup: true })); undoEnd('Pas des doublons'); save(); toast('Noté : ce ne sont pas des doublons'); vDups(); });
 }
 
 /* ---------- Liste de courses (wishlist) ---------- */
@@ -401,7 +403,7 @@ function vShop() {
     const t = names.map(n => n + '\n' + groups.get(n).map(b => `  [ ] ${b.tome ? 'T' + b.tome + ' ' : ''}${b.tome ? '' : b.title}${b.isbn ? ' (' + b.isbn + ')' : ''}${b.extra && b.extra.price ? ' – ' + b.extra.price + ' €' : ''}`).join('\n')).join('\n\n');
     try { await navigator.clipboard.writeText(t); toast('Liste copiée'); } catch (e) { toast('Copie impossible'); }
   };
-  view.querySelectorAll('[data-buy]').forEach(c => c.onchange = () => { const b = state.books.find(x => x.id === c.dataset.buy); if (!c.checked) return; b.status = 'toread'; save(); toast('Ajouté à ta bibliothèque ✔'); vShop(); });
+  view.querySelectorAll('[data-buy]').forEach(c => c.onchange = () => { const b = state.books.find(x => x.id === c.dataset.buy); if (!c.checked) return; undoBegin([b]); b.status = 'toread'; undoEnd('Livre acheté'); save(); toast('Ajouté à ta bibliothèque ✔'); vShop(); });
   view.querySelectorAll('[data-price]').forEach(i => i.onchange = () => { const b = state.books.find(x => x.id === i.dataset.price); b.extra = Object.assign({}, b.extra || {}); if (+i.value > 0) b.extra.price = +i.value; else delete b.extra.price; save(); const t = state.books.filter(x => x.status === 'wish' && !isHidden(x)).reduce((a, x) => a + (+(x.extra && x.extra.price) || 0), 0); $('#sh-total').textContent = 'Total estimé : ' + t.toFixed(2).replace('.', ',') + ' €'; });
 }
 
@@ -516,4 +518,69 @@ function vWrap() {
   $('#wr-print').onclick = () => window.print();
   $('#wr-copy').onclick = async () => { try { await navigator.clipboard.writeText(wrapText(Y, d)); toast('Texte copié'); } catch (e) { toast('Copie impossible'); } };
   $('#wr-share').onclick = async () => { const t = wrapText(Y, d); if (navigator.share) { try { await navigator.share({ title: `Bilan de lecture ${Y}`, text: t }); } catch (e) {} } else { try { await navigator.clipboard.writeText(t); toast('Partage indisponible ici : texte copié'); } catch (e) { toast('Partage indisponible'); } } };
+}
+
+/* ---------- Annuler la dernière action ---------- */
+const UNDO = []; let _u = null, _undoT = null;
+function undoBegin(books) { _u = { snaps: books.map(b => [b.id, JSON.stringify(b)]), bl: state.books.length, sl: state.series.length }; }
+function undoEnd(label) {
+  if (!_u) return;
+  UNDO.push({ label, snaps: _u.snaps, addedB: state.books.slice(_u.bl).map(b => b.id), addedS: state.series.slice(_u.sl).map(s => s.id) });
+  if (UNDO.length > 8) UNDO.shift(); _u = null; showUndo();
+}
+function showUndo() {
+  let p = document.getElementById('undo'); const last = UNDO[UNDO.length - 1];
+  if (!last) { if (p) p.remove(); return; }
+  if (!p) { p = document.createElement('div'); p.id = 'undo'; document.body.appendChild(p); }
+  p.innerHTML = `<button id="undo-b">↶ Annuler : ${esc(last.label)}</button><button id="undo-x" title="Masquer">✕</button>`;
+  $('#undo-b').onclick = undoLast; $('#undo-x').onclick = () => p.remove();
+  clearTimeout(_undoT); _undoT = setTimeout(() => { const q = document.getElementById('undo'); if (q) q.remove(); }, 90000);
+}
+function undoLast() {
+  const u = UNDO.pop(); if (!u) return toast('Rien à annuler');
+  const ids = new Set(u.addedB); if (ids.size) state.books = state.books.filter(b => !ids.has(b.id));
+  for (const [id, json] of u.snaps) { const b = state.books.find(x => x.id === id); if (!b) continue; Object.keys(b).forEach(k => delete b[k]); Object.assign(b, JSON.parse(json)); }
+  if (u.addedS.length) { const used = new Set(state.books.map(b => b.seriesId)); state.series = state.series.filter(s => !u.addedS.includes(s.id) || used.has(s.id)); }
+  save(); toast('Annulé : ' + u.label); showUndo(); render();
+}
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && UNDO.length) { e.preventDefault(); undoLast(); } });
+
+/* ---------- Contrôle de santé ---------- */
+const ago = iso => { if (!iso) return null; const m = (Date.now() - new Date(iso).getTime()) / 60000; return m < 90 ? `il y a ${Math.round(m)} min` : m < 2880 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} jours`; };
+const ageDays = iso => iso ? (Date.now() - new Date(iso).getTime()) / 864e5 : Infinity;
+async function vHealth() {
+  view.innerHTML = `<div class="row"><h2 style="flex:3">🩺 Contrôle de santé</h2><button class="ghost" id="hl-back" style="flex:0;white-space:nowrap">← Retour</button></div><p class="mut" id="hl-p">Vérification…</p><div id="hl"></div>`;
+  $('#hl-back').onclick = () => { tab = 'settings'; render(); };
+  let sync = null, syncErr = '', bk = null, bkErr = '';
+  const online = typeof sb !== 'undefined' && sb && cloudUser;
+  if (online) {
+    try { const r = await sb.from('ml_settings').select('sync_info').maybeSingle(); if (r.error) throw r.error; sync = r.data && r.data.sync_info; } catch (e) { syncErr = 'colonne manquante'; }
+    try { const r = await sb.from('ml_backups').select('at,counts').order('at', { ascending: false }).limit(1); if (r.error) throw r.error; bk = r.data && r.data[0]; } catch (e) { bkErr = 'table manquante'; }
+  }
+  if (tab !== 'health') return;
+  const books = state.books.filter(b => !isHidden(b)), withCal = state.books.filter(b => b.calibreId).length, removed = state.books.filter(b => b.extra && b.extra.removed).length;
+  const inc = books.filter(b => !isVal(b) && !(b.extra && b.extra.removed) && checkMissing(b).length).length, val = state.books.filter(isVal).length;
+  const row = (lvl, t, d) => `<div class="card hrow"><span class="hdot">${lvl === 0 ? '🟢' : lvl === 1 ? '🟠' : '🔴'}</span><div><b>${t}</b><div class="mut">${d}</div></div></div>`;
+  let h = '';
+  // connexion / envoi
+  h += !online ? row(1, 'Mode local', 'Tu n’es pas connectée : les données restent sur cet appareil (sauvegardes locales quotidiennes).') : state.dirty ? row(1, 'Modifications en attente', 'Des changements ne sont pas encore envoyés en ligne. Garde le site ouvert un instant.') : row(0, 'Compte en ligne', 'Tout est envoyé et synchronisé.');
+  // synchro Calibre
+  if (!online) h += row(1, 'Synchro Calibre', 'Visible une fois connectée.');
+  else if (syncErr) h += row(1, 'Synchro Calibre', 'Rapport indisponible : lance dans Supabase <code>alter table ml_settings add column if not exists sync_info jsonb;</code> puis relance la synchro.');
+  else if (!sync) h += row(1, 'Synchro Calibre', 'Pas encore de rapport. Relance la synchro avec la dernière version du script.');
+  else { const d = ageDays(sync.at); h += row(d < 3 ? 0 : d < 7 ? 1 : 2, 'Dernière synchro Calibre : ' + ago(sync.at), `${sync.calibre ?? '?'} livres dans Calibre · ${sync.nouveaux ?? 0} nouveau(x), ${sync.maj ?? 0} mis à jour, ${sync.retires ?? 0} retiré(s) · ${sync.couvertures ?? 0} couverture(s) et ${sync.resumes ?? 0} résumé(s) repris de Calibre${d >= 3 ? '<br>La synchro n’a pas tourné récemment : le PC est-il allumé et Calibre accessible (lecteur Y:) ? Relance lancer_sync_calibre.bat.' : ''}`);
+    if (sync.internet !== undefined) h += row(sync.reste > 0 ? 1 : 0, 'Complétion Internet', `${sync.internet} fiche(s) traitée(s) au dernier passage, ${sync.infos ?? 0} info(s) ajoutée(s). ${sync.reste > 0 ? `Il en reste environ <b>${sync.reste}</b> : relance la synchro (ou attends la tâche automatique).` : 'Tout a été cherché.'}`); }
+  // cohérence Calibre / site
+  if (sync && sync.calibre) { const gap = Math.abs(sync.calibre - (withCal - removed)); h += row(gap <= Math.max(5, sync.calibre * 0.01) ? 0 : 1, 'Cohérence Calibre ↔ site', `${withCal - removed} fiches reliées à Calibre sur le site, ${sync.calibre} livres dans Calibre${removed ? `, ${removed} marquée(s) « retirée(s) de Calibre »` : ''}${gap > 5 ? '. L’écart vient d’ajouts récents : relance la synchro.' : '.'}`); }
+  // fiches
+  h += row(inc > books.length * 0.5 ? 1 : 0, 'Qualité des fiches', `${inc} fiche(s) sans couverture, résumé ou année · ${val} validée(s) ✓ · <a href="#" data-go="check">Ouvrir « À vérifier »</a>`);
+  // sauvegarde en ligne
+  if (!online) h += row(1, 'Sauvegarde hebdomadaire', 'Visible une fois connectée.');
+  else if (bkErr) h += row(1, 'Sauvegarde hebdomadaire', 'Pas activée : lance le SQL « sauvegarde hebdomadaire » dans Supabase.');
+  else if (!bk) h += row(1, 'Sauvegarde hebdomadaire', 'Aucune sauvegarde pour l’instant (la première a lieu le dimanche à 3 h, ou lance le SQL).');
+  else { const d = ageDays(bk.at); h += row(d < 9 ? 0 : 2, 'Dernière sauvegarde en ligne : ' + ago(bk.at), `${bk.counts?.books ?? '?'} livres, ${bk.counts?.series ?? '?'} séries${d >= 9 ? '<br>Plus de 9 jours : vérifie que pg_cron est actif dans Supabase.' : ''}`); }
+  // sauvegarde locale
+  h += row(state.lastBackup && Date.now() - state.lastBackup < 30 * 864e5 ? 0 : 1, 'Export manuel (JSON)', state.lastBackup ? 'Dernier export ' + ago(new Date(state.lastBackup).toISOString()) + '.' : 'Aucun export fait : Réglages → Exporter (JSON), pour avoir une copie sur ton ordinateur.');
+  $('#hl-p').remove(); $('#hl').innerHTML = h;
+  view.querySelectorAll('[data-go]').forEach(a => a.onclick = ev => { ev.preventDefault(); tab = a.dataset.go; render(); });
 }

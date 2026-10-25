@@ -106,9 +106,9 @@ function vDupTomes() {
   <div class="row" style="margin-top:12px"><button class="primary" id="dt-ok">Masquer les doublons</button><button class="ghost" id="dt-ko">Annuler</button></div>`);
   $('#dt-ko').onclick = close;
   $('#dt-ok').onclick = () => {
-    let n = 0;
+    let n = 0; undoBegin(groups.flat());
     groups.forEach((g, i) => { const radio = document.querySelector(`input[name="g${i}"]:checked`), keep = radio ? radio.value : g[0].id; for (const b of g) if (b.id !== keep) { b.extra = Object.assign({}, b.extra, { hidden: true }); n++; } });
-    save(); close(); render(); toast(`${n} doublon(s) masqué(s)`);
+    undoEnd(`${n} doublon(s) masqué(s)`); save(); close(); render(); toast(`${n} doublon(s) masqué(s)`);
   };
 }
 function findDuplicate(b) {
@@ -272,7 +272,7 @@ function detectKinds() {
 let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date().getFullYear();
 function render() {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  ({ classify: vClassify, home: vHome, library: vLibrary, tracking: vTracking, series: vSeries, releases: vReleases, settings: vSettings, stats: vStats, check: vCheck, biblio: vBiblio, dups: vDups, shop: vShop, almost: vAlmost, pick: vPick, wrap: vWrap })[tab]();
+  ({ classify: vClassify, home: vHome, library: vLibrary, tracking: vTracking, series: vSeries, releases: vReleases, settings: vSettings, stats: vStats, check: vCheck, biblio: vBiblio, dups: vDups, shop: vShop, almost: vAlmost, pick: vPick, wrap: vWrap, health: vHealth })[tab]();
   if (tab === 'home' && typeof homeExtras === 'function') homeExtras();
   if (tab === 'settings' && typeof settingsExtras === 'function') settingsExtras();
   if (typeof selBar === 'function') selBar();
