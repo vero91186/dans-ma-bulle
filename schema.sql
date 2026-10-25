@@ -83,3 +83,12 @@ alter table ml_books add column if not exists calibre_id int;
 create index if not exists ml_books_user_calibre on public.ml_books (user_id, calibre_id);
 alter table ml_books add column if not exists fav int;
 alter table ml_books add column if not exists extra jsonb not null default '{}'::jsonb;
+
+-- Couvertures venant de Calibre (stockage public en lecture, écriture réservée à ton dossier) :
+insert into storage.buckets (id, name, public) values ('couvertures', 'couvertures', true) on conflict (id) do update set public = true;
+drop policy if exists "couvertures: ecrire" on storage.objects;
+drop policy if exists "couvertures: modifier" on storage.objects;
+drop policy if exists "couvertures: lire" on storage.objects;
+create policy "couvertures: ecrire"  on storage.objects for insert to authenticated with check (bucket_id = 'couvertures' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "couvertures: modifier" on storage.objects for update to authenticated using (bucket_id = 'couvertures' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "couvertures: lire"    on storage.objects for select to authenticated using (bucket_id = 'couvertures');

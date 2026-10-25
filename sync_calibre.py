@@ -95,6 +95,8 @@ editeurs = dict(q.execute('select l.book, p.name from books_publishers_link l jo
 notes = dict(q.execute('select l.book, r.rating from books_ratings_link l join ratings r on r.id = l.rating'))
 idents = groupe("select book, type || ':' || val from identifiers")
 formats = groupe('select book, lower(format) from data')
+chemins = dict(q.execute('select id, path from books'))
+commentaires = dict(q.execute('select book, text from comments'))
 calibre = []
 for bid, titre, idx, pub in q.execute('select id, title, series_index, pubdate from books order by id').fetchall():
     ids = idents.get(bid, [])
@@ -106,7 +108,7 @@ for bid, titre, idx, pub in q.execute('select id, title, series_index, pubdate f
                     'series': sname, 'tome': int(idx) if sname and idx and float(idx) == int(idx) and int(idx) > 0 else None,
                     'publisher': editeurs.get(bid), 'rating': (notes.get(bid) / 2) if notes.get(bid) else None,
                     'pubdate': None if date.startswith('0101') else (date or None),
-                    'tl': tags.get(bid, []), 'fm': formats.get(bid, [])})
+                    'tl': tags.get(bid, []), 'fm': formats.get(bid, []), 'path': chemins.get(bid), 'comment': commentaires.get(bid)})
 con.close(); shutil.rmtree(tmp, ignore_errors=True)
 print(len(calibre), 'livres dans Calibre')
 
@@ -188,3 +190,65 @@ envoyer('ml_books', nouveaux)
 envoyer('ml_books', maj, upsert=True)
 envoyer('ml_books', retires, upsert=True)
 print('%d nouveau(x) livre(s), %d fiche(s) mise(s) à jour, %d nouvelle(s) série(s), %d livre(s) retiré(s) de Calibre (marqués).' % (len(nouveaux), len(maj), len(nouvelles_series), len(retires)))
+
+# ---------- Résumés et couvertures venant de Calibre (uniquement là où le site n'a rien) ----------
+import html as _html, threading, concurrent.futures
+def propre(t):
+    t = re.sub(r'(?i)<\s*(br|/p|/div|/li)\s*/?>', '\n', t or '')
+    t = _html.unescape(re.sub(r'<[^>]+>', '', t))
+    return re.sub(r'\n{3,}', '\n\n', re.sub(r'[ \t]+', ' ', t)).strip()[:4000]
+par_cid_calibre = {c['cid']: c for c in calibre}
+etat = lire('ml_books', 'id,calibre_id,cover,summary')
+a_resumer = []
+for b in etat:
+    c = par_cid_calibre.get(b.get('calibre_id'))
+    if c and not (b.get('summary') or '').strip():
+        t = propre(c['comment'])
+        if len(t) >= 20: a_resumer.append({'id': b['id'], 'summary': t})
+envoyer('ml_books', a_resumer, upsert=True)
+print('%d résumé(s) repris de Calibre.' % len(a_resumer))
+
+if cfg.get('couvertures', True):
+    racine = os.path.dirname(src); user_id = auth['user']['id']
+    BUCKET = 'couvertures'
+    def mini(data):
+        try:
+            from calibre.utils.img import scale_image
+            return scale_image(data, 240, 360, compression_quality=82)[2]
+        except Exception:
+            pass
+        try:
+            from PIL import Image; import io
+            im = Image.open(io.BytesIO(data)).convert('RGB'); im.thumbnail((240, 360)); o = io.BytesIO(); im.save(o, 'JPEG', quality=82); return o.getvalue()
+        except Exception:
+            return data if len(data) < 120000 else None
+    def televerser(b):
+        c = par_cid_calibre[b['calibre_id']]
+        f = os.path.join(racine, c['path'] or '', 'cover.jpg')
+        if not os.path.isfile(f): return None
+        d = mini(open(f, 'rb').read())
+        if not d: return None
+        chemin = '%s/%d.jpg' % (user_id, c['cid'])
+        req = urllib.request.Request('%s/storage/v1/object/%s/%s' % (URL, BUCKET, chemin), data=d, method='POST',
+            headers={'apikey': KEY, 'Authorization': 'Bearer ' + tok, 'Content-Type': 'image/jpeg', 'x-upsert': 'true'})
+        try:
+            urllib.request.urlopen(req, timeout=60).read()
+        except urllib.error.HTTPError as e:
+            raise RuntimeError('Stockage refusé (%s) : %s' % (e.code, e.read().decode('utf-8', 'replace')[:200]))
+        return {'id': b['id'], 'cover': '%s/storage/v1/object/public/%s/%s?v=%d' % (URL, BUCKET, chemin, int(os.path.getmtime(f)))}
+    a_couvrir = [b for b in etat if b.get('calibre_id') in par_cid_calibre and not (b.get('cover') or '').strip()]
+    print('%d livre(s) sans couverture en ligne : envoi des couvertures de Calibre…' % len(a_couvrir))
+    fait, lot = 0, []
+    try:
+        with concurrent.futures.ThreadPoolExecutor(6) as ex:
+            for r in ex.map(lambda b: televerser(b), a_couvrir):
+                if r: lot.append(r)
+                fait += 1
+                if len(lot) >= 100:
+                    envoyer('ml_books', lot, upsert=True); lot = []
+                if fait % 200 == 0: print('  couvertures traitées :', fait, '/', len(a_couvrir))
+    except RuntimeError as e:
+        print('ARRÊT couvertures :', e)
+        print("Si le message parle d'un « bucket » ou d'une règle : lance le SQL « couvertures » (voir README / schema.sql) dans Supabase, puis relance.")
+    if lot: envoyer('ml_books', lot, upsert=True)
+    print('Couvertures de Calibre envoyées.')
