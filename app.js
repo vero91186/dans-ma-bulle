@@ -110,6 +110,17 @@ function getOrCreateSeries(name) {
 
 /* ---------- Recherche en ligne (BnF, Google Books, Open Library, AniList) ---------- */
 const imgOk = u => new Promise(res => { const i = new Image(); i.onload = () => res(i.naturalWidth > 1); i.onerror = () => res(false); i.src = u; });
+/* Google Books : quota gratuit partagé, souvent épuisé. Clé personnelle facultative (config.js : GOOGLE_BOOKS_KEY). */
+let gbDownUntil = 0;
+async function gbFetch(url) {
+  if (Date.now() < gbDownUntil) throw new Error('limite');
+  const k = (window.MESLIVRES_CONFIG || {}).GOOGLE_BOOKS_KEY;
+  const r = await fetch(url + (k ? '&key=' + encodeURIComponent(k) : ''));
+  if (r.status === 429 || r.status === 403) { gbDownUntil = Date.now() + 10 * 60 * 1000; throw new Error('limite'); }
+  const j = await r.json();
+  if (j.error) { if (j.error.code === 429 || /quota/i.test(j.error.message || '')) { gbDownUntil = Date.now() + 10 * 60 * 1000; throw new Error('limite'); } return { items: [] }; }
+  return j;
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function bnfName(c) {
   c = c.replace(/\s*\([^)]*\)/g, '').replace(/\.\s+[A-ZÉ][^.]*$/, '').trim();
@@ -132,7 +143,7 @@ async function lookupISBN(isbn) {
   isbn = isbn.replace(/[^0-9Xx]/g, '');
   let r = null;
   try {
-    const j = await (await fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:' + isbn)).json(); const v = j.items?.[0]?.volumeInfo;
+    const j = await gbFetch('https://www.googleapis.com/books/v1/volumes?q=isbn:' + isbn); const v = j.items?.[0]?.volumeInfo;
     if (v) r = gbToBook(v, isbn);
   } catch (e) {}
   if (!r) try {
@@ -617,12 +628,26 @@ async function enrichSeries(el) {
 }
 
 /* ---------- Couverture par titre (livres sans ISBN) ---------- */
+let lastLimited = false;
+/* Secours sans quota : recherche Open Library par titre/auteur */
+async function olCoverByTitle(b, base) {
+  try {
+    const u = 'https://openlibrary.org/search.json?limit=10&fields=title,cover_i,author_name&title=' + encodeURIComponent(base + (b.tome ? ' ' + b.tome : '')) + (b.authors ? '&author=' + encodeURIComponent(b.authors.split(/[,&]/)[0].trim()) : '');
+    const j = await (await fetch(u)).json(), nb = norm(base);
+    for (const d of j.docs || []) {
+      if (!d.cover_i || !norm(d.title || '').includes(nb)) continue;
+      if (b.tome && !new RegExp('(^| )(t|tome|vol|volume|no|n)?0*' + b.tome + '( |$)').test(norm(d.title))) continue;
+      return `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg`;
+    }
+  } catch (e) {}
+  return null;
+}
 async function coverByTitle(b) {
   const sr = seriesById(b.seriesId), base = sr ? sr.name : b.title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim();
   const q = `intitle:"${base}"` + (b.tome ? ` ${b.tome}` : '') + (b.authors ? ` inauthor:"${b.authors.split(/[,&]/)[0].trim()}"` : '');
-  const r = await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=10&printType=books&langRestrict=fr&q=' + encodeURIComponent(q));
-  if (r.status === 429) throw new Error('limite');
-  const j = await r.json(), nb = norm(base);
+  const nb = norm(base); let j;
+  try { j = await gbFetch('https://www.googleapis.com/books/v1/volumes?maxResults=10&printType=books&langRestrict=fr&q=' + encodeURIComponent(q)); }
+  catch (e) { if (e.message === 'limite') { lastLimited = true; return await olCoverByTitle(b, base); } throw e; }
   for (const it of j.items || []) {
     const v = it.volumeInfo, t = norm(v.title + ' ' + (v.subtitle || ''));
     if (!v.imageLinks?.thumbnail || !t.includes(nb)) continue;
@@ -659,7 +684,8 @@ async function fillBook(b) {
       if (/^ISBN /.test(b.title) && r.title) b.title = r.title;
     }
   }
-  if (!b.cover) { const c = await coverByTitle(b); if (c) b.cover = c; }
+  lastLimited = false;
+  if (!b.cover) { try { const c = await coverByTitle(b); if (c) b.cover = c; } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; } }
   b.enrichedAt = Date.now(); b.covTried = Date.now();
   return snap() !== before;
 }
@@ -957,8 +983,9 @@ function openFiche(id) {
   if (b.summary) $('#f-sumbox').hidden = false;
   $('#f-sync').onclick = async () => {
     toast('Recherche…');
-    let ok = false; try { ok = await fillBook(b); } catch (e) { return toast('Limite Google atteinte, réessaie plus tard'); }
-    save(); openFiche(b.id); toast(ok ? 'Fiche complétée' : 'Rien de nouveau trouvé');
+    let ok = false, err = false; try { ok = await fillBook(b); } catch (e) { err = true; }
+    const lim = lastLimited; save(); openFiche(b.id);
+    toast(ok ? 'Fiche complétée' + (lim ? ' (Google limité, partiel)' : '') : err ? 'Erreur réseau, réessaie' : lim ? 'Google est limité pour le moment, réessaie plus tard' : 'Rien de nouveau trouvé');
   };
   $('#f-books').onclick = () => { authorF = au[0] || ''; pubF = ''; query = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); el.remove(); document.body.classList.remove('fiche-on'); tab = 'library'; render(); };
   $('#f-serfull').onclick = async () => { if (!sr) return toast('Ce livre n’a pas de série'); await enrichSeriesFull(sr, $('#f-serp')); const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; };
