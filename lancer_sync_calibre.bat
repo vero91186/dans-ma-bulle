@@ -15,6 +15,7 @@ if not exist "%~dp0sync_config.json" (
   if not "%1"=="auto" pause
   exit /b 1
 )
+set PYTHONUNBUFFERED=1
 "%CALIBRE%" -e "%~dp0sync_calibre.py" 2>&1 | findstr /v /c:"SyntaxWarning" /c:"Did you mean" /c:"Initialized urlfixer"
 echo.
 echo  Termine.
