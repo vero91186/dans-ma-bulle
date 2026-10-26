@@ -5,6 +5,7 @@
 import json, os, re, shutil, sqlite3, sys, tempfile, unicodedata, uuid
 import urllib.request, urllib.error, urllib.parse
 
+print('Calibre démarré, le script commence (le premier affichage peut prendre quelques secondes)…', flush=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
 cfg_path = os.path.join(HERE, 'sync_config.json')
 if not os.path.isfile(cfg_path):
@@ -111,7 +112,9 @@ def avec_src(extra, **kv):
     e = dict(extra or {}); e['src'] = dict(e.get('src') or {}, **kv); return e
 
 # ---------- Calibre (copie en lecture seule) ----------
+print('Copie de metadata.db depuis %s (peut prendre un moment sur un lecteur réseau)…' % src, flush=True)
 tmp = tempfile.mkdtemp(prefix='bulle_'); dst = os.path.join(tmp, 'metadata.db'); shutil.copy2(src, dst)
+print('Lecture de la bibliothèque Calibre…', flush=True)
 con = sqlite3.connect('file:' + dst.replace('\\', '/') + '?mode=ro', uri=True)
 con.text_factory = lambda b: b.decode('utf-8', 'replace'); q = con.cursor()
 def groupe(sql):
@@ -370,7 +373,7 @@ if cfg.get('internet', True):
         return {}
     noms_series = {s['id']: s['name'] for s in lire('ml_series', 'id,name')}
     etat = lire('ml_books', 'id,title,authors,isbn,series_id,tome,cover,summary,pages,publisher,pubdate,extra')
-    maintenant = datetime.date.today(); il_y_a_30j = (maintenant - datetime.timedelta(days=30)).isoformat()
+    maintenant = datetime.date.today(); DELAI = int(cfg.get('delai_internet_jours', 30)); il_y_a_30j = (maintenant - datetime.timedelta(days=DELAI)).isoformat()
     def manque(b): return not (b.get('cover') or '').strip() or not (b.get('summary') or '').strip() or not b.get('pages') or not (b.get('publisher') or '').strip() or not b.get('pubdate')
     cibles = [b for b in etat if manque(b) and not (b.get('extra') or {}).get('removed') and not (b.get('extra') or {}).get('validated') and (b.get('extra') or {}).get('net', '') < il_y_a_30j]
     print('%d fiche(s) incomplète(s) à chercher sur Internet (jusqu’à %d ce passage)…' % (len(cibles), MAX))
@@ -401,7 +404,8 @@ if cfg.get('internet', True):
     if lot: envoyer('ml_books', lot, upsert=True)
     stats.update(internet=fait, infos=gagnes, reste=max(0, n_cibles - fait))
     print('Internet : %d fiche(s) traitée(s), %d information(s) ajoutée(s).%s' % (fait, gagnes, ' Google Books était limité : ajoute google_books_key dans sync_config.json.' if gdown[0] else ''))
-    if len([b for b in etat if manque(b)]) > MAX: print('Il en reste : relance la synchro pour continuer (ou monte max_internet_par_passage).')
+    if n_cibles > MAX: print('Il en reste %d à chercher : relance la synchro pour continuer (ou monte max_internet_par_passage).' % (n_cibles - MAX))
+    else: print('Rien d’autre à chercher pour le moment (les fiches déjà cherchées ne sont revérifiées qu’après %d jour(s) : réglage delai_internet_jours)' % DELAI + '.')
 
 # ---------- Rapport pour la page « Contrôle de santé » du site ----------
 try:
