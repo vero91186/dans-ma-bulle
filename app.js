@@ -1058,6 +1058,48 @@ function openFiche(id) {
   $('#f-del').onclick = () => { if (confirm('Supprimer ce livre ?')) { state.books = state.books.filter(z => z.id !== b.id); state.sessions = state.sessions.filter(z => z.bookId !== b.id); save(); close2(); } };
 }
 
+/* ---------- Chercher une couverture / un résumé depuis la fiche ---------- */
+function ficheTerms() { // ce qui est saisi dans la fiche en ce moment
+  const title = $('#f-title').value.trim(), ser = $('#f-ser').value.trim(), tome = +$('#f-tome').value || 0, auth = $('#f-auth').value.trim(), isbn = $('#f-isbn').value.replace(/[^0-9Xx]/g, '');
+  const base = ser || title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim();
+  return { title, base, tome, auth, isbn };
+}
+async function ficheCandidates(t, st) {
+  const out = [], seen = new Set(); let limite = false;
+  const add = c => { const k = (c.cover || '') + '|' + (c.summary || '').slice(0, 50); if (k === '|' || seen.has(k)) return; seen.add(k); out.push(c); };
+  const fromGB = (it, src) => { const v = it.volumeInfo || {}; add({ src, label: (v.title || '') + (v.subtitle ? ' — ' + v.subtitle : ''), cover: (v.imageLinks?.thumbnail || '').replace('http://', 'https://').replace('&edge=curl', ''), summary: (v.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() }); };
+  const nb = norm(t.base), a1 = t.auth ? t.auth.split(/[,&]/)[0].trim() : '';
+  st('Google Books…');
+  try {
+    if (t.isbn) { const j = await gbFetch('https://www.googleapis.com/books/v1/volumes?q=isbn:' + t.isbn); (j.items || []).slice(0, 2).forEach(it => fromGB(it, 'Google Books (ISBN)')); }
+    const q = `intitle:"${t.base}"` + (t.tome ? ` ${t.tome}` : '') + (a1 ? ` inauthor:"${a1}"` : '');
+    const j = await gbFetch('https://www.googleapis.com/books/v1/volumes?maxResults=10&printType=books&langRestrict=fr&q=' + encodeURIComponent(q));
+    (j.items || []).filter(it => { const v = it.volumeInfo || {}; return norm((v.title || '') + ' ' + (v.subtitle || '')).includes(nb); }).forEach(it => fromGB(it, 'Google Books'));
+  } catch (ex) { if (ex.message === 'limite') limite = true; }
+  st('Open Library…');
+  try {
+    if (t.isbn) {
+      const u = `https://covers.openlibrary.org/b/isbn/${t.isbn}-L.jpg?default=false`;
+      if (await imgOk(u)) add({ src: 'Open Library (ISBN)', label: t.title, cover: u, summary: '' });
+      try {
+        const ed = await (await fetch(`https://openlibrary.org/isbn/${t.isbn}.json`)).json();
+        const w = ed.works?.[0]?.key ? await (await fetch(`https://openlibrary.org${ed.works[0].key}.json`)).json() : null;
+        let d = (w || ed).description; d = d?.value || d;
+        if (typeof d === 'string' && d.length > 30) add({ src: 'Open Library', label: t.title, cover: '', summary: d.trim() });
+      } catch (ex) {}
+    }
+    const u = 'https://openlibrary.org/search.json?limit=10&fields=title,cover_i,author_name&title=' + encodeURIComponent((t.base + (t.tome ? ' ' + t.tome : '')).trim()) + (a1 ? '&author=' + encodeURIComponent(a1) : '');
+    const j = await (await fetch(u)).json();
+    (j.docs || []).filter(d => d.cover_i && norm(d.title || '').includes(nb)).slice(0, 6).forEach(d => add({ src: 'Open Library', label: d.title, cover: `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg`, summary: '' }));
+  } catch (ex) {}
+  st('AniList…');
+  try {
+    const q = 'query($s:String){Page(perPage:4){media(search:$s,type:MANGA){title{romaji} coverImage{large}}}}';
+    const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: q, variables: { s: t.base } }) });
+    const j = await r.json(); (j.data?.Page?.media || []).forEach(m => add({ src: 'AniList (série)', label: m.title.romaji, cover: m.coverImage?.large || '', summary: '' }));
+  } catch (ex) {}
+  return { out, limite };
+}
 function editBookDialog(b) {
   stopScan(); const isNew = !b.id; const s = seriesById(b.seriesId);
   const dup = isNew && b.isbn ? findDuplicate(b) : null;
@@ -1072,7 +1114,9 @@ function editBookDialog(b) {
   <div class="row"><div><label>ISBN</label><input id="f-isbn" value="${esc(b.isbn || '')}"></div><div><label>Pages</label><input id="f-pg" type="number" value="${b.pages || ''}"></div></div>
   <div class="row"><div><label>Date de parution</label><input id="f-pd" value="${esc(b.pubdate || '')}" placeholder="2012 ou 2012-10-05"></div><div><label>Éditeur</label><input id="f-pub" value="${esc(b.publisher || '')}"></div></div>
   <label>Résumé</label><textarea id="f-sum" rows="5">${esc(b.summary || '')}</textarea>
+  <button type="button" class="ghost" id="f-sum-find" style="margin-top:6px">🔍 Chercher un résumé</button><div id="sum-res"></div>
   <label>Couverture (URL)</label><input id="f-cv" value="${esc(b.cover || '')}">
+  <button type="button" class="ghost" id="f-cv-find" style="margin-top:6px">🔍 Chercher une couverture</button><div id="cv-res"></div>
   <div class="row"><div><label>Page actuelle</label><input id="f-page" type="number" min="0" value="${b.page || ''}"></div><input id="f-loan" type="hidden" value="${esc(b.loan || '')}"></div>
   <label>Étiquettes</label><input id="f-tags" value="${esc(b.tags || '')}">
   <label>Avis / notes de lecture</label><textarea id="f-rv" rows="4">${esc(b.review || '')}</textarea>
@@ -1080,6 +1124,25 @@ function editBookDialog(b) {
   const tt = $('#f-title'), tm = $('#f-tome');
   if (isNew && !b.tome) { const g = guessTome(b.title); if (g) { tm.value = g; } }
   $('#f-st').onchange = e => { const t = new Date().toISOString().slice(0, 10); if (e.target.value === 'reading' && !$('#f-sd').value) $('#f-sd').value = t; if (e.target.value === 'read') { if (!$('#f-ed').value) $('#f-ed').value = t; } };
+  let found = null, foundKey = '';
+  const runFind = async (resEl, draw) => {
+    const t = ficheTerms(); if (!t.base && !t.isbn) { toast('Renseigne un titre ou un ISBN'); return; }
+    resEl.innerHTML = '<span class="mut" id="fs-st">Recherche…</span>';
+    const key = JSON.stringify(t);
+    if (!found || foundKey !== key) { found = await ficheCandidates(t, m => { const e = $('#fs-st'); if (e) e.textContent = m; }); foundKey = key; }
+    draw(found);
+  };
+  $('#f-cv-find').onclick = () => runFind($('#cv-res'), f => {
+    const el = $('#cv-res'), list = f.out.filter(c => c.cover);
+    el.innerHTML = list.length ? list.map((c, i) => `<button type="button" class="covpick" data-i="${i}" title="${esc(c.label + ' · ' + c.src)}"><img src="${esc(c.cover)}" alt=""><span>${esc(c.src)}</span></button>`).join('') : `<span class="mut">Aucune couverture trouvée${f.limite ? ' (limite Google Books atteinte, réessaie plus tard)' : ''}.</span>`;
+    el.querySelectorAll('.covpick img').forEach(im => im.onerror = () => im.closest('button').remove());
+    el.querySelectorAll('.covpick').forEach(bt => bt.onclick = () => { $('#f-cv').value = list[+bt.dataset.i].cover; el.querySelectorAll('.covpick').forEach(x => x.classList.toggle('on', x === bt)); toast('Couverture choisie : pense à enregistrer'); });
+  });
+  $('#f-sum-find').onclick = () => runFind($('#sum-res'), f => {
+    const el = $('#sum-res'), list = f.out.filter(c => c.summary);
+    el.innerHTML = list.length ? list.map((c, i) => `<div class="card sumpick"><div class="mut">${esc(c.src)} · ${esc(c.label)}</div><div>${esc(c.summary.slice(0, 280))}${c.summary.length > 280 ? '…' : ''}</div><button type="button" class="ghost" data-i="${i}">Utiliser ce résumé</button></div>`).join('') : `<span class="mut">Aucun résumé trouvé${f.limite ? ' (limite Google Books atteinte, réessaie plus tard)' : ''}.</span>`;
+    el.querySelectorAll('button[data-i]').forEach(bt => bt.onclick = () => { $('#f-sum').value = list[+bt.dataset.i].summary.slice(0, 4000); toast('Résumé repris : pense à enregistrer'); });
+  });
   $('#ko').onclick = close;
   if ($('#del')) $('#del').onclick = () => { if (confirm('Supprimer ce livre ?')) { state.books = state.books.filter(x => x.id !== b.id); state.sessions = state.sessions.filter(x => x.bookId !== b.id); save(); close(); render(); } };
   $('#ok').onclick = () => {

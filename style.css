@@ -201,3 +201,9 @@ a.ckl{display:inline-block;margin:4px 6px 0 0;padding:4px 10px;border:1px solid 
 .cls[data-u]{display:flex;align-items:center;gap:8px}
 #selbar .sbrow .mut{flex:1 1 100%}
 .grp h3:hover{background:var(--bd)}
+
+#cv-res{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.covpick{display:inline-flex;flex-direction:column;align-items:center;gap:2px;width:84px;padding:4px;border:2px solid transparent;border-radius:8px;background:var(--bd);color:inherit;font-size:.65rem;cursor:pointer}
+.covpick img{width:76px;height:112px;object-fit:cover;border-radius:4px}
+.covpick.on{border-color:var(--pri)}
+.sumpick{margin:6px 0;font-size:.85rem}
