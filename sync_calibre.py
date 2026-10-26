@@ -200,8 +200,11 @@ idents = groupe("select book, type || ':' || val from identifiers")
 formats = groupe('select book, lower(format) from data')
 chemins = dict(q.execute('select id, path from books'))
 commentaires = dict(q.execute('select book, text from comments'))
+def epoch(t):
+    try: return _dtm.datetime.fromisoformat(str(t).replace(' ', 'T')[:19]).replace(tzinfo=_dtm.timezone.utc).timestamp()
+    except Exception: return 0
 calibre = []
-for bid, titre, idx, pub, ajoute in q.execute('select id, title, series_index, pubdate, timestamp from books order by id').fetchall():
+for bid, titre, idx, pub, ajoute, modif in q.execute('select id, title, series_index, pubdate, timestamp, last_modified from books order by id').fetchall():
     ids = idents.get(bid, [])
     isbn = re.sub(r'[^0-9Xx]', '', next((i.split(':', 1)[1] for i in ids if i.lower().startswith('isbn:')), ''))
     if len(isbn) not in (10, 13): isbn = ''
@@ -211,7 +214,7 @@ for bid, titre, idx, pub, ajoute in q.execute('select id, title, series_index, p
                     'series': sname, 'tome': int(idx) if sname and idx and float(idx) == int(idx) and int(idx) > 0 else None,
                     'publisher': editeurs.get(bid), 'rating': (notes.get(bid) / 2) if notes.get(bid) else None,
                     'pubdate': None if date.startswith('0101') else (date or None),
-                    'asort': ' & '.join(x for x in auteurs_tri.get(bid, []) if x), 'tl': tags.get(bid, []), 'fm': formats.get(bid, []), 'added': (ajoute or '')[:10] if (ajoute or '')[:4] > '1990' else None, 'path': chemins.get(bid), 'comment': commentaires.get(bid)})
+                    'asort': ' & '.join(x for x in auteurs_tri.get(bid, []) if x), 'tl': tags.get(bid, []), 'fm': formats.get(bid, []), 'added': (ajoute or '')[:10] if (ajoute or '')[:4] > '1990' else None, 'path': chemins.get(bid), 'comment': commentaires.get(bid), 'modif': epoch(modif)})
 con.close(); shutil.rmtree(tmp, ignore_errors=True)
 print(len(calibre), 'livres dans Calibre')
 
@@ -219,7 +222,7 @@ print(len(calibre), 'livres dans Calibre')
 series_en_ligne = lire('ml_series', 'id,name')
 par_serie = {skey(s['name']): s['id'] for s in series_en_ligne}
 try:
-    en_ligne = lire('ml_books', 'id,calibre_id,title,authors,isbn,series_id,tome,publisher,tags,kind,extra')
+    en_ligne = lire('ml_books', 'id,calibre_id,title,authors,isbn,series_id,tome,publisher,pubdate,rating,tags,kind,extra')
 except SystemExit as e:
     if 'extra' in str(e):
         sys.exit("La colonne « extra » manque dans Supabase. Dans SQL Editor, lance :\n  alter table ml_books add column if not exists extra jsonb not null default '{}'::jsonb;\npuis relance la synchro.")
@@ -259,18 +262,19 @@ for c in calibre:
                          'tome': c['tome'], 'isbn': c['isbn'] or None, 'status': 'toread', 'rating': c['rating'], 'publisher': c['publisher'],
                          'pubdate': c['pubdate'], 'extra': dict({'format': 'Ebook'}, **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})), 'tags': tags_new, 'kind': genre_depuis_tags(c['tl']) or type_livre(', '.join(c['tl']), c['publisher'], c['fm'])})
         continue
-    # Calibre l'emporte sur titre / auteurs / série / tome / éditeur ; le site garde tout le reste
+    # Calibre l'emporte sur tout ce qu'il renseigne (titre, auteurs, série, tome, éditeur, ISBN, date, note, étiquettes, résumé, couverture) ; une valeur vide dans Calibre ne vide pas le site
     # Lignes de mise à jour : toujours les MÊMES colonnes (sinon l'envoi par lot mettrait des vides)
     anciens = [x.strip() for x in (b.get('tags') or '').split(',') if x.strip()]
     ligne = {'id': b['id'], 'calibre_id': c['cid'], 'title': c['title'], 'authors': c['authors'],
              'series_id': serie_id(c['series']) if c['series'] else b.get('series_id'),
              'tome': c['tome'] if (c['series'] and c['tome']) else b.get('tome'),
              'publisher': c['publisher'] or b.get('publisher'),
-             'tags': tags_avec_formats(anciens or c['tl'], c['fm']),
+             'isbn': c['isbn'] or b.get('isbn'), 'pubdate': c['pubdate'] or b.get('pubdate'), 'rating': c['rating'] or b.get('rating'),
+             'tags': tags_avec_formats(c['tl'], c['fm']),
              'kind': genre_depuis_tags(c['tl']) or b.get('kind') or type_livre(', '.join(c['tl']), c['publisher'], c['fm']),
              'extra': {k: v for k, v in dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'}), **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})).items() if k != 'removed'}}
     if c['publisher']: ligne['extra'] = avec_src(ligne['extra'], publisher='Calibre')
-    if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'tags', 'kind', 'extra')):
+    if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'isbn', 'pubdate', 'rating', 'tags', 'kind', 'extra')):
         maj.append(ligne)
 
 def envoyer(table, rows, taille=400, upsert=False):
@@ -372,12 +376,12 @@ etat = lire('ml_books', 'id,calibre_id,cover,summary,extra')
 a_resumer = []
 for b in etat:
     c = par_cid_calibre.get(b.get('calibre_id'))
-    if c and not (b.get('summary') or '').strip():
+    if c:
         t = propre(c['comment'])
-        if len(t) >= 20: a_resumer.append({'id': b['id'], 'summary': t, 'extra': avec_src(b.get('extra'), summary='Calibre')})
+        if len(t) >= 20 and t != (b.get('summary') or '').strip(): a_resumer.append({'id': b['id'], 'summary': t, 'extra': avec_src(b.get('extra'), summary='Calibre')})
 envoyer('ml_books', a_resumer, upsert=True)
 stats['resumes'] = len(a_resumer)
-print('%d résumé(s) repris de Calibre.' % len(a_resumer))
+print('%d résumé(s) repris de Calibre (nouveaux ou modifiés).' % len(a_resumer))
 
 if cfg.get('couvertures', True):
     racine = os.path.dirname(src); user_id = auth['user']['id']
@@ -407,8 +411,18 @@ if cfg.get('couvertures', True):
         except urllib.error.HTTPError as e:
             raise RuntimeError('Stockage refusé (%s) : %s' % (e.code, e.read().decode('utf-8', 'replace')[:200]))
         return {'id': b['id'], 'extra': avec_src(b.get('extra'), cover='Calibre'), 'cover': '%s/storage/v1/object/public/%s/%s?v=%d' % (URL, BUCKET, chemin, int(os.path.getmtime(f)))}
-    a_couvrir = [b for b in etat if b.get('calibre_id') in par_cid_calibre and not (b.get('cover') or '').strip()]
-    print('%d livre(s) sans couverture en ligne : envoi des couvertures de Calibre…' % len(a_couvrir))
+    def cover_changee(b):
+        # couverture venant de Calibre (…/couvertures/…?v=date) : renvoyée si la couverture a changé dans Calibre depuis
+        u = b.get('cover') or ''
+        if '/couvertures/' not in u: return False
+        m = re.search(r'[?&]v=(\d+)', u); v = int(m.group(1)) if m else 0
+        c = par_cid_calibre[b['calibre_id']]
+        if not c['modif'] or c['modif'] <= v: return False
+        f = os.path.join(racine, c['path'] or '', 'cover.jpg')
+        try: return int(os.path.getmtime(f)) > v
+        except OSError: return False
+    a_couvrir = [b for b in etat if b.get('calibre_id') in par_cid_calibre and (not (b.get('cover') or '').strip() or cover_changee(b))]
+    print('%d couverture(s) à envoyer depuis Calibre (manquantes ou modifiées)…' % len(a_couvrir))
     fait, lot, envoyees = 0, [], 0
     try:
         with concurrent.futures.ThreadPoolExecutor(6) as ex:
