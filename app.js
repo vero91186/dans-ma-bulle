@@ -433,26 +433,36 @@ function addedPerDay() {
 function vHome() {
   const yr = state.goal.year, owned = state.books.filter(b => b.status !== 'wish');
   const readY = owned.filter(b => b.status === 'read' && (b.endDate || '').startsWith(String(yr))).length;
-  const cur = state.books.filter(b => b.status === 'reading').slice(0, 4);
+  const cur = state.books.filter(b => b.status === 'reading').slice(0, 3);
   const rows = state.series.filter(s => hasBooks(s.id) || s.total).map(s => ({ s, up: upcoming(s), miss: missingTomes(s) }));
   const totalMiss = rows.reduce((a, r) => a + r.miss.length, 0);
-  const soon = rows.flatMap(r => r.up.filter(f => f.future).map(f => ({ ...f, name: r.s.name }))).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8);
+  const soonAll = rows.flatMap(r => r.up.filter(f => f.future).map(f => ({ ...f, name: r.s.name, sid: r.s.id }))).sort((a, b) => a.date.localeCompare(b.date));
+  const soon = soonAll.slice(0, 5);
   const released = rows.reduce((a, r) => a + r.up.filter(f => !f.future).length, 0);
   const worst = rows.filter(r => r.miss.length).sort((a, b) => b.miss.length - a.miss.length).slice(0, 6);
-  const last = state.books.slice().sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || '')).slice(0, 12);
+  const last = state.books.filter(b => b.status !== 'wish').slice().sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || '')).slice(0, 14);
   const nClass = needClassify().length;
   const oldBk = state.books.length && (!state.lastBackup || Date.now() - state.lastBackup > 7 * 864e5);
-  view.innerHTML = `${oldBk ? `<div class="alert" data-go="settings" style="cursor:pointer">💾 ${state.lastBackup ? 'Dernière sauvegarde il y a plus de 7 jours' : 'Aucune sauvegarde faite'} → <b>Exporter (JSON)</b> dans Réglages</div>` : ''}${nClass ? `<div class="alert" data-go="classify" style="cursor:pointer">📚 ${nClass} livre(s) à classer (série ou numéro de tome manquant) → <b>Classer</b></div>` : ''}<div class="tiles tiles4">
-      <div class="tile" data-go="library"><b>${owned.length}</b><span>livres</span></div>
-      <div class="tile" data-go="tracking"><b>${readY} / ${state.goal.target}</b><span>lus en ${yr}</span></div>
-      <div class="tile" data-go="series"><b>${totalMiss}</b><span>tomes manquants</span></div>
-      <div class="tile" data-go="releases"><b>${soon.length}</b><span>sorties à venir${released ? ' · ' + released + ' parus à acheter' : ''}</span></div></div>
-    <h2>En cours</h2>${cur.map(b => { const p = b.pages ? Math.min(100, Math.round((b.page || 0) / b.pages * 100)) : 0; return `<div class="card" data-go="tracking" style="cursor:pointer"><b>${esc(b.title)}</b> <span class="mut">${esc(b.authors || '')}</span><div class="bar"><i style="width:${p}%"></i></div><div class="mut">${b.page || 0}${b.pages ? ' / ' + b.pages + ' p. (' + p + ' %)' : ' p.'}</div></div>`; }).join('') || '<p class="mut">Aucune lecture en cours.</p>'}
-    <h2>Prochaines sorties</h2>${soon.map(f => `<div class="card" data-go="releases" style="cursor:pointer"><b>${esc(f.name)}</b> · T${f.tome} <span class="chip soon">${dateAff(f)}</span></div>`).join('') || '<p class="mut">Aucune sortie connue. Lance « Vérifier » dans Sorties.</p>'}
-    <h2>Séries à compléter</h2>${worst.map(r => `<div class="card" data-go="series" style="cursor:pointer"><b>${esc(r.s.name)}</b> <span class="mut">${r.miss.length} manquant(s)</span><div class="chips">${r.miss.slice(0, 20).map(n => `<span class="chip miss">T${n}</span>`).join('')}${r.miss.length > 20 ? '<span class="chip">…</span>' : ''}</div></div>`).join('') || '<p class="mut">Aucun tome manquant 🎉</p>'}
-    <h2>Ajouts par jour</h2>${addedPerDay()}
-    <h2>Derniers ajouts</h2><div class="hscroll">${last.map(b => `<div class="book" data-id="${b.id}">${cover(b)}<div class="t">${esc(b.title)}</div></div>`).join('') || '<p class="mut">Rien pour l’instant.</p>'}</div>`;
-  view.querySelectorAll('[data-go]').forEach(e => e.onclick = () => { tab = e.dataset.go; render(); window.scrollTo(0, 0); });
+  const pct = b => b.pages ? Math.min(100, Math.round((b.page || 0) / b.pages * 100)) : 0;
+  const objectif = Math.min(100, Math.round(readY / (state.goal.target || 1) * 100));
+  const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const jourMois = f => f.date.length === 10 ? `<b>${+f.date.slice(8, 10)}</b><span>${MC[+f.date.slice(5, 7) - 1]}</span>` : f.date.length === 7 ? `<b>${MC[+f.date.slice(5, 7) - 1]}</b><span>${f.date.slice(0, 4)}</span>` : `<b>${f.date.slice(0, 4)}</b><span>&nbsp;</span>`;
+  const notices = [oldBk ? `<a class="hnote" data-go="settings">💾 ${state.lastBackup ? 'Sauvegarde de plus de 7 jours' : 'Aucune sauvegarde'} · Exporter</a>` : '', nClass ? `<a class="hnote" data-go="classify">📚 ${nClass} livre(s) à classer</a>` : ''].filter(Boolean).join('');
+  view.innerHTML = `<div class="home">
+    ${notices ? `<div class="hnotes">${notices}</div>` : ''}
+    <section class="hhero">${cur.length ? cur.map(b => `<div class="hread" data-id="${b.id}">${cover(b)}<div class="hinfo"><span class="hlab">En cours de lecture</span><div class="htitle">${esc(b.title)}</div><div class="mut">${esc(authorsText(b) || '')}</div><div class="bar"><i style="width:${pct(b)}%"></i></div><div class="mut">${b.pages ? (b.page || 0) + ' / ' + b.pages + ' p. · ' + pct(b) + ' %' : (b.page || 0) + ' p.'}</div></div></div>`).join('') : `<div class="hread empty" data-go="library"><div class="hinfo"><span class="hlab">En cours de lecture</span><div class="htitle">Rien en ce moment</div><div class="mut">Choisis ton prochain livre dans la bibliothèque.</div></div></div>`}</section>
+    <section class="hstats">
+      <div data-go="library"><b>${owned.length.toLocaleString('fr-FR')}</b><span>livres</span></div>
+      <div data-go="tracking"><b>${readY}<small>/${state.goal.target}</small></b><span>lus en ${yr}</span><i style="width:${objectif}%"></i></div>
+      <div data-go="series"><b>${totalMiss.toLocaleString('fr-FR')}</b><span>manquants</span></div>
+      <div data-go="releases"><b>${soonAll.length}</b><span>à paraître${released ? ' · ' + released + ' à acheter' : ''}</span></div>
+    </section>
+    <section><div class="hhead"><h2>Derniers ajouts</h2><a data-go="library">Tout voir ›</a></div><div class="hscroll">${last.map(b => `<div class="book" data-id="${b.id}">${cover(b)}<div class="t">${esc(b.title)}</div></div>`).join('') || '<p class="mut">Rien pour l’instant.</p>'}</div></section>
+    <section><div class="hhead"><h2>Prochaines sorties</h2><a data-go="releases">Calendrier ›</a></div>${soon.map(f => `<div class="hsortie" data-go="releases"><div class="hdate">${jourMois(f)}</div><div class="hs-t"><b>${esc(f.name)}</b><span class="mut">Tome ${f.tome}</span></div></div>`).join('') || '<p class="mut">Aucune sortie datée pour le moment : elles arrivent avec la recherche hebdomadaire ou « Vérifier » dans Sorties.</p>'}</section>
+    <details class="hmore"><summary>Séries à compléter <span class="mut">${worst.length ? '· ' + totalMiss + ' tomes manquants' : ''}</span></summary>${worst.map(r => `<div class="hser" data-go="series"><b>${esc(r.s.name)}</b> <span class="mut">${r.miss.length} manquant(s)</span><div class="chips">${r.miss.slice(0, 14).map(n => `<span class="chip miss">T${n}</span>`).join('')}${r.miss.length > 14 ? '<span class="chip">…</span>' : ''}</div></div>`).join('') || '<p class="mut">Aucun tome manquant 🎉</p>'}</details>
+    <details class="hmore"><summary>Ajouts par jour</summary>${addedPerDay()}</details>
+  </div>`;
+  view.querySelectorAll('[data-go]').forEach(e => e.onclick = ev => { ev.stopPropagation(); tab = e.dataset.go; render(); window.scrollTo(0, 0); });
   view.querySelectorAll('[data-id]').forEach(e => e.onclick = () => editBook(state.books.find(x => x.id === e.dataset.id)));
 }
 

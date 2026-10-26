@@ -1,4 +1,4 @@
-const CACHE = 'meslivres-v52';
+const CACHE = 'meslivres-v53';
 const COVERS = 'couvertures';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'extras.js', 'cloud.js', 'config.js', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
