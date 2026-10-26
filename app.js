@@ -1250,6 +1250,47 @@ async function ficheCandidates(t, st) {
   } catch (ex) {}
   return { out, limite };
 }
+/* ---------- Chercher l'ISBN d'un livre depuis sa fiche ---------- */
+const isbn13ok = v => /^97[89]\d{10}$/.test(v) && (10 - [...v.slice(0, 12)].reduce((a, c, i) => a + +c * (i % 2 ? 3 : 1), 0) % 10) % 10 === +v[12];
+const isbn10to13 = v => { if (!/^\d{9}[\dXx]$/.test(v)) return ''; const b = '978' + v.slice(0, 9); return b + (10 - [...b].reduce((a, c, i) => a + +c * (i % 2 ? 3 : 1), 0) % 10) % 10; };
+const isbnNorm = v => { v = String(v || '').replace(/[^0-9Xx]/g, ''); return v.length === 10 ? isbn10to13(v) : v; };
+async function ficheIsbnCandidates(t, st) {
+  const out = new Map(); let limite = false;
+  const nb = norm(t.base), a1 = t.auth ? t.auth.split(/[,&]/)[0].trim() : '';
+  const tomeOk = ti => { if (!t.tome) return true; const x = norm(ti); return new RegExp('(^| )(t|tome|vol|volume|no|n)?0*' + t.tome + '( |$)').test(x); };
+  const add = (isbn, label, src, publisher, year, pages) => {
+    isbn = isbnNorm(isbn); if (!isbn13ok(isbn) || out.has(isbn)) return;
+    out.set(isbn, { isbn, label, src, publisher: publisher || '', year: year || '', pages: pages || '', fr: /^(9782|97910)/.test(isbn), tome: tomeOk(label) });
+  };
+  st('Google Books…');
+  try {
+    const q = `intitle:"${t.base}"` + (t.tome ? ` ${t.tome}` : '') + (a1 ? ` inauthor:"${a1}"` : '');
+    const j = await gbFetch('https://www.googleapis.com/books/v1/volumes?maxResults=15&printType=books&langRestrict=fr&q=' + encodeURIComponent(q));
+    for (const it of j.items || []) {
+      const v = it.volumeInfo || {}, lab = (v.title || '') + (v.subtitle ? ' — ' + v.subtitle : ''); if (!norm(lab).includes(nb)) continue;
+      for (const id of v.industryIdentifiers || []) if (/ISBN/.test(id.type)) add(id.identifier, lab, 'Google Books', v.publisher, (v.publishedDate || '').slice(0, 4), v.pageCount);
+    }
+  } catch (e) { if (e.message === 'limite') limite = true; }
+  st('BnF…');
+  try {
+    const q = `bib.title all "${(t.base + (t.tome ? ' ' + t.tome : '')).replace(/"/g, '')}"` + (a1 ? ` and bib.author all "${a1.replace(/"/g, '')}"` : '');
+    const x = new DOMParser().parseFromString(await (await fetch(`https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=dublincore&maximumRecords=20&query=${encodeURIComponent(q)}`)).text(), 'text/xml'), DC = 'http://purl.org/dc/elements/1.1/';
+    for (const rec of x.getElementsByTagNameNS('http://www.loc.gov/zing/srw/', 'recordData')) {
+      const g = n => [...rec.getElementsByTagNameNS(DC, n)].map(e => e.textContent.trim()), title = (g('title')[0] || '').replace(/\s*\/.*$/, '');
+      if (!norm(title).includes(nb)) continue;
+      const pages = (g('format')[0] || '').match(/(\d+)\s*p\./);
+      for (const id of g('identifier')) if (/^ISBN/i.test(id)) add(id, title, 'BnF', (g('publisher')[0] || '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\s*[,;].*$/, ''), (g('date')[0] || '').slice(0, 4), pages ? +pages[1] : '');
+    }
+  } catch (e) {}
+  st('Open Library…');
+  try {
+    const u = 'https://openlibrary.org/search.json?limit=10&fields=title,isbn,publisher,first_publish_year&title=' + encodeURIComponent((t.base + (t.tome ? ' ' + t.tome : '')).trim()) + (a1 ? '&author=' + encodeURIComponent(a1) : '');
+    const j = await (await fetch(u)).json();
+    for (const d of j.docs || []) { if (!norm(d.title || '').includes(nb)) continue; for (const i of (d.isbn || []).filter(v => /^(9782|97910|2)/.test(v)).slice(0, 6)) add(i, d.title, 'Open Library', (d.publisher || [])[0], d.first_publish_year); }
+  } catch (e) {}
+  const list = [...out.values()].sort((a, b) => b.tome - a.tome || b.fr - a.fr || (b.year || 0) - (a.year || 0)).slice(0, 12);
+  return { list, limite };
+}
 function editBookDialog(b) {
   stopScan(); const isNew = !b.id; const s = seriesById(b.seriesId);
   const dup = isNew && b.isbn ? findDuplicate(b) : null;
@@ -1262,6 +1303,7 @@ function editBookDialog(b) {
   <div class="row"><div><label>Statut</label><select id="f-st">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${b.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><input id="f-rt" type="hidden" value="${b.rating || ''}"></div>
   <div class="row"><div><label>Début</label><input id="f-sd" type="date" value="${b.startDate || ''}"></div><div><label>Fin</label><input id="f-ed" type="date" value="${b.endDate || ''}"></div></div>
   <div class="row"><div><label>ISBN</label><input id="f-isbn" value="${esc(b.isbn || '')}"></div><div><label>Pages</label><input id="f-pg" type="number" value="${b.pages || ''}"></div></div>
+  <button type="button" class="ghost" id="f-isbn-find" style="margin-top:6px">🔍 Chercher l’ISBN</button><div id="isbn-res"></div>
   <div class="row"><div><label>Date de parution</label><input id="f-pd" value="${esc(b.pubdate || '')}" placeholder="2012 ou 2012-10-05"></div><div><label>Éditeur</label><input id="f-pub" value="${esc(b.publisher || '')}"></div></div>
   <label>Résumé</label><textarea id="f-sum" rows="5">${esc(b.summary || '')}</textarea>
   <button type="button" class="ghost" id="f-sum-find" style="margin-top:6px">🔍 Chercher un résumé</button><div id="sum-res"></div>
@@ -1281,6 +1323,18 @@ function editBookDialog(b) {
     const key = JSON.stringify(t);
     if (!found || foundKey !== key) { found = await ficheCandidates(t, m => { const e = $('#fs-st'); if (e) e.textContent = m; }); foundKey = key; }
     draw(found);
+  };
+  $('#f-isbn-find').onclick = async () => {
+    const t = ficheTerms(), res = $('#isbn-res'); if (!t.base) { toast('Renseigne un titre ou une série'); return; }
+    res.innerHTML = '<span class="mut" id="is-st">Recherche…</span>';
+    const r = await ficheIsbnCandidates(t, m => { const e = $('#is-st'); if (e) e.textContent = m; });
+    const used = new Map(state.books.filter(x => x.isbn && x.id !== b.id).map(x => [isbnNorm(x.isbn), x]));
+    res.innerHTML = r.list.length ? r.list.map((c, i) => { const d = used.get(c.isbn); return `<div class="card isbnpick"><div><b>${esc(c.isbn)}</b> <span class="mut">· ${esc(c.src)}</span>${c.tome ? '' : ' <span class="chip miss">autre tome ?</span>'}${d ? ` <span class="chip miss">déjà sur « ${esc(d.title)} »</span>` : ''}</div><div class="mut">${esc(c.label)}${c.publisher ? ' · ' + esc(c.publisher) : ''}${c.year ? ' · ' + esc(c.year) : ''}${c.pages ? ' · ' + c.pages + ' p.' : ''}</div><button type="button" class="ghost" data-i="${i}">Utiliser cet ISBN</button></div>`; }).join('') : `<span class="mut">Aucun ISBN trouvé${r.limite ? ' (limite Google Books atteinte, réessaie plus tard)' : ''}. Vérifie le titre, la série et le tome saisis.</span>`;
+    res.querySelectorAll('button[data-i]').forEach(bt => bt.onclick = () => {
+      const c = r.list[+bt.dataset.i]; $('#f-isbn').value = c.isbn;
+      if (!$('#f-pub').value && c.publisher) $('#f-pub').value = c.publisher; if (!$('#f-pd').value && c.year) $('#f-pd').value = c.year; if (!$('#f-pg').value && c.pages) $('#f-pg').value = c.pages;
+      toast('ISBN repris : pense à enregistrer');
+    });
   };
   $('#f-cv-find').onclick = () => runFind($('#cv-res'), f => {
     const el = $('#cv-res'), list = f.out.filter(c => c.cover);
