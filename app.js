@@ -1143,6 +1143,7 @@ function openFiche(id) {
       <div class="fcover" id="f-cv" style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}">${coverOf(b) ? '' : esc(b.title)}</div>
       <div class="tr"><button class="fv ${b.fav ? 'on' : ''}" id="f-fav">♥</button></div>
       <label>Couverture (adresse de l’image)</label>${inp('cover', b.cover, 'https://…')}
+      <button type="button" class="ghost" id="f-cv-find" style="margin-top:6px">🔍 Chercher une couverture</button><div id="cv-res"></div>
       <div class="fcard"><div class="fch">✎ MÉMO</div><textarea data-f="review" rows="8" placeholder="Impression générale, ressenti…">${esc(b.review || '')}</textarea></div>
       <label>Page actuelle</label>${inp('page', b.page, '', 'type="number" min="0"')}
     </div>
@@ -1150,7 +1151,7 @@ function openFiche(id) {
       <div class="fcard"><div class="fch">ⓘ INFORMATIONS <span class="fa"><button class="ghost" id="f-sync" title="Compléter via ISBN">⟳</button><button class="ghost" id="f-sum">Résumé ›</button></span></div>
         ${provenance(b)}
         <label class="valrow"><input type="checkbox" id="f-one" ${isOne(b) ? 'checked' : ''}> <b>📕 One-shot</b> <span class="mut">Volume unique : pas de série ni de tome à classer.</span></label>
-        <div id="f-sumbox" hidden><textarea data-f="summary" rows="6" placeholder="Résumé">${esc(b.summary || '')}</textarea></div>
+        <div id="f-sumbox" hidden><textarea data-f="summary" rows="6" placeholder="Résumé">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button><div id="sum-res"></div></div>
         ${row('Titre', inp('title', b.title))}
         ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
         ${row('Format', inp('x.format', x.format || '', 'Broché, poche, ebook…', 'list="dl-format"') + `<datalist id="dl-format">${FORMATS.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}
@@ -1159,7 +1160,8 @@ function openFiche(id) {
         ${row('Éditeur', inp('publisher', b.publisher))}
         ${row('Pages', inp('pages', b.pages, '', 'type="number" min="0"'))}
         ${row('Prix', ex('price', '15,90'))}
-        ${row('ISBN', inp('isbn', b.isbn))}
+        ${row('ISBN', inp('isbn', b.isbn) + '<button type="button" class="ghost" id="f-isbn-find" title="Chercher l’ISBN">🔍</button>')}
+        <div id="isbn-res"></div>
         ${row('Étiquettes', inp('tags', b.tags))}
         <div class="mut" style="text-align:center;font-size:.75rem;margin-top:6px">Sources : Calibre, BnF, Google Books, Open Library${b.calibreId ? ` · <b>Numéro Calibre : ${b.calibreId}</b> (dans Calibre, cherche <code>id:${b.calibreId}</code>)` : ' · pas encore relié à Calibre'}</div>
       </div>
@@ -1199,6 +1201,38 @@ function openFiche(id) {
     const lim = lastLimited; save(); openFiche(b.id);
     toast(ok ? 'Fiche complétée' + (lim ? ' (Google limité, partiel)' : '') : err ? 'Erreur réseau, réessaie' : lim ? 'Google est limité pour le moment, réessaie plus tard' : 'Rien de nouveau trouvé');
   };
+  let fnd = null, fndKey = '';
+  const runFind2 = async (resEl, draw) => {
+    const t = ficheTerms(); if (!t.base && !t.isbn) { toast('Renseigne un titre ou un ISBN'); return; }
+    resEl.innerHTML = '<span class="mut" id="fs-st">Recherche…</span>';
+    const key = JSON.stringify(t);
+    if (!fnd || fndKey !== key) { fnd = await ficheCandidates(t, m => { const e = $('#fs-st'); if (e) e.textContent = m; }); fndKey = key; }
+    draw(fnd);
+  };
+  const reopen = () => { const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; };
+  $('#f-isbn-find').onclick = async () => {
+    const t = ficheTerms(), res = $('#isbn-res'); if (!t.base) { toast('Renseigne un titre ou une série'); return; }
+    res.innerHTML = '<span class="mut" id="is-st">Recherche…</span>';
+    const r = await ficheIsbnCandidates(t, m => { const e = $('#is-st'); if (e) e.textContent = m; });
+    const used = new Map(state.books.filter(x => x.isbn && x.id !== b.id).map(x => [isbnNorm(x.isbn), x]));
+    res.innerHTML = r.list.length ? r.list.map((c, i) => { const d = used.get(c.isbn); return `<div class="card isbnpick"><div><b>${esc(c.isbn)}</b> <span class="mut">· ${esc(c.src)}</span>${c.tome ? '' : ' <span class="chip miss">autre tome ?</span>'}${d ? ` <span class="chip miss">déjà sur « ${esc(d.title)} »</span>` : ''}</div><div class="mut">${esc(c.label)}${c.publisher ? ' · ' + esc(c.publisher) : ''}${c.year ? ' · ' + esc(c.year) : ''}${c.pages ? ' · ' + c.pages + ' p.' : ''}</div><button type="button" class="ghost" data-i="${i}">Utiliser cet ISBN</button></div>`; }).join('') : `<span class="mut">Aucun ISBN trouvé${r.limite ? ' (limite Google Books atteinte, réessaie plus tard)' : ''}. Vérifie le titre, la série et le tome.</span>`;
+    res.querySelectorAll('button[data-i]').forEach(bt => bt.onclick = () => {
+      const c = r.list[+bt.dataset.i]; b.isbn = c.isbn;
+      if (!b.publisher && c.publisher) b.publisher = c.publisher; if (!b.pubdate && c.year) b.pubdate = c.year; if (!b.pages && c.pages) b.pages = +c.pages;
+      save(); reopen(); toast('ISBN enregistré');
+    });
+  };
+  $('#f-cv-find').onclick = () => runFind2($('#cv-res'), f => {
+    const e2 = $('#cv-res'), list = f.out.filter(c => c.cover);
+    e2.innerHTML = list.length ? list.map((c, i) => `<button type="button" class="covpick" data-i="${i}" title="${esc(c.label + ' · ' + c.src)}"><img src="${esc(c.cover)}" alt=""><span>${esc(c.src)}</span></button>`).join('') : `<span class="mut">Aucune couverture trouvée${f.limite ? ' (limite Google Books atteinte, réessaie plus tard)' : ''}.</span>`;
+    e2.querySelectorAll('.covpick img').forEach(im => im.onerror = () => im.closest('button').remove());
+    e2.querySelectorAll('.covpick').forEach(bt => bt.onclick = () => { b.cover = list[+bt.dataset.i].cover; save(); reopen(); toast('Couverture enregistrée'); });
+  });
+  $('#f-sum-find').onclick = () => runFind2($('#sum-res'), f => {
+    const e2 = $('#sum-res'), list = f.out.filter(c => c.summary);
+    e2.innerHTML = list.length ? list.map((c, i) => `<div class="card sumpick"><div class="mut">${esc(c.src)} · ${esc(c.label)}</div><div>${esc(c.summary.slice(0, 280))}${c.summary.length > 280 ? '…' : ''}</div><button type="button" class="ghost" data-i="${i}">Utiliser ce résumé</button></div>`).join('') : `<span class="mut">Aucun résumé trouvé${f.limite ? ' (limite Google Books atteinte, réessaie plus tard)' : ''}.</span>`;
+    e2.querySelectorAll('button[data-i]').forEach(bt => bt.onclick = () => { b.summary = list[+bt.dataset.i].summary.slice(0, 4000); save(); reopen(); toast('Résumé enregistré'); });
+  });
   $('#f-bib').onclick = () => { if (!au[0]) return toast('Pas d’auteur sur cette fiche'); openBiblio(au[0]); };
   $('#f-books').onclick = () => { authorF = au[0] || ''; pubF = ''; query = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); el.remove(); document.body.classList.remove('fiche-on'); tab = 'library'; render(); };
   $('#f-serfull').onclick = async () => { if (!sr) return toast('Ce livre n’a pas de série'); await enrichSeriesFull(sr, $('#f-serp')); const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; };
@@ -1210,7 +1244,8 @@ function openFiche(id) {
 
 /* ---------- Chercher une couverture / un résumé depuis la fiche ---------- */
 function ficheTerms() { // ce qui est saisi dans la fiche en ce moment
-  const title = $('#f-title').value.trim(), ser = $('#f-ser').value.trim(), tome = +$('#f-tome').value || 0, auth = $('#f-auth').value.trim(), isbn = $('#f-isbn').value.replace(/[^0-9Xx]/g, '');
+  const g = (id, f) => ($('#' + id) || document.querySelector('[data-f="' + f + '"]') || {}).value || '';
+  const title = g('f-title', 'title').trim(), ser = g('f-ser', 'series').trim(), tome = +g('f-tome', 'tome') || 0, auth = g('f-auth', 'authors').trim(), isbn = g('f-isbn', 'isbn').replace(/[^0-9Xx]/g, '');
   const base = ser || title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim();
   return { title, base, tome, auth, isbn };
 }
