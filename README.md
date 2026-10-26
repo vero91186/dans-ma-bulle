@@ -46,7 +46,9 @@ Supabase → Authentication → Providers → Google (identifiants OAuth Google 
 2. Dans le dossier du site, copie `sync_config.exemple.json` en `sync_config.json` et remplis : URL et clé *anon* Supabase, e-mail et mot de passe de ton compte « Dans ma bulle », chemin de `metadata.db`.
    Ce fichier contient ton mot de passe : ne le mets jamais en ligne (il est exclu par `.vercelignore`, ne le copie pas dans le dépôt GitHub).
 3. Double-clique sur `lancer_sync_calibre.bat` pour tester. Les nouveaux livres de Calibre sont ajoutés à ton compte, rien n'est supprimé ni modifié.
-4. Double-clique sur `planifier_sync_calibre.bat` : la synchro tourne ensuite chaque jour à 20 h (ordinateur allumé, lecteur Y: connecté). Calibre peut rester ouvert.
+4. Au premier lancement de `lancer_sync_calibre.bat`, le script programme tout seul : une synchro à l'ouverture de session et toutes les 2 h, et une « veille Calibre » (chaque minute) qui lance la synchro dès que `metadata.db` change ou qu'un fichier .csv arrive dans `import_series`. Ordinateur allumé, lecteur Y: connecté ; Calibre peut rester ouvert.
+5. Dossiers d'échange : `export_series/series.csv` (liste des séries, écrite à chaque synchro) et `import_series/` (fichiers .csv de sorties, de statuts ou `nouveautes_AAAA-MM-JJ.csv`, lus puis rangés dans `traite`). Voir le LISEZMOI.txt de chaque dossier.
+6. Réglages facultatifs dans `sync_config.json` : `google_books_key`, `delai_internet_jours` (30 par défaut), `max_internet_par_passage`, `veille` (false pour désactiver la veille).
 
 Veille Calibre : au premier lancement, le script crée aussi une tâche Windows « Dans ma bulle - veille Calibre » (chaque minute, via `veille_calibre.ps1`). Dès que `metadata.db` change (et reste stable 20 s), la synchro se lance dans une fenêtre réduite. Pour l'arrêter : `schtasks /Delete /TN "Dans ma bulle - veille Calibre" /F`, et mettre `"veille": false` dans `sync_config.json`.
 
