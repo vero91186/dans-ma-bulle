@@ -222,7 +222,7 @@ print(len(calibre), 'livres dans Calibre')
 series_en_ligne = lire('ml_series', 'id,name')
 par_serie = {skey(s['name']): s['id'] for s in series_en_ligne}
 try:
-    en_ligne = lire('ml_books', 'id,calibre_id,title,authors,isbn,series_id,tome,publisher,pubdate,rating,tags,kind,extra')
+    en_ligne = lire('ml_books', 'id,calibre_id,title,authors,isbn,series_id,tome,publisher,pubdate,rating,tags,kind,extra,status,review,start_date,end_date,page,fav,loan')
 except SystemExit as e:
     if 'extra' in str(e):
         sys.exit("La colonne « extra » manque dans Supabase. Dans SQL Editor, lance :\n  alter table ml_books add column if not exists extra jsonb not null default '{}'::jsonb;\npuis relance la synchro.")
@@ -287,10 +287,20 @@ def envoyer(table, rows, taille=400, upsert=False):
 ids_calibre = {c['cid'] for c in calibre}
 reliees = [b for b in en_ligne if b.get('calibre_id')]
 disparus = [b for b in reliees if b['calibre_id'] not in ids_calibre and not (b.get('extra') or {}).get('removed')]
-retires = []
+retires, supprimes = [], []
 if disparus:
     if len(ids_calibre) >= 0.9 * len(reliees):
-        retires = [{'id': b['id'], 'extra': dict(b.get('extra') or {}, removed=True)} for b in disparus]
+        try: sessions_lues = {x['book_id'] for x in lire('ml_sessions', 'book_id')}
+        except SystemExit: sessions_lues = set()
+        def vierge(b):  # fiche sans rien de personnel : aucune lecture, note, avis, favori, prêt
+            return (b.get('status') or 'toread') == 'toread' and not (b.get('rating') or b.get('review') or b.get('start_date') or b.get('end_date') or b.get('page') or b.get('fav') or b.get('loan')) and b['id'] not in sessions_lues
+        supprimes = [b for b in disparus if vierge(b)]
+        retires = [{'id': b['id'], 'extra': dict(b.get('extra') or {}, removed=True)} for b in disparus if not vierge(b)]
+        if supprimes:
+            print('%d fiche(s) supprimées de Calibre et sans lecture ni note : supprimées aussi du site.' % len(supprimes))
+            for i in range(0, len(supprimes), 50):
+                ids = ','.join(b['id'] for b in supprimes[i:i + 50])
+                call('DELETE', '/rest/v1/ml_books?id=in.(%s)' % ids, token=tok, extra={'Prefer': 'return=minimal'})
     else:
         print('ATTENTION : %d fiches ne sont plus dans Calibre mais la base Calibre semble incomplète (%d livres pour %d reliés) : rien n’est marqué.' % (len(disparus), len(ids_calibre), len(reliees)))
 for r in nouveaux:
@@ -301,7 +311,7 @@ envoyer('ml_series', nouvelles_series)
 envoyer('ml_books', nouveaux)
 envoyer('ml_books', maj, upsert=True)
 envoyer('ml_books', retires, upsert=True)
-stats.update(calibre=len(calibre), nouveaux=len(nouveaux), maj=len(maj), retires=len(retires))
+stats.update(calibre=len(calibre), nouveaux=len(nouveaux), maj=len(maj), retires=len(retires), supprimes=len(supprimes))
 print('%d nouveau(x) livre(s), %d fiche(s) mise(s) à jour, %d nouvelle(s) série(s), %d livre(s) retiré(s) de Calibre (marqués).' % (len(nouveaux), len(maj), len(nouvelles_series), len(retires)))
 
 # ---------- Importation / mise à jour des séries depuis les fichiers CSV du dossier import_series ----------
