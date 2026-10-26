@@ -536,19 +536,23 @@ try:
     except SystemExit:
         sl = lire('ml_series', 'id,name,total,found')
     poss = {}
-    for b in lire('ml_books', 'series_id,tome,status'):
-        if b.get('series_id') and b.get('status') != 'wish': poss.setdefault(b['series_id'], []).append(b.get('tome'))
+    genres = {}
+    for b in lire('ml_books', 'series_id,tome,status,kind'):
+        if b.get('series_id') and b.get('status') != 'wish':
+            poss.setdefault(b['series_id'], []).append(b.get('tome'))
+            if b.get('kind'): genres.setdefault(b['series_id'], {}).setdefault(b['kind'], 0); genres[b['series_id']][b['kind']] += 1
     auj = _dtm.date.today().isoformat(); n_exp = 0
     with open(os.path.join(DIR_EXP, 'series.csv'), 'w', encoding='utf-8-sig', newline='') as f:
         w = csv.writer(f, delimiter=';')
-        w.writerow(['serie', 'statut', 'total', 'tomes_possedes', 'dernier_tome_possede', 'dernier_tome_paru_connu', 'a_paraitre', 'a_chercher'])
+        w.writerow(['serie', 'type', 'statut', 'total', 'tomes_possedes', 'dernier_tome_possede', 'dernier_tome_paru_connu', 'a_paraitre', 'a_chercher'])
         for x in sorted(sl, key=lambda r: skey(r['name'])):
             tomes = [t for t in poss.get(x['id'], [])]
             if not tomes: continue
             nums = [t for t in tomes if t]
             parus = max([0] + nums + [fx.get('tome') or 0 for fx in (x.get('found') or []) if not (fx.get('date') and fx['date'] > auj)])
             st = x.get('pub_status') or ''
-            w.writerow([x['name'], LIB_STATUT.get(st, ''), x.get('total') or '', len(tomes), max(nums) if nums else '', parus or '', a_paraitre_txt(x.get('found'), auj), 'non' if st in ('finished', 'dropped') else 'oui'])
+            g = genres.get(x['id']) or {}; typ = max(g, key=g.get) if g else ''
+            w.writerow([x['name'], typ, LIB_STATUT.get(st, ''), x.get('total') or '', len(tomes), max(nums) if nums else '', parus or '', a_paraitre_txt(x.get('found'), auj), 'non' if st in ('finished', 'dropped') else 'oui'])
             n_exp += 1
     print('Séries exportées : %d série(s) dans export_series\\series.csv' % n_exp)
     for nom_modele, contenu in (('LISEZMOI.txt', "Ce dossier reçoit series.csv : la liste de tes séries (statut, tomes possédés, sorties connues).\nEnvoie ce fichier à Claude pour qu'il cherche les dates de prochaine sortie, puis dépose le fichier qu'il te rend dans le dossier import_series.\nColonne a_chercher = oui pour les séries en cours ou sans statut.\n"),):
