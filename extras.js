@@ -326,12 +326,12 @@ function progressLine(s) {
 }
 function wishMissing(s) {
   const wished = new Set((seriesBooks().get(s.id) || []).filter(b => b.status === 'wish').map(b => +b.tome));
-  const tomes = missingTomes(s).filter(n => !wished.has(n)); if (!tomes.length) return toast('Rien à ajouter : tout est déjà possédé ou souhaité');
+  const tomes = tomesAAcheter(s).filter(n => !wished.has(n)); if (!tomes.length) return toast('Rien à ajouter : tout est déjà possédé ou souhaité');
   if (tomes.length > 25 && !confirm(`Ajouter ${tomes.length} tomes de « ${s.name} » à ta wishlist ?`)) return;
   const own = (seriesBooks().get(s.id) || []).filter(b => b.status !== 'wish'), top = f => { const c = new Map(); own.forEach(b => b[f] && c.set(b[f], (c.get(b[f]) || 0) + 1)); return [...c].sort((a, b) => b[1] - a[1])[0]?.[0] || null; };
   const authors = top('authors'), kind = top('kind'), publisher = top('publisher'), now = new Date().toISOString();
   undoBegin([]);
-  for (const n of tomes.slice(0, 200)) state.books.push({ id: uid(), title: `${s.name} T${n}`, authors, seriesId: s.id, tome: n, status: 'wish', kind, publisher, addedAt: now, extra: { src: { wish: 'tomes manquants' } } });
+  for (const n of tomes.slice(0, 200)) { const f = (s.found || []).find(x => x.tome === n); state.books.push({ id: uid(), title: `${s.name} T${n}`, authors, seriesId: s.id, tome: n, status: 'wish', kind, publisher, isbn: (f && f.isbn) || '', pubdate: (f && f.date) || '', addedAt: now, extra: { src: { wish: f ? 'sorties détectées' : 'tomes manquants' } } }); }
   undoEnd(`${Math.min(200, tomes.length)} tome(s) ajouté(s) à la wishlist`); save(); toast(`${Math.min(200, tomes.length)} tome(s) ajouté(s) à ta wishlist ♡`); render();
 }
 
@@ -397,7 +397,7 @@ function vShop() {
     <p class="mut noprint">${wish.length} livre(s) souhaité(s). Coche « acheté » quand c’est fait : le livre passe dans ta bibliothèque. Les prix sont à saisir toi-même (les librairies ne les donnent pas automatiquement).</p>
     <div class="row noprint"><button class="ghost" id="sh-print">🖨 Imprimer / PDF</button><button class="ghost" id="sh-copy">Copier la liste</button><b style="flex:1;text-align:right" id="sh-total">Total estimé : ${total.toFixed(2).replace('.', ',')} €</b></div>
     ${names.map(n => `<div class="card shg"><b>${esc(n)}</b> <span class="mut">${groups.get(n).length}</span>${groups.get(n).map(b => `<div class="shr"><label class="shl"><input type="checkbox" data-buy="${b.id}"> <span>${esc(b.tome && seriesById(b.seriesId) ? 'T' + b.tome + (b.title.replace(seriesById(b.seriesId).name, '').trim() && !/^T?\d+$/i.test(b.title.replace(seriesById(b.seriesId).name, '').trim()) ? ' · ' + b.title.replace(seriesById(b.seriesId).name, '').trim() : '') : b.title)}</span></label>
-      <span class="mut shi">${esc(b.isbn || '')}</span><input class="shp noprint-in" type="number" step="0.01" min="0" placeholder="€" data-price="${b.id}" value="${(b.extra && b.extra.price) || ''}"><span class="shk noprint">${links(b)}</span></div>`).join('')}</div>`).join('') || '<p class="mut">Ta wishlist est vide. Ajoute des tomes manquants depuis « Séries » ou une bibliographie d’auteur.</p>'}`;
+      <span class="mut shi">${esc(b.isbn || '')}${b.pubdate && b.pubdate > new Date().toISOString().slice(0, 10) ? ' · sort le ' + esc(b.pubdate) : ''}</span><input class="shp noprint-in" type="number" step="0.01" min="0" placeholder="€" data-price="${b.id}" value="${(b.extra && b.extra.price) || ''}"><span class="shk noprint">${links(b)}</span></div>`).join('')}</div>`).join('') || '<p class="mut">Ta wishlist est vide. Ajoute des tomes manquants depuis « Séries » ou une bibliographie d’auteur.</p>'}`;
   $('#sh-back').onclick = () => { tab = 'series'; render(); };
   $('#sh-print').onclick = () => window.print();
   $('#sh-copy').onclick = async () => {

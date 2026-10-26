@@ -74,6 +74,9 @@ function missingTomes(s) {
   for (let i = 1; i <= max; i++) if (!set.has(i)) out.push(i);
   return out;
 }
+/* Sorties (parues non possédées ou à paraître) qui ne sont pas déjà dans les tomes manquants : elles s'ajoutent au « manquant » */
+function sortiesAjoutees(s) { const m = new Set(missingTomes(s)); return upcoming(s).filter(f => !m.has(f.tome)); }
+function tomesAAcheter(s) { return [...new Set([...missingTomes(s), ...sortiesAjoutees(s).map(f => f.tome)])].sort((a, b) => a - b); }
 function upcoming(s) {
   const own = new Set(ownedTomes(s.id)); const now = new Date().toISOString().slice(0, 10);
   if (s.pubStatus === 'dropped') return [];
@@ -463,7 +466,7 @@ function vSeries() {
     const own = ownedTomes(s.id), miss = missingTomes(s), max = Math.max(s.total || 0, ...own, 0);
     return `<div class="card" data-s="${s.id}"><b>${esc(s.name)}</b> ${s.pubStatus ? `<span class="chip ${s.pubStatus === 'ongoing' ? 'soon' : ''}">${PUB[s.pubStatus]}</span> ` : ''}<span class="mut">${own.length}${max ? ' / ' + max : ''} tomes${s.total ? '' : ' (total inconnu)'}</span>${progressLine(s)}${suivie(s) ? (({ parus, futurs }) => parus || futurs.length ? `<div class="mut">${parus ? 'Parus : ' + parus : ''}${futurs.length ? ' · À paraître : ' + futurs.slice(0, 3).map(f => 'T' + f.tome + ' (' + dateAff(f) + ')').join(', ') + (futurs.length > 3 ? '…' : '') : ''}</div>` : '')(statsSerie(s)) : ''}
       <div class="bar"><i style="width:${max ? own.length / max * 100 : 0}%"></i></div>
-      ${miss.length ? `<div class="chips">${miss.map(n => `<span class="chip miss">T${n}</span>`).join('')}</div><button class="ghost" data-wish="${s.id}" style="margin-top:6px">♡ Tout en wishlist (${miss.length})</button>` : s.pubStatus === 'dropped' ? '<div class="mut">Série abandonnée : ignorée dans les manquants et les sorties</div>' : '<div class="mut">Série complète ✔</div>'}</div>`;
+      ${(miss.length || sortiesAjoutees(s).length) ? `<div class="chips">${miss.map(n => `<span class="chip miss">T${n}</span>`).join('')}${sortiesAjoutees(s).map(f => `<span class="chip ${f.future ? 'soon' : 'miss'}" title="${esc(f.title || '')}">T${f.tome} · ${f.date ? (f.future ? 'sort le ' : 'paru ') + dateAff(f) : 'date ?'}</span>`).join('')}</div><button class="ghost" data-wish="${s.id}" style="margin-top:6px">♡ Tout en wishlist (${tomesAAcheter(s).length})</button>` : s.pubStatus === 'dropped' ? '<div class="mut">Série abandonnée : ignorée dans les manquants et les sorties</div>' : '<div class="mut">Série complète ✔</div>'}</div>`;
   }).join('') || '<p class="mut">Les séries apparaissent quand tu renseignes une série sur un livre.</p>');
   view.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { serF = b.dataset.sf; vSeries(); });
   $('#sfill').onclick = async () => {
