@@ -1,0 +1,24 @@
+# Veille Calibre : lance la synchro des que metadata.db change.
+# Appele chaque minute par le Planificateur de taches Windows ("Dans ma bulle - veille Calibre").
+# Si rien n'a change, il s'arrete en une seconde sans rien afficher.
+$ErrorActionPreference = 'SilentlyContinue'
+$dir = $PSScriptRoot
+$meta = 'Y:\metadata.db'
+try {
+  $cfg = Get-Content -Raw -Encoding UTF8 (Join-Path $dir 'sync_config.json') | ConvertFrom-Json
+  if ($cfg.calibre_metadata) { $meta = [string]$cfg.calibre_metadata }
+} catch { }
+if (Test-Path -LiteralPath $meta -PathType Container) { $meta = Join-Path $meta 'metadata.db' }
+if (-not (Test-Path -LiteralPath $meta -PathType Leaf)) { exit 0 }   # lecteur Y: absent : on reessaiera
+$fichier = Get-Item -LiteralPath $meta
+# On attend que Calibre ait fini d'ecrire (20 s sans modification) avant de synchroniser
+if (((Get-Date).ToUniversalTime() - $fichier.LastWriteTimeUtc).TotalSeconds -lt 20) { exit 0 }
+$empreinte = '{0}|{1}' -f $fichier.LastWriteTimeUtc.Ticks, $fichier.Length
+$etat = Join-Path $dir 'sync_veille.txt'
+$ancien = ''
+if (Test-Path -LiteralPath $etat) { $ancien = (Get-Content -LiteralPath $etat -Raw).Trim() }
+if ($empreinte -eq $ancien) { exit 0 }
+# Changement detecte : on le note tout de suite (une modification faite pendant la synchro declenchera un nouveau passage)
+Set-Content -LiteralPath $etat -Value $empreinte -Encoding ASCII
+$bat = Join-Path $dir 'lancer_sync_calibre.bat'
+Start-Process -FilePath 'cmd.exe' -ArgumentList ('/c ""{0}" auto"' -f $bat) -WindowStyle Minimized -Wait

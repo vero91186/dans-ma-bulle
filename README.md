@@ -48,5 +48,7 @@ Supabase → Authentication → Providers → Google (identifiants OAuth Google 
 3. Double-clique sur `lancer_sync_calibre.bat` pour tester. Les nouveaux livres de Calibre sont ajoutés à ton compte, rien n'est supprimé ni modifié.
 4. Double-clique sur `planifier_sync_calibre.bat` : la synchro tourne ensuite chaque jour à 20 h (ordinateur allumé, lecteur Y: connecté). Calibre peut rester ouvert.
 
+Veille Calibre : au premier lancement, le script crée aussi une tâche Windows « Dans ma bulle - veille Calibre » (chaque minute, via `veille_calibre.ps1`). Dès que `metadata.db` change (et reste stable 20 s), la synchro se lance dans une fenêtre réduite. Pour l'arrêter : `schtasks /Delete /TN "Dans ma bulle - veille Calibre" /F`, et mettre `"veille": false` dans `sync_config.json`.
+
 Depuis la v2, la synchro relie chaque fiche à son numéro Calibre : Calibre fait foi pour titre, auteurs, série, tome et éditeur ; le site garde statut, notes, dates, avis et prêts.
 Avant la première exécution, lancer dans SQL Editor : `alter table ml_books add column if not exists calibre_id int;`

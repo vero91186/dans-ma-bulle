@@ -64,6 +64,22 @@ try:
             r1 = subprocess.call(['schtasks', '/Create', '/F', '/SC', 'HOURLY', '/MO', '2', '/TN', nom, '/TR', tr], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.call(['schtasks', '/Create', '/F', '/SC', 'ONLOGON', '/TN', nom + ' (ouverture)', '/TR', tr], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             print('Synchronisation automatique programmée (ouverture de session + toutes les 2 h).' if r1 == 0 else 'Impossible de programmer la tâche automatique (lance planifier_sync_calibre.bat).')
+    # Veille : synchro dans la minute qui suit une modification dans Calibre (tâche Windows chaque minute, fenêtre réduite)
+    if os.name == 'nt' and cfg.get('veille', True):
+        import subprocess
+        ps1 = os.path.join(HERE, 'veille_calibre.ps1')
+        try:
+            u = str(cfg.get('site_url', 'https://dans-ma-bulle-lime.vercel.app/')).rstrip('/') + '/veille_calibre.ps1'
+            d = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'DansMaBulle/1.0'}), timeout=20).read()
+            if b'Veille Calibre' in d[:200]:
+                with open(ps1, 'wb') as f: f.write(d)
+        except Exception:
+            pass
+        nom_v = 'Dans ma bulle - veille Calibre'
+        if os.path.isfile(ps1) and subprocess.call(['schtasks', '/Query', '/TN', nom_v], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
+            tr = 'conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%s"' % ps1
+            r3 = subprocess.call(['schtasks', '/Create', '/F', '/SC', 'MINUTE', '/MO', '1', '/TN', nom_v, '/TR', tr], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            print('Veille Calibre programmée : la synchro se lance dans la minute qui suit une modification dans Calibre.' if r3 == 0 else 'Impossible de programmer la veille Calibre (la synchro reste toutes les 2 h).')
     # Raccourci « Dans ma bulle » sur le bureau : ouvre le site ET lance la synchro en arrière-plan
     if os.name == 'nt':
         import subprocess
