@@ -105,7 +105,7 @@ function authorsDisp(b) {
   _AD.set(b, { s: src, v }); return v;
 }
 const authorsText = b => authorsDisp(b).join(', ');
-const isOne = b => !!(b.extra && b.extra.oneshot);
+const isOne = b => { const o = b.extra && b.extra.oneshot; return o === false ? false : !!o || (!b.seriesId && !b.tome); }; // sans série ni tome = one-shot par défaut ; décoché à la main = jamais one-shot
 const isHidden = b => !!(b.extra && b.extra.hidden);
 function dupKeys() {
   const m = {}; state.books.forEach(b => { if (isHidden(b) || (b.extra && b.extra.nodup)) return; const k = b.isbn || (norm(b.title) + '|' + norm(b.authors)); (m[k] = m[k] || []).push(b.id); if (b.seriesId && b.tome) (m['s:' + b.seriesId + ':' + b.tome] = m['s:' + b.seriesId + ':' + b.tome] || []).push(b.id); });
@@ -1206,7 +1206,7 @@ function openFiche(id) {
   $('#f-st').onclick = () => { b.status = NEXT_STATUS[b.status] || 'toread'; const t = new Date().toISOString().slice(0, 10); if (b.status === 'reading' && !b.startDate) b.startDate = t; if (b.status === 'read' && !b.endDate) b.endDate = t; save(); const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; };
   $('#f-sum').onclick = () => { const bx = $('#f-sumbox'); bx.hidden = !bx.hidden; };
   if (b.summary) $('#f-sumbox').hidden = false;
-  $('#f-one').onchange = e => { b.extra = Object.assign({}, b.extra || {}, { oneshot: e.target.checked }); if (!e.target.checked) delete b.extra.oneshot; save(); toast(e.target.checked ? 'Marqué one-shot 📕' : 'One-shot retiré'); };
+  $('#f-one').onchange = e => { b.extra = Object.assign({}, b.extra || {}, { oneshot: e.target.checked }); save(); toast(e.target.checked ? 'Marqué one-shot 📕' : 'One-shot retiré'); };
   $('#f-sync').onclick = async () => {
     const bt = $('#f-sync'); bt.disabled = true; bt.classList.add('busy'); bt.innerHTML = '<span class="spin">⟳</span> Recherche en cours…';
     toast('⟳ Recherche en cours (Google, Open Library, BnF)…', 60000);
