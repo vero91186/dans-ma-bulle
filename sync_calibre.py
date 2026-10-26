@@ -118,6 +118,14 @@ def type_livre(tags_txt, editeur, fmts=()):
     illustre = any(f in ('cbz', 'cbr', 'cb7') for f in fmts)
     if fmts and not illustre: return 'roman'   # epub, mobi, pdf… : livre texte
     return None                                 # cbz/cbr : manga, BD ou comics -> tranché sur le site (AniList)
+GENRES_TAG = {'manga': 'manga', 'mangas': 'manga', 'bd': 'bd', 'bande dessinee': 'bd', 'bandes dessinees': 'bd', 'comics': 'comics', 'comic': 'comics',
+              'roman': 'roman', 'romans': 'roman', 'autre': 'autre', 'autres': 'autre'}
+def genre_depuis_tags(tags_list):
+    """Genre du site (manga / bd / comics / roman / autre) imposé par une étiquette Calibre portant exactement ce nom. Calibre fait foi."""
+    for t in tags_list:
+        g = GENRES_TAG.get(norm(t))
+        if g: return g
+    return None
 def tags_avec_formats(tags_list, fmts):
     t = list(tags_list)
     for f in sorted(set(fmts)):
@@ -204,7 +212,7 @@ for c in calibre:
     if b is None:
         nouveaux.append({'id': uid(), 'calibre_id': c['cid'], 'title': c['title'], 'authors': c['authors'], 'series_id': serie_id(c['series']),
                          'tome': c['tome'], 'isbn': c['isbn'] or None, 'status': 'toread', 'rating': c['rating'], 'publisher': c['publisher'],
-                         'pubdate': c['pubdate'], 'extra': dict({'format': 'Ebook'}, **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})), 'tags': tags_new, 'kind': type_livre(', '.join(c['tl']), c['publisher'], c['fm'])})
+                         'pubdate': c['pubdate'], 'extra': dict({'format': 'Ebook'}, **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})), 'tags': tags_new, 'kind': genre_depuis_tags(c['tl']) or type_livre(', '.join(c['tl']), c['publisher'], c['fm'])})
         continue
     # Calibre l'emporte sur titre / auteurs / série / tome / éditeur ; le site garde tout le reste
     # Lignes de mise à jour : toujours les MÊMES colonnes (sinon l'envoi par lot mettrait des vides)
@@ -214,7 +222,7 @@ for c in calibre:
              'tome': c['tome'] if (c['series'] and c['tome']) else b.get('tome'),
              'publisher': c['publisher'] or b.get('publisher'),
              'tags': tags_avec_formats(anciens or c['tl'], c['fm']),
-             'kind': b.get('kind') or type_livre(', '.join(c['tl']), c['publisher'], c['fm']),
+             'kind': genre_depuis_tags(c['tl']) or b.get('kind') or type_livre(', '.join(c['tl']), c['publisher'], c['fm']),
              'extra': {k: v for k, v in dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'}), **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})).items() if k != 'removed'}}
     if c['publisher']: ligne['extra'] = avec_src(ligne['extra'], publisher='Calibre')
     if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'tags', 'kind', 'extra')):
