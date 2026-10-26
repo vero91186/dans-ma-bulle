@@ -55,7 +55,11 @@ function ocBuild() {
 }
 function ownedTomes(sid) { ocBuild(); return [...(_oc.tomes.get(sid) || [])].sort((a, b) => a - b); }
 function hasBooks(sid) { ocBuild(); return _oc.has.has(sid); }
+/* Statut de parution d'une série : en cours (sorties suivies), terminée (plus de sorties à venir), abandonnée (ignorée) */
+const PUB = { ongoing: 'En cours', finished: 'Terminée', dropped: 'Abandonnée' };
+const suivie = s => s.pubStatus !== 'finished' && s.pubStatus !== 'dropped';
 function missingTomes(s) {
+  if (s.pubStatus === 'dropped') return [];
   const own = ownedTomes(s.id); if (!own.length && !s.total) return [];
   const max = Math.max(s.total || 0, ...own, 0);
   const set = new Set(own); const out = [];
@@ -64,7 +68,8 @@ function missingTomes(s) {
 }
 function upcoming(s) {
   const own = new Set(ownedTomes(s.id)); const now = new Date().toISOString().slice(0, 10);
-  return (s.found || []).filter(f => !own.has(f.tome)).map(f => ({ ...f, future: f.date && f.date > now })).sort((a, b) => a.tome - b.tome);
+  if (s.pubStatus === 'dropped') return [];
+  return (s.found || []).filter(f => !own.has(f.tome)).map(f => ({ ...f, future: f.date && f.date > now })).filter(f => !(s.pubStatus === 'finished' && f.future)).sort((a, b) => a.tome - b.tome);
 }
 /* Auteurs en « NOM Prénom » (d'après le tri Calibre si connu, sinon déduit du nom) */
 const PART = /^(de|du|des|d'|la|le|les|van|von|der|den|di|da|del|dos|al|el|ben|bin|ter|ten)$/i;
@@ -441,14 +446,27 @@ function vHome() {
 }
 
 
+let serF = 'all';
 function vSeries() {
-  const rows = state.series.filter(s => hasBooks(s.id) || s.total).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-  view.innerHTML = `<div class="row"><h2 style="flex:3">Séries (${rows.length})</h2><button class="ghost" id="shp" style="flex:0;white-space:nowrap">🛒 Courses</button><button class="ghost" id="cls" style="flex:0;white-space:nowrap">À classer</button></div>` + (rows.map(s => {
+  const all = state.series.filter(s => hasBooks(s.id) || s.total).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const nbSt = k => all.filter(s => (s.pubStatus || '') === k).length;
+  const rows = all.filter(s => serF === 'all' || (s.pubStatus || '') === (serF === 'none' ? '' : serF));
+  view.innerHTML = `<div class="filters">${[['all', 'Toutes', all.length], ['ongoing', 'En cours', nbSt('ongoing')], ['finished', 'Terminées', nbSt('finished')], ['dropped', 'Abandonnées', nbSt('dropped')], ['none', 'Sans statut', nbSt('')]].map(([k, l, n]) => `<button class="ghost ${serF === k ? 'on' : ''}" data-sf="${k}">${l} (${n})</button>`).join('')}<button class="ghost" id="sfill" title="Remplit les statuts d’après AniList et le nombre de tomes">⚡ Remplir les statuts</button></div><div class="row"><h2 style="flex:3">Séries (${rows.length})</h2><button class="ghost" id="shp" style="flex:0;white-space:nowrap">🛒 Courses</button><button class="ghost" id="cls" style="flex:0;white-space:nowrap">À classer</button></div>` + (rows.map(s => {
     const own = ownedTomes(s.id), miss = missingTomes(s), max = Math.max(s.total || 0, ...own, 0);
-    return `<div class="card" data-s="${s.id}"><b>${esc(s.name)}</b> <span class="mut">${own.length}${max ? ' / ' + max : ''} tomes${s.total ? '' : ' (total inconnu)'}</span>${progressLine(s)}
+    return `<div class="card" data-s="${s.id}"><b>${esc(s.name)}</b> ${s.pubStatus ? `<span class="chip ${s.pubStatus === 'ongoing' ? 'soon' : ''}">${PUB[s.pubStatus]}</span> ` : ''}<span class="mut">${own.length}${max ? ' / ' + max : ''} tomes${s.total ? '' : ' (total inconnu)'}</span>${progressLine(s)}
       <div class="bar"><i style="width:${max ? own.length / max * 100 : 0}%"></i></div>
-      ${miss.length ? `<div class="chips">${miss.map(n => `<span class="chip miss">T${n}</span>`).join('')}</div><button class="ghost" data-wish="${s.id}" style="margin-top:6px">♡ Tout en wishlist (${miss.length})</button>` : '<div class="mut">Série complète ✔</div>'}</div>`;
+      ${miss.length ? `<div class="chips">${miss.map(n => `<span class="chip miss">T${n}</span>`).join('')}</div><button class="ghost" data-wish="${s.id}" style="margin-top:6px">♡ Tout en wishlist (${miss.length})</button>` : s.pubStatus === 'dropped' ? '<div class="mut">Série abandonnée : ignorée dans les manquants et les sorties</div>' : '<div class="mut">Série complète ✔</div>'}</div>`;
   }).join('') || '<p class="mut">Les séries apparaissent quand tu renseignes une série sur un livre.</p>');
+  view.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { serF = b.dataset.sf; vSeries(); });
+  $('#sfill').onclick = () => {
+    let n = 0;
+    for (const s of all) {
+      if (s.pubStatus) continue;
+      if (s.aniStatus === 'FINISHED' && s.total) { s.pubStatus = 'finished'; n++; }
+      else if (s.aniStatus === 'RELEASING' || s.aniStatus === 'NOT_YET_RELEASED') { s.pubStatus = 'ongoing'; n++; }
+    }
+    if (n) save(); toast(n ? `${n} série(s) renseignée(s) : vérifie et corrige si besoin` : 'Rien à remplir : lance d’abord « Compléter séries (AniList) » dans Réglages'); vSeries();
+  };
   view.querySelectorAll('[data-s]').forEach(c => c.onclick = () => editSeries(seriesById(c.dataset.s)));
   $('#cls').onclick = () => { tab = 'classify'; render(); };
   $('#shp').onclick = () => { tab = 'shop'; render(); };
@@ -464,7 +482,7 @@ function vReleases() {
       ${up.length ? `<div class="chips">${up.map(f => `<span class="chip ${f.future ? 'soon' : 'miss'}" title="${esc(f.title)}">T${f.tome} · ${f.date ? (f.future ? 'sort le ' : 'paru ') + f.date : 'date ?'}</span>`).join('')}</div>` : ''}
       ${miss.length && !up.length ? `<div class="chips">${miss.map(n => `<span class="chip miss">T${n}</span>`).join('')}</div>` : ''}</div>`).join('') || '<p class="mut">Rien à signaler pour l’instant.</p>');
   $('#chk').onclick = async () => {
-    const list = state.series.filter(s => hasBooks(s.id)); let ok = 0;
+    const list = state.series.filter(s => hasBooks(s.id) && suivie(s)); let ok = 0;
     for (let i = 0; i < list.length; i++) { $('#prog').textContent = `Série ${i + 1}/${list.length} : ${list[i].name}…`; if (await checkReleases(list[i])) ok++; await new Promise(r => setTimeout(r, 300)); }
     toast(ok ? 'Sorties mises à jour' : 'Hors ligne ou service indisponible'); vReleases();
   };
@@ -1159,6 +1177,7 @@ function editSeries(s) {
   const own = ownedTomes(s.id);
   open(`<h2 style="margin-top:0">${esc(s.name)}</h2><p class="mut">Tomes possédés : ${own.join(', ') || 'aucun'}</p>${progressLine(s)}
   <label>Nom</label><input id="s-name" value="${esc(s.name)}">
+  <label>Statut de la série</label><select id="s-pub"><option value="">— non précisé (sorties suivies)</option>${Object.entries(PUB).map(([k, l]) => `<option value="${k}" ${s.pubStatus === k ? 'selected' : ''}>${l}${k === 'ongoing' ? ' (sorties suivies)' : k === 'finished' ? ' (plus de sorties à venir)' : ' (ignorée)'}</option>`).join('')}</select>${window.PS_COL === false ? '<div class="alert" style="margin-top:6px">⚠ Pour garder ce statut, lance une fois dans Supabase (SQL Editor) : <code>alter table ml_series add column if not exists pub_status text;</code></div>' : ''}
   <label>Nombre total de tomes (laisser vide si inconnu / en cours)</label><input id="s-tot" type="number" min="1" value="${s.total || ''}">
   <h2>Annoncer un tome</h2><p class="mut">Pour noter une sortie que tu connais (éditeur, site, réseaux) et qui n’apparaît pas automatiquement.</p>
   <div class="row"><div style="flex:.5"><label>Tome n°</label><input id="a-t" type="number" min="1"></div><div><label>Date de sortie</label><input id="a-d" type="date"></div><div style="flex:.6"><label>&nbsp;</label><button class="ghost" id="a-ok">Ajouter</button></div></div>
@@ -1173,7 +1192,7 @@ function editSeries(s) {
     save(); close(); render(); toast(`Tome ${t} annoncé`);
   };
   document.querySelectorAll('#a-list [data-del]').forEach(a => a.onclick = e => { e.preventDefault(); s.found = s.found.filter(f => !(f.manual && f.tome === +a.dataset.del)); save(); close(); render(); });
-  $('#ok').onclick = () => { s.name = $('#s-name').value.trim() || s.name; s.total = +$('#s-tot').value || null; save(); close(); render(); };
+  $('#ok').onclick = () => { s.name = $('#s-name').value.trim() || s.name; s.total = +$('#s-tot').value || null; s.pubStatus = $('#s-pub').value; save(); close(); render(); };
 }
 
 /* ---------- Démarrage ---------- */
@@ -1181,7 +1200,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b
 async function autoReleases() { // vérifie en tâche de fond quelques séries pas contrôlées depuis 7 jours
   if (!navigator.onLine) return;
   const old = Date.now() - 7 * 864e5;
-  const list = state.series.filter(s => hasBooks(s.id) && (!s.checkedAt || new Date(s.checkedAt).getTime() < old)).slice(0, 8);
+  const list = state.series.filter(s => hasBooks(s.id) && suivie(s) && (!s.checkedAt || new Date(s.checkedAt).getTime() < old)).slice(0, 8);
   for (const s of list) { await checkReleases(s); await new Promise(r => setTimeout(r, 400)); }
   if (list.length && (tab === 'home' || tab === 'releases')) render();
 }

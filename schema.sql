@@ -130,3 +130,5 @@ select public.ml_snapshot();   -- première sauvegarde tout de suite
 -- Contrôle de santé : rapport de la dernière synchro Calibre
 alter table ml_settings add column if not exists sync_info jsonb;
 notify pgrst, 'reload schema';
+-- Statut de parution des séries (en cours / terminée / abandonnée)
+alter table ml_series add column if not exists pub_status text;
