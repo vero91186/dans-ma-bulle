@@ -152,9 +152,10 @@ function getOrCreateSeries(name) {
 const imgOk = u => new Promise(res => { const i = new Image(); i.onload = () => res(i.naturalWidth > 1); i.onerror = () => res(false); i.src = u; });
 /* Google Books : quota gratuit partagé, souvent épuisé. Clé personnelle facultative (config.js : GOOGLE_BOOKS_KEY). */
 let gbDownUntil = 0;
+function gbKey() { let k = ''; try { k = localStorage.getItem('ml_gbkey') || ''; } catch (e) {} return (k || (window.MESLIVRES_CONFIG || {}).GOOGLE_BOOKS_KEY || '').trim(); }
 async function gbFetch(url) {
   if (Date.now() < gbDownUntil) throw new Error('limite');
-  const k = (window.MESLIVRES_CONFIG || {}).GOOGLE_BOOKS_KEY;
+  const k = gbKey();
   const r = await fetch(url + (k ? '&key=' + encodeURIComponent(k) : ''));
   if (r.status === 429 || r.status === 403) { gbDownUntil = Date.now() + 10 * 60 * 1000; throw new Error('limite'); }
   const j = await r.json();
@@ -206,7 +207,7 @@ function gbToBook(v, isbn) {
   };
 }
 async function searchBooks(q) {
-  const r = await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=12&q=' + encodeURIComponent(q));
+  const r = await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=12&q=' + encodeURIComponent(q) + (gbKey() ? '&key=' + encodeURIComponent(gbKey()) : ''));
   const j = await r.json(); return (j.items || []).map(i => gbToBook(i.volumeInfo));
 }
 const NOT_VOL = /magazine|card|coffret|artbook|art book|guide|databook|data book|fanbook|fan book|roman|novel|anime comics|calendrier|agenda|cahier|poster|jeu |puzzle|encyclop/i;
@@ -239,7 +240,7 @@ async function checkReleases(s) {
   for (const q of [`intitle:"${s.name}"`, `${s.name} tome`]) {
     for (const start of [0, 40]) {
       try {
-        const r = await fetch(`https://www.googleapis.com/books/v1/volumes?maxResults=40&startIndex=${start}&orderBy=newest&q=${encodeURIComponent(q)}`);
+        const r = await fetch(`https://www.googleapis.com/books/v1/volumes?maxResults=40&startIndex=${start}&orderBy=newest&q=${encodeURIComponent(q)}${gbKey() ? '&key=' + encodeURIComponent(gbKey()) : ''}`);
         const j = await r.json();
         for (const it of j.items || []) {
           const v = it.volumeInfo; const t = v.title || '';
@@ -608,6 +609,8 @@ function vSettings() {
   <button class="primary" id="imp">Choisir un fichier</button><input type="file" id="fimp" accept=".csv,.tsv,.txt,.json" hidden><div id="impres" class="mut" style="margin-top:8px"></div>
   <button class="ghost" id="enr" style="margin-top:8px">Compléter couvertures et infos via ISBN</button><button class="ghost" id="enrs" style="margin-top:8px">Compléter séries : nombre de tomes et couverture (AniList)</button> <button class="ghost" id="dupt" style="margin-top:8px">Nettoyer les doublons de tomes</button> <button class="ghost" id="kinds" style="margin-top:8px">Détecter le type de chaque livre (manga, BD, comics, roman)</button><button class="ghost" id="enrt" style="margin-top:8px">Chercher les couvertures manquantes par titre</button><div id="enrp" class="mut" style="margin-top:6px"></div>
   <p class="mut">Les infos viennent de la BnF (livres français), Google Books et Open Library. Les séries de mangas terminées sont complétées via AniList (≈ 2 s par série, laisse la page ouverte).</p>
+  <h2>Clé Google Books</h2><p class="mut">Colle ici ta clé API : elle sert à toutes les recherches du site (ISBN, couverture, résumé, nouveautés). Elle reste sur cet appareil.</p>
+  <div class="row"><input id="gbk" placeholder="AIza…" autocomplete="off"><button class="ghost" id="gbk-t">Tester</button></div><div id="gbk-r" class="mut" style="margin-top:6px"></div>
   ${accountHTML()}
   <h2>Données</h2><p class="mut">${cloudOn && cloudUser ? 'Synchronisées avec ton compte. L’export JSON reste utile comme sauvegarde.' : 'Tout est stocké sur cet appareil. Exporte régulièrement une sauvegarde.'}</p>
   <div class="row"><button class="ghost" id="ex">Exporter (JSON)</button><button class="ghost" id="im">Importer</button></div>
@@ -618,6 +621,16 @@ function vSettings() {
   $('#gy').onchange = e => { state.goal.year = +e.target.value; save(); };
   $('#gt').onchange = e => { state.goal.target = +e.target.value; save(); };
   bindAccount();
+  try { $('#gbk').value = localStorage.getItem('ml_gbkey') || ''; } catch (e) {}
+  $('#gbk').onchange = e => { try { localStorage.setItem('ml_gbkey', e.target.value.trim()); } catch (_) {} gbDownUntil = 0; toast(e.target.value.trim() ? 'Clé enregistrée' : 'Clé retirée'); };
+  $('#gbk-t').onclick = async () => {
+    const out = $('#gbk-r'), k = $('#gbk').value.trim(); if (!k) { out.textContent = 'Colle d’abord ta clé.'; return; }
+    try { localStorage.setItem('ml_gbkey', k); } catch (_) {} gbDownUntil = 0; out.textContent = 'Test…';
+    try {
+      const r = await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=1&q=isbn:9782205074345&key=' + encodeURIComponent(k)), j = await r.json().catch(() => ({}));
+      out.textContent = r.ok && !j.error ? '✔ Clé acceptée par Google : elle est utilisée.' : '✖ Refusée (HTTP ' + r.status + ') : ' + ((j.error && j.error.message) || 'vérifie la clé et ses restrictions (référents web : dans-ma-bulle-lime.vercel.app).');
+    } catch (e) { out.textContent = 'Réseau indisponible, réessaie.'; }
+  };
   $('#imp').onclick = () => $('#fimp').click();
   $('#fimp').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
