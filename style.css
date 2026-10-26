@@ -251,3 +251,9 @@ a.ckl{display:inline-block;margin:4px 6px 0 0;padding:4px 10px;border:1px solid 
 .hmore[open] summary{margin-bottom:8px}
 .hser{padding:8px 0;border-top:1px solid var(--bd);cursor:pointer}
 @media(max-width:420px){.hstats b{font-size:1.05rem}.hread .cv{width:70px}}
+
+.nrow{padding:6px 0;border-bottom:1px solid var(--bd);font-size:.9rem;cursor:default}
+.nrow:last-child{border-bottom:0}
+.nrow.mine{color:var(--pri)}
+.nrow[data-go]{cursor:pointer}
+button[disabled]{opacity:.35}

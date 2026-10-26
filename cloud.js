@@ -105,7 +105,7 @@ async function pullAndMerge() {
   setSync('Chargement…', 'wait');
   try {
     window.PS_COL = !(await sb.from(T.series).select('pub_status').limit(1)).error;
-    const [bs, ss, se, st] = await Promise.all([pullAll('books'), pullAll('series'), pullAll('sessions'), sb.from(T.settings).select('goal').maybeSingle()]);
+    const [bs, ss, se, st] = await Promise.all([pullAll('books'), pullAll('series'), pullAll('sessions'), sb.from(T.settings).select('goal,sync_info').maybeSingle().then(r => r.error ? sb.from(T.settings).select('goal').maybeSingle() : r)]);
     if (st.error) throw st.error;
     const cloud = { books: bs.map(r => fromRow(r, 'books')), series: ss.map(r => fromRow(r, 'series')), sessions: se.map(r => fromRow(r, 'sessions')) };
     const snap = tbl => new Map(cloud[tbl].map(x => [x.id, JSON.stringify(toRow(x, tbl))]));
@@ -123,6 +123,7 @@ async function pullAndMerge() {
       state.dirty = false;
     }
     syncedGoal = st.data && st.data.goal ? JSON.stringify(st.data.goal) : '';
+    window.NEWS = (st.data && st.data.sync_info && st.data.sync_info.news) || {};
     state.uid = cloudUser.id;
     if (state.dirty) await doPush(); else { writeCache(); setSync('☁ Synchronisé', 'ok'); }
   } catch (e) {

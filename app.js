@@ -464,6 +464,7 @@ function vHome() {
     </section>
     <section><div class="hhead"><h2>Derniers ajouts</h2><a data-go="library">Tout voir ›</a></div><div class="hscroll">${last.map(b => `<div class="book" data-id="${b.id}">${cover(b)}<div class="t">${esc(b.title)}</div></div>`).join('') || '<p class="mut">Rien pour l’instant.</p>'}</div></section>
     <section><div class="hhead"><h2>Prochaines sorties</h2><a data-go="releases">Calendrier ›</a></div>${soon.map(f => `<div class="hsortie" data-go="releases"><div class="hdate">${jourMois(f)}</div><div class="hs-t"><b>${esc(f.name)}</b><span class="mut">Tome ${f.tome}</span></div></div>`).join('') || '<p class="mut">Aucune sortie datée pour le moment : elles arrivent avec la recherche hebdomadaire ou « Vérifier » dans Sorties.</p>'}</section>
+    ${(() => { const j = new Date().toISOString().slice(0, 10), it = newsDuJour(j); if (!newsDays().length) return ''; const mine = it.filter(n => n.mine); return `<section><div class="hhead"><h2>Nouveautés du jour</h2><a data-go="releases">Tout voir ›</a></div>${it.length ? `<p class="mut" style="margin:0 0 6px">${it.length} sortie(s) aujourd’hui${mine.length ? ' · ★ ' + mine.length + ' de tes séries' : ''}</p>${it.slice(0, 5).map(n => `<div class="nrow ${n.mine ? 'mine' : ''}" data-go="releases">${n.mine ? '★ ' : ''}<b>${esc(n.s ? n.s + (n.t ? ' T' + n.t : '') : n.n)}</b> <span class="mut">· ${esc(KN[n.k] || '')}</span></div>`).join('')}` : '<p class="mut">Rien d’enregistré pour aujourd’hui (la recherche passe chaque matin).</p>'}</section>`; })()}
     <details class="hmore"><summary>Séries à compléter <span class="mut">${worst.length ? '· ' + totalMiss + ' tomes manquants' : ''}</span></summary>${worst.map(r => `<div class="hser" data-go="series"><b>${esc(r.s.name)}</b> <span class="mut">${r.miss.length} manquant(s)</span><div class="chips">${r.miss.slice(0, 14).map(n => `<span class="chip miss">T${n}</span>`).join('')}${r.miss.length > 14 ? '<span class="chip">…</span>' : ''}</div></div>`).join('') || '<p class="mut">Aucun tome manquant 🎉</p>'}</details>
     <details class="hmore"><summary>Ajouts par jour</summary>${addedPerDay()}</details>
   </div>`;
@@ -517,6 +518,28 @@ function sortiesPlanning() { // toutes les sorties datées des séries suivies (
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.serie.localeCompare(b.serie, 'fr'));
 }
 const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+/* ---------- Nouveautés du jour (toutes les sorties du marché, cherchées chaque jour) ---------- */
+let newsJour = '';
+const KN = { manga: 'Mangas', bd: 'BD', comics: 'Comics', roman: 'Romans', autre: 'Autres' };
+function newsDays() { return Object.keys(window.NEWS || {}).sort(); }
+function newsDuJour(jour) { // éléments du jour, ceux de tes séries en premier
+  const mine = new Set(state.series.map(x => norm(x.name)));
+  return ((window.NEWS || {})[jour] || []).map(n => ({ ...n, mine: !!n.s && mine.has(norm(n.s)) })).sort((a, b) => b.mine - a.mine || (a.s || a.n).localeCompare(b.s || b.n, 'fr'));
+}
+function newsHTML() {
+  const days = newsDays(), auj = new Date().toISOString().slice(0, 10);
+  if (!newsJour) newsJour = days.includes(auj) ? auj : (days[days.length - 1] || auj);
+  const i = days.indexOf(newsJour), items = newsDuJour(newsJour), nMine = items.filter(n => n.mine).length;
+  const jolie = d => { const t = new Date(d + 'T12:00:00Z'); return ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][t.getUTCDay()] + ' ' + +d.slice(8, 10) + ' ' + MOIS_FR[+d.slice(5, 7) - 1]; };
+  const par = {}; items.forEach(n => (par[n.k] ||= []).push(n));
+  return `<h3 style="margin-bottom:4px">Nouveautés du jour</h3>
+    <div class="row calnav"><button class="ghost" data-nd="-1" style="flex:0" ${i <= 0 ? 'disabled' : ''}>‹</button><b style="flex:1;text-align:center">${jolie(newsJour)}${newsJour === auj ? ' · aujourd’hui' : ''}</b><button class="ghost" data-nd="1" style="flex:0" ${i < 0 || i >= days.length - 1 ? 'disabled' : ''}>›</button></div>
+    ${!days.length ? '<p class="mut">Pas encore de nouveautés : la recherche quotidienne les ajoute chaque matin (PC allumé).</p>' : !items.length ? '<p class="mut">Aucune nouveauté enregistrée ce jour-là.</p>' : `<p class="mut">${items.length} sortie(s)${nMine ? ' · <b style="color:var(--pri)">★ ' + nMine + ' de tes séries</b>' : ''}</p>` +
+      Object.keys(KN).filter(k => par[k]).map(k => `<details class="hmore" ${k === 'manga' || par[k].some(n => n.mine) ? 'open' : ''}><summary>${KN[k]} <span class="mut">(${par[k].length})</span></summary>${par[k].map(n => `<div class="nrow ${n.mine ? 'mine' : ''}">${n.mine ? '★ ' : ''}<b>${esc(n.s ? n.s + (n.t ? ' T' + n.t : '') : n.n)}</b>${n.s && n.n && norm(n.n).replace(norm(n.s), '').replace(/\b(t|tome|vol|volume|n)? ?\d+\b/g, '').trim() ? ` <span class="mut">· ${esc(n.n)}</span>` : ''}${n.e ? ` <span class="mut">· ${esc(n.e)}</span>` : ''}</div>`).join('')}</details>`).join('')}`;
+}
+function bindNews(rerender) {
+  view.querySelectorAll('[data-nd]').forEach(b => b.onclick = () => { const d = newsDays(), i = d.indexOf(newsJour) + +b.dataset.nd; if (d[i]) { newsJour = d[i]; rerender(); } });
+}
 function vCalendrier() {
   const plan = sortiesPlanning(), auj = new Date().toISOString().slice(0, 10);
   const [an, mo] = calMois.split('-').map(Number), debut = new Date(Date.UTC(an, mo - 1, 1)), nbJ = new Date(Date.UTC(an, mo, 0)).getUTCDate();
@@ -533,12 +556,14 @@ function vCalendrier() {
     <div class="calgrid">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<div class="calh">${x}</div>`).join('')}${cells}</div>
     ${approx.length ? `<h3>Ce mois-ci, date non précisée</h3><div class="chips">${approx.map(f => `<span class="chip soon" data-sid="${f.sid}" style="cursor:pointer">${esc(f.serie)} T${f.tome}</span>`).join('')}</div>` : ''}
     ${!duMois.length ? '<p class="mut">Aucune sortie connue ce mois-ci.</p>' : ''}
+    ${newsHTML()}
     <h3>Prochaines sorties</h3>${prochains.map(f => `<div class="card" data-sid="${f.sid}" style="cursor:pointer"><b>${esc(f.serie)}</b> · T${f.tome} <span class="chip soon">${esc(dateAff(f))}</span></div>`).join('') || '<p class="mut">Aucune sortie datée pour le moment. La recherche hebdomadaire et « Vérifier » en ajoutent au fil des semaines.</p>'}
     <p class="mut">${plan.length} sortie(s) datée(s) au total. Les dates viennent des éditeurs et libraires et peuvent bouger.</p>`;
   const go = d => { const [y, m] = calMois.split('-').map(Number); const n = new Date(Date.UTC(y, m - 1 + d, 1)); calMois = n.toISOString().slice(0, 7); vCalendrier(); };
   $('#cp').onclick = () => go(-1); $('#cn').onclick = () => go(1);
   $('#ct').onclick = () => { calMois = new Date().toISOString().slice(0, 7); vCalendrier(); };
   $('#rl').onclick = () => { releasesMode = 'list'; vReleases(); };
+  bindNews(vCalendrier);
   view.querySelectorAll('[data-sid]').forEach(e => e.onclick = () => { const sr = seriesById(e.dataset.sid); if (sr) editSeries(sr); });
 }
 function vReleases() {

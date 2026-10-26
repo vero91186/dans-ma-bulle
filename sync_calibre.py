@@ -156,6 +156,19 @@ def fusionner_sorties(found, serie, tome, date, isbn='', titre=''):
     out = [f for f in (found or []) if f.get('tome') != tome]
     out.append({'tome': tome, 'title': titre or '%s T%d' % (serie, tome), 'date': date, 'isbn': isbn or '', 'manual': True, 'src': 'import'})
     return sorted(out, key=lambda f: f.get('tome') or 0)
+TYPES_NEWS = {'manga': 'manga', 'mangas': 'manga', 'bd': 'bd', 'bande dessinee': 'bd', 'comics': 'comics', 'comic': 'comics', 'roman': 'roman', 'romans': 'roman', 'autre': 'autre'}
+def lignes_nouveautes(lignes, aujourdhui):
+    """Lignes d'un fichier nouveautes_*.csv -> {jour: [ {k, s, t, n, e, i} ]} (type, série, tome, titre, éditeur, isbn). Un jour par date de la colonne « date »."""
+    out = {}
+    for lg in lignes:
+        titre = champ(lg, 'titre', 'title'); serie = champ(lg, 'serie', 'series')
+        if not (titre or serie): continue
+        jour = date_csv(champ(lg, 'date', 'date de sortie', 'sortie')) or aujourdhui
+        if len(jour) != 10: continue
+        tome = re.sub(r'\D', '', champ(lg, 'tome', 'numero'))
+        out.setdefault(jour, []).append({'k': TYPES_NEWS.get(norm(champ(lg, 'type', 'genre')), 'autre'), 's': serie, 't': int(tome) if tome else None,
+                                         'n': titre or serie, 'e': champ(lg, 'editeur', 'publisher', 'maison d edition'), 'i': re.sub(r'[^0-9Xx]', '', champ(lg, 'isbn'))})
+    return out
 def champ(ligne, *noms):
     for k, v in ligne.items():
         if norm(k) in noms: return (v or '').strip()
@@ -288,7 +301,24 @@ stats.update(calibre=len(calibre), nouveaux=len(nouveaux), maj=len(maj), retires
 print('%d nouveau(x) livre(s), %d fiche(s) mise(s) à jour, %d nouvelle(s) série(s), %d livre(s) retiré(s) de Calibre (marqués).' % (len(nouveaux), len(maj), len(nouvelles_series), len(retires)))
 
 # ---------- Importation / mise à jour des séries depuis les fichiers CSV du dossier import_series ----------
-fichiers = sorted(glob.glob(os.path.join(DIR_IMP, '*.csv')))
+# Nouveautés du jour : fichiers nouveautes_*.csv (cherchés chaque jour par Claude) -> conservés 3 semaines dans le rapport de synchro, lus par le site
+try:
+    _prev = call('GET', '/rest/v1/ml_settings?select=sync_info', token=tok) or []
+    news = dict(((_prev[0].get('sync_info') or {}).get('news') or {})) if _prev else {}
+except SystemExit:
+    news = {}
+_auj = _dtm.date.today().isoformat()
+for fich in sorted(glob.glob(os.path.join(DIR_IMP, 'nouveautes*.csv'))):
+    with open(fich, encoding='utf-8-sig', newline='') as f:
+        echant = f.read(4096); f.seek(0)
+        par_jour = lignes_nouveautes(list(csv.DictReader(f, delimiter=';' if echant.count(';') >= echant.count(',') else ',')), _auj)
+    for jour, items in par_jour.items(): news[jour] = items[:400]
+    shutil.move(fich, os.path.join(DIR_TRAITE, _dtm.datetime.now().strftime('%Y-%m-%d_%Hh%M') + '_' + os.path.basename(fich)))
+    print('Nouveautés importées : %s (%d sortie(s))' % (os.path.basename(fich), sum(len(v) for v in par_jour.values())))
+_limite = (_dtm.date.today() - _dtm.timedelta(days=21)).isoformat()
+news = {j: v for j, v in news.items() if j >= _limite}
+stats['news'] = news
+fichiers = [f for f in sorted(glob.glob(os.path.join(DIR_IMP, '*.csv'))) if not os.path.basename(f).lower().startswith('nouveautes')]
 if fichiers:
     try:
         series_full = lire('ml_series', 'id,name,total,found,pub_status'); col_statut = True
