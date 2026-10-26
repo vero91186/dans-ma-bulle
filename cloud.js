@@ -124,6 +124,7 @@ async function pullAndMerge() {
     }
     syncedGoal = st.data && st.data.goal ? JSON.stringify(st.data.goal) : '';
     window.NEWS = (st.data && st.data.sync_info && st.data.sync_info.news) || {};
+    window.SYNCAT = (st.data && st.data.sync_info && st.data.sync_info.at) || '';
     state.uid = cloudUser.id;
     if (state.dirty) await doPush(); else { writeCache(); setSync('☁ Synchronisé', 'ok'); }
   } catch (e) {
