@@ -132,6 +132,38 @@ def tags_avec_formats(tags_list, fmts):
         if f not in [x.lower() for x in t]: t.append(f)
     return ', '.join(t) or None
 
+# ---------- Dossiers d'échange pour les séries : export_series (sortie) et import_series (entrée) ----------
+import csv, glob, datetime as _dtm
+DIR_EXP = os.path.join(HERE, 'export_series'); DIR_IMP = os.path.join(HERE, 'import_series'); DIR_TRAITE = os.path.join(DIR_IMP, 'traite')
+for _d in (DIR_EXP, DIR_IMP, DIR_TRAITE): os.makedirs(_d, exist_ok=True)
+STATUTS_CSV = {'en cours': 'ongoing', 'encours': 'ongoing', 'en cours de parution': 'ongoing', 'ongoing': 'ongoing',
+               'terminee': 'finished', 'terminees': 'finished', 'finie': 'finished', 'fini': 'finished', 'finished': 'finished',
+               'abandonnee': 'dropped', 'abandonne': 'dropped', 'abandon': 'dropped', 'dropped': 'dropped'}
+LIB_STATUT = {'ongoing': 'en cours', 'finished': 'terminée', 'dropped': 'abandonnée'}
+def statut_csv(v):
+    """Statut de série écrit dans un fichier -> ongoing / finished / dropped (None si vide ou inconnu)."""
+    return STATUTS_CSV.get(norm(v))
+def date_csv(v):
+    """Date AAAA-MM-JJ, AAAA-MM, AAAA ou JJ/MM/AAAA -> forme AAAA-MM-JJ / AAAA-MM / AAAA (None si illisible)."""
+    v = str(v or '').strip()
+    m = re.fullmatch(r'(\d{1,2})/(\d{1,2})/(\d{4})', v)
+    if m: v = '%s-%02d-%02d' % (m.group(3), int(m.group(2)), int(m.group(1)))
+    m = re.fullmatch(r'(\d{1,2})/(\d{4})', v)
+    if m: v = '%s-%02d' % (m.group(2), int(m.group(1)))
+    return v if re.fullmatch(r'\d{4}(-\d{2}(-\d{2})?)?', v) else None
+def fusionner_sorties(found, serie, tome, date, isbn='', titre=''):
+    """Ajoute ou remplace la sortie du tome dans la liste `found` d'une série (sortie annoncée à la main : jamais écrasée par la détection automatique)."""
+    out = [f for f in (found or []) if f.get('tome') != tome]
+    out.append({'tome': tome, 'title': titre or '%s T%d' % (serie, tome), 'date': date, 'isbn': isbn or '', 'manual': True, 'src': 'import'})
+    return sorted(out, key=lambda f: f.get('tome') or 0)
+def champ(ligne, *noms):
+    for k, v in ligne.items():
+        if norm(k) in noms: return (v or '').strip()
+    return ''
+def a_paraitre_txt(found, auj):
+    futurs = sorted((f for f in (found or []) if f.get('date') and f['date'] > auj), key=lambda f: f['date'])
+    return ' | '.join('T%s=%s' % (f['tome'], f['date']) for f in futurs)
+
 def avec_src(extra, **kv):
     e = dict(extra or {}); e['src'] = dict(e.get('src') or {}, **kv); return e
 
@@ -254,6 +286,50 @@ envoyer('ml_books', maj, upsert=True)
 envoyer('ml_books', retires, upsert=True)
 stats.update(calibre=len(calibre), nouveaux=len(nouveaux), maj=len(maj), retires=len(retires))
 print('%d nouveau(x) livre(s), %d fiche(s) mise(s) à jour, %d nouvelle(s) série(s), %d livre(s) retiré(s) de Calibre (marqués).' % (len(nouveaux), len(maj), len(nouvelles_series), len(retires)))
+
+# ---------- Importation / mise à jour des séries depuis les fichiers CSV du dossier import_series ----------
+fichiers = sorted(glob.glob(os.path.join(DIR_IMP, '*.csv')))
+if fichiers:
+    try:
+        series_full = lire('ml_series', 'id,name,total,found,pub_status'); col_statut = True
+    except SystemExit:
+        series_full = lire('ml_series', 'id,name,total,found'); col_statut = False
+    par_nom = {skey(x['name']): x for x in series_full}
+    touchees, nb_neuves, nb_sorties, nb_statuts, nb_totaux, ignorees = {}, 0, 0, 0, 0, []
+    for fich in fichiers:
+        print('Fichier de séries :', os.path.basename(fich))
+        with open(fich, encoding='utf-8-sig', newline='') as f:
+            echant = f.read(4096); f.seek(0)
+            lignes = list(csv.DictReader(f, delimiter=';' if echant.count(';') >= echant.count(',') else ','))
+        for n, lg in enumerate(lignes, 2):
+            nom = champ(lg, 'serie', 'series', 'nom', 'nom de la serie')
+            if not nom: continue
+            x = par_nom.get(skey(nom))
+            if x is None:
+                x = {'id': uid(), 'name': nom, 'total': None, 'found': [], 'pub_status': None}; par_nom[skey(nom)] = x; par_serie[skey(nom)] = x['id']; nb_neuves += 1
+            x['found'] = x.get('found') or []
+            st = champ(lg, 'statut', 'statut de la serie', 'etat')
+            if st:
+                if statut_csv(st) and col_statut: x['pub_status'] = statut_csv(st); nb_statuts += 1
+                elif not statut_csv(st): ignorees.append('ligne %d : statut « %s » inconnu (en cours / terminée / abandonnée)' % (n, st))
+            tot = re.sub(r'\D', '', champ(lg, 'total', 'nombre de tomes', 'nb tomes'))
+            if tot: x['total'] = int(tot); nb_totaux += 1
+            tome = re.sub(r'\D', '', champ(lg, 'tome', 'numero', 'numero du tome', 'n'))
+            dat = champ(lg, 'date', 'date de sortie', 'sortie')
+            if tome and dat:
+                d = date_csv(dat)
+                if d: x['found'] = fusionner_sorties(x['found'], x['name'], int(tome), d, re.sub(r'[^0-9Xx]', '', champ(lg, 'isbn')), champ(lg, 'titre')); nb_sorties += 1
+                else: ignorees.append('ligne %d : date « %s » illisible (AAAA-MM-JJ, AAAA-MM, AAAA ou JJ/MM/AAAA)' % (n, dat))
+            touchees[x['id']] = x
+    lignes_envoi = [dict({'id': x['id'], 'name': x['name'], 'total': x.get('total'), 'found': x.get('found') or []}, **({'pub_status': x.get('pub_status')} if col_statut else {})) for x in touchees.values()]
+    envoyer('ml_series', lignes_envoi, upsert=True)
+    horo = _dtm.datetime.now().strftime('%Y-%m-%d_%Hh%M')
+    for fich in fichiers:
+        shutil.move(fich, os.path.join(DIR_TRAITE, horo + '_' + os.path.basename(fich)))
+    print('Séries importées : %d série(s) touchée(s), %d nouvelle(s), %d sortie(s) datée(s), %d statut(s), %d total(aux). Fichier(s) rangé(s) dans import_series\\traite.' % (len(touchees), nb_neuves, nb_sorties, nb_statuts, nb_totaux))
+    if not col_statut: print('Statuts non enregistrés : lance dans Supabase  alter table ml_series add column if not exists pub_status text;')
+    for m in ignorees[:20]: print('  ignoré,', m)
+    stats['series_importees'] = len(touchees)
 
 # ---------- Résumés et couvertures venant de Calibre (uniquement là où le site n'a rien) ----------
 import html as _html, threading, concurrent.futures
@@ -452,6 +528,39 @@ if cfg.get('internet', True):
     print('Internet : %d fiche(s) traitée(s), %d information(s) ajoutée(s).%s' % (fait, gagnes, ' Google Books était limité : ajoute google_books_key dans sync_config.json.' if gdown[0] else ''))
     if n_cibles > MAX: print('Il en reste %d à chercher : relance la synchro pour continuer (ou monte max_internet_par_passage).' % (n_cibles - MAX))
     else: print('Rien d’autre à chercher pour le moment (les fiches déjà cherchées ne sont revérifiées qu’après %d jour(s) : réglage delai_internet_jours)' % DELAI + '.')
+
+# ---------- Export des séries vers export_series/series.csv (à m'envoyer pour chercher les dates de sortie) ----------
+try:
+    try:
+        sl = lire('ml_series', 'id,name,total,found,pub_status')
+    except SystemExit:
+        sl = lire('ml_series', 'id,name,total,found')
+    poss = {}
+    for b in lire('ml_books', 'series_id,tome,status'):
+        if b.get('series_id') and b.get('status') != 'wish': poss.setdefault(b['series_id'], []).append(b.get('tome'))
+    auj = _dtm.date.today().isoformat(); n_exp = 0
+    with open(os.path.join(DIR_EXP, 'series.csv'), 'w', encoding='utf-8-sig', newline='') as f:
+        w = csv.writer(f, delimiter=';')
+        w.writerow(['serie', 'statut', 'total', 'tomes_possedes', 'dernier_tome_possede', 'dernier_tome_paru_connu', 'a_paraitre', 'a_chercher'])
+        for x in sorted(sl, key=lambda r: skey(r['name'])):
+            tomes = [t for t in poss.get(x['id'], [])]
+            if not tomes: continue
+            nums = [t for t in tomes if t]
+            parus = max([0] + nums + [fx.get('tome') or 0 for fx in (x.get('found') or []) if not (fx.get('date') and fx['date'] > auj)])
+            st = x.get('pub_status') or ''
+            w.writerow([x['name'], LIB_STATUT.get(st, ''), x.get('total') or '', len(tomes), max(nums) if nums else '', parus or '', a_paraitre_txt(x.get('found'), auj), 'non' if st in ('finished', 'dropped') else 'oui'])
+            n_exp += 1
+    print('Séries exportées : %d série(s) dans export_series\\series.csv' % n_exp)
+    for nom_modele, contenu in (('LISEZMOI.txt', "Ce dossier reçoit series.csv : la liste de tes séries (statut, tomes possédés, sorties connues).\nEnvoie ce fichier à Claude pour qu'il cherche les dates de prochaine sortie, puis dépose le fichier qu'il te rend dans le dossier import_series.\nColonne a_chercher = oui pour les séries en cours ou sans statut.\n"),):
+        fm = os.path.join(DIR_EXP, nom_modele)
+        if not os.path.isfile(fm): open(fm, 'w', encoding='utf-8').write(contenu)
+    fm = os.path.join(DIR_IMP, 'LISEZMOI.txt')
+    if not os.path.isfile(fm):
+        open(fm, 'w', encoding='utf-8').write("Dépose ici un fichier .csv (séparateur ; ou ,) : la synchro le lit, met à jour le site, puis le range dans le sous-dossier traite.\n\n"
+            "Colonnes (la première ligne est l'en-tête) :\n  serie    nom de la série (une série inconnue est créée)\n  statut   en cours / terminée / abandonnée (facultatif)\n  total    nombre total de tomes (facultatif)\n  tome     numéro du tome qui va sortir (facultatif)\n  date     date de sortie : AAAA-MM-JJ, AAAA-MM, AAAA ou JJ/MM/AAAA (avec tome)\n  isbn, titre   facultatifs\n\n"
+            "Une ligne par tome à paraître. Les sorties importées ne sont jamais écrasées par la détection automatique.\n")
+except SystemExit as e:
+    print('Export des séries impossible :', str(e)[:160])
 
 # ---------- Rapport pour la page « Contrôle de santé » du site ----------
 try:

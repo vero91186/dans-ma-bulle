@@ -9,6 +9,17 @@ try {
   if ($cfg.calibre_metadata) { $meta = [string]$cfg.calibre_metadata }
 } catch { }
 if (Test-Path -LiteralPath $meta -PathType Container) { $meta = Join-Path $meta 'metadata.db' }
+$bat = Join-Path $dir 'lancer_sync_calibre.bat'
+# Un fichier .csv depose dans import_series (pose depuis plus de 10 s) declenche aussi la synchro
+$imports = @(Get-ChildItem -LiteralPath (Join-Path $dir 'import_series') -Filter *.csv -File -ErrorAction SilentlyContinue | Where-Object { ((Get-Date) - $_.LastWriteTime).TotalSeconds -gt 10 })
+$essai = Join-Path $dir 'sync_import_essai.txt'
+if ($imports.Count -gt 0) {
+  # en cas d'echec, on ne reessaie qu'au bout de 5 minutes
+  if ((Test-Path -LiteralPath $essai) -and (((Get-Date) - (Get-Item -LiteralPath $essai).LastWriteTime).TotalMinutes -lt 5)) { exit 0 }
+  Set-Content -LiteralPath $essai -Value (Get-Date).ToString('s') -Encoding ASCII
+  Start-Process -FilePath 'cmd.exe' -ArgumentList ('/c ""{0}" auto"' -f $bat) -WindowStyle Minimized -Wait
+  exit 0
+}
 if (-not (Test-Path -LiteralPath $meta -PathType Leaf)) { exit 0 }   # lecteur Y: absent : on reessaiera
 $fichier = Get-Item -LiteralPath $meta
 # On attend que Calibre ait fini d'ecrire (20 s sans modification) avant de synchroniser
@@ -20,5 +31,4 @@ if (Test-Path -LiteralPath $etat) { $ancien = (Get-Content -LiteralPath $etat -R
 if ($empreinte -eq $ancien) { exit 0 }
 # Changement detecte : on le note tout de suite (une modification faite pendant la synchro declenchera un nouveau passage)
 Set-Content -LiteralPath $etat -Value $empreinte -Encoding ASCII
-$bat = Join-Path $dir 'lancer_sync_calibre.bat'
 Start-Process -FilePath 'cmd.exe' -ArgumentList ('/c ""{0}" auto"' -f $bat) -WindowStyle Minimized -Wait
