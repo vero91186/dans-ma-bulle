@@ -489,14 +489,51 @@ function vSeries() {
   view.querySelectorAll('[data-wish]').forEach(b => b.onclick = ev => { ev.stopPropagation(); wishMissing(seriesById(b.dataset.wish)); });
 }
 
+/* ---------- Calendrier des sorties ---------- */
+let calMois = new Date().toISOString().slice(0, 7), releasesMode = 'cal';
+function sortiesPlanning() { // toutes les sorties datées des séries suivies (tomes déjà possédés exclus)
+  const out = [];
+  for (const s of state.series) {
+    if (s.pubStatus === 'dropped') continue;
+    for (const f of upcoming(s)) if (f.date) out.push({ ...f, serie: s.name, sid: s.id });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.serie.localeCompare(b.serie, 'fr'));
+}
+const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+function vCalendrier() {
+  const plan = sortiesPlanning(), auj = new Date().toISOString().slice(0, 10);
+  const [an, mo] = calMois.split('-').map(Number), debut = new Date(Date.UTC(an, mo - 1, 1)), nbJ = new Date(Date.UTC(an, mo, 0)).getUTCDate();
+  const decal = (debut.getUTCDay() + 6) % 7; // lundi en premier
+  const duMois = plan.filter(f => f.date.startsWith(calMois));
+  const precis = duMois.filter(f => f.date.length === 10), approx = duMois.filter(f => f.date.length < 10);
+  const parJour = {}; precis.forEach(f => (parJour[+f.date.slice(8, 10)] ||= []).push(f));
+  const chip = f => `<div class="calev ${f.date < auj ? 'past' : ''}" data-sid="${f.sid}" title="${esc(f.serie + ' T' + f.tome + (f.title ? ' · ' + f.title : ''))}">${esc(f.serie)} <b>T${f.tome}</b></div>`;
+  let cells = ''; for (let i = 0; i < decal; i++) cells += '<div class="calday off"></div>';
+  for (let j = 1; j <= nbJ; j++) { const d = `${calMois}-${String(j).padStart(2, '0')}`; cells += `<div class="calday ${d === auj ? 'today' : ''}"><span class="caln">${j}</span>${(parJour[j] || []).map(chip).join('')}</div>`; }
+  const prochains = plan.filter(f => f.date >= auj.slice(0, f.date.length === 4 ? 4 : f.date.length === 7 ? 7 : 10)).filter(f => f.date.length === 10 ? f.date >= auj : true).slice(0, 12);
+  view.innerHTML = `<div class="row"><h2 style="flex:3">Calendrier des sorties</h2><button class="ghost" id="rl" style="flex:0;white-space:nowrap">☰ Liste par série</button></div>
+    <div class="row calnav"><button class="ghost" id="cp" style="flex:0">‹</button><b style="flex:1;text-align:center;text-transform:capitalize">${MOIS_FR[mo - 1]} ${an}</b><button class="ghost" id="cn" style="flex:0">›</button><button class="ghost" id="ct" style="flex:0;white-space:nowrap">Aujourd’hui</button></div>
+    <div class="calgrid">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<div class="calh">${x}</div>`).join('')}${cells}</div>
+    ${approx.length ? `<h3>Ce mois-ci, date non précisée</h3><div class="chips">${approx.map(f => `<span class="chip soon" data-sid="${f.sid}" style="cursor:pointer">${esc(f.serie)} T${f.tome}</span>`).join('')}</div>` : ''}
+    ${!duMois.length ? '<p class="mut">Aucune sortie connue ce mois-ci.</p>' : ''}
+    <h3>Prochaines sorties</h3>${prochains.map(f => `<div class="card" data-sid="${f.sid}" style="cursor:pointer"><b>${esc(f.serie)}</b> · T${f.tome} <span class="chip soon">${esc(dateAff(f))}</span></div>`).join('') || '<p class="mut">Aucune sortie datée pour le moment. La recherche hebdomadaire et « Vérifier » en ajoutent au fil des semaines.</p>'}
+    <p class="mut">${plan.length} sortie(s) datée(s) au total. Les dates viennent des éditeurs et libraires et peuvent bouger.</p>`;
+  const go = d => { const [y, m] = calMois.split('-').map(Number); const n = new Date(Date.UTC(y, m - 1 + d, 1)); calMois = n.toISOString().slice(0, 7); vCalendrier(); };
+  $('#cp').onclick = () => go(-1); $('#cn').onclick = () => go(1);
+  $('#ct').onclick = () => { calMois = new Date().toISOString().slice(0, 7); vCalendrier(); };
+  $('#rl').onclick = () => { releasesMode = 'list'; vReleases(); };
+  view.querySelectorAll('[data-sid]').forEach(e => e.onclick = () => { const sr = seriesById(e.dataset.sid); if (sr) editSeries(sr); });
+}
 function vReleases() {
+  if (releasesMode === 'cal') return vCalendrier();
   const rows = state.series.map(s => ({ s, up: upcoming(s), miss: missingTomes(s) })).filter(r => r.up.length || r.miss.length);
   const now = new Date().toISOString().slice(0, 10);
-  view.innerHTML = `<div class="row"><h2 style="flex:3">Sorties & tomes à acheter</h2><button class="primary" id="chk">Vérifier</button></div>
+  view.innerHTML = `<div class="row"><h2 style="flex:3">Sorties & tomes à acheter</h2><button class="ghost" id="rc" style="flex:0;white-space:nowrap">📅 Calendrier</button><button class="primary" id="chk">Vérifier</button></div>
     <p class="mut">« Vérifier » interroge Google Books pour chaque série (connexion requise). Les dates viennent des éditeurs et peuvent être approximatives.</p><div id="prog"></div>` +
     (rows.map(({ s, up, miss }) => `<div class="card"><b>${esc(s.name)}</b> <span class="mut">${s.checkedAt ? 'vérifié le ' + s.checkedAt.slice(0, 10) : 'jamais vérifié'}</span>
       ${up.length ? `<div class="chips">${up.map(f => `<span class="chip ${f.future ? 'soon' : 'miss'}" title="${esc(f.title)}">T${f.tome} · ${f.date ? (f.future ? 'sort le ' : 'paru ') + dateAff(f) : 'date ?'}</span>`).join('')}</div>` : ''}
       ${miss.length && !up.length ? `<div class="chips">${miss.map(n => `<span class="chip miss">T${n}</span>`).join('')}</div>` : ''}</div>`).join('') || '<p class="mut">Rien à signaler pour l’instant.</p>');
+  $('#rc').onclick = () => { releasesMode = 'cal'; vReleases(); };
   $('#chk').onclick = async () => {
     const list = state.series.filter(s => hasBooks(s.id) && suivie(s)); let ok = 0;
     for (let i = 0; i < list.length; i++) { $('#prog').textContent = `Série ${i + 1}/${list.length} : ${list[i].name}…`; if (await checkReleases(list[i])) ok++; await new Promise(r => setTimeout(r, 300)); }
@@ -1229,7 +1266,7 @@ function editSeries(s) {
 }
 
 /* ---------- Démarrage ---------- */
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.tab; if (tab === 'releases') releasesMode = 'cal'; render(); window.scrollTo(0, 0); });
 async function autoReleases() { // vérifie en tâche de fond quelques séries pas contrôlées depuis 7 jours
   if (!navigator.onLine) return;
   const old = Date.now() - 7 * 864e5;
