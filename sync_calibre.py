@@ -300,6 +300,19 @@ if cfg.get('internet', True):
     import time, xml.etree.ElementTree as ET, datetime
     MAX = int(cfg.get('max_internet_par_passage', 2000)); GKEY = str(cfg.get('google_books_key', '') or '')
     gdown = [False]
+    if GKEY:
+        try:
+            urllib.request.urlopen('https://www.googleapis.com/books/v1/volumes?q=isbn:9782070612758&key=' + GKEY, timeout=20).read()
+            print('Clé Google Books : prise en compte et acceptée par Google (%d caractères).' % len(GKEY), flush=True)
+        except urllib.error.HTTPError as e:
+            try: m = json.loads(e.read().decode('utf-8', 'replace')).get('error', {}).get('message', '')
+            except Exception: m = ''
+            print('Clé Google Books : trouvée dans sync_config.json mais REFUSÉE par Google (HTTP %s). %s' % (e.code, m[:150]), flush=True)
+            if e.code in (400, 403): gdown[0] = True
+        except Exception as e:
+            print('Clé Google Books : trouvée dans sync_config.json, mais test impossible (%s).' % type(e).__name__, flush=True)
+    else:
+        print('Clé Google Books : absente de sync_config.json (ajoute google_books_key).', flush=True)
     def web(url, timeout=25, brut=False):
         try:
             req = urllib.request.Request(url, headers={'User-Agent': 'DansMaBulle/1.0 (bibliotheque personnelle)'})
