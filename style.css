@@ -165,15 +165,12 @@ button.busy{opacity:.8;cursor:wait}
 .alert button.ghost:hover{background:#ffe9c4}
 .valrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0}.valrow input{width:20px;height:20px;flex:0}
 .tn.vl{background:#2f9e6b;color:#fff;left:auto;right:4px;top:4px}
-.vb{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:7px;border:2px solid #fff;background:#0007;color:#fff;font-weight:700;font-size:1rem;line-height:1;padding:0;cursor:pointer;z-index:2}
-.vb.on{background:#2f9e6b;border-color:#2f9e6b}.stb{font-size:.72rem}
+.stb{font-size:.72rem}
 
 .bbg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .bbc{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid var(--bd);border-radius:16px;font-size:.85rem;background:var(--bg);cursor:pointer}
 .bbc.own{border-color:#2f9e6b;color:#2f9e6b}.bbc.wsh{opacity:.7;font-style:italic}
 .bbc input{margin:0}.bbs summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.tr .vb{position:static;top:auto;right:auto;width:24px;height:24px;border-radius:6px;border:2px solid var(--mut);background:transparent;color:#fff;font-size:.9rem}
-.tr .vb.on{background:#2f9e6b;border-color:#2f9e6b}
 
 .dprow{display:flex;gap:10px;overflow-x:auto;padding:6px 0}
 .dpc{flex:1 0 210px;max-width:260px;border:1px solid var(--bd);border-radius:10px;padding:8px;background:var(--bg);display:flex;flex-direction:column;gap:3px}

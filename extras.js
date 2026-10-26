@@ -104,7 +104,7 @@ function selBar() {
     <div class="sbrow"><select id="sb-kind"><option value="">Genre…</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
       <select id="sb-st"><option value="">Statut…</option>${Object.entries(STATUS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
       <input id="sb-ser" list="sb-sl" placeholder="Série…"><datalist id="sb-sl">${state.series.slice().sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>
-      <button class="primary" id="sb-ok">Appliquer la série</button><button class="ghost" id="sb-nos">Sans série</button><button class="primary" id="sb-edit">✎ Modifier un champ…</button><button class="ghost" id="sb-val">✓ Valider</button><button class="ghost" id="sb-fav">♥ Favori</button><button class="ghost" id="sb-enr">⟳ Compléter</button></div>`;
+      <button class="primary" id="sb-ok">Appliquer la série</button><button class="ghost" id="sb-nos">Sans série</button><button class="primary" id="sb-edit">✎ Modifier un champ…</button><button class="ghost" id="sb-fav">♥ Favori</button><button class="ghost" id="sb-enr">⟳ Compléter</button></div>`;
   const chosen = () => state.books.filter(b => sel.has(b.id));
   const done = msg => { undoEnd(msg); save(); toast(msg); vLibrary(); selBar(); };
   const need = () => { if (!sel.size) { toast('Sélectionne d’abord des livres'); return false; } return true; };
@@ -116,14 +116,13 @@ function selBar() {
   $('#sb-ok').onclick = () => { const name = $('#sb-ser').value.trim(); if (!name) return toast('Écris ou choisis une série'); if (!need()) return; undoBegin(chosen()); const s = getOrCreateSeries(name); chosen().forEach(b => b.seriesId = s.id); done(`${n} livre(s) rangé(s) dans « ${s.name} »`); };
   $('#sb-nos').onclick = () => { if (!need()) return; if (!confirm(`Retirer la série de ${n} livre(s) ?`)) return; undoBegin(chosen()); chosen().forEach(b => { b.seriesId = null; }); done('Série retirée'); };
   $('#sb-edit').onclick = () => { if (!need()) return; selEdit(chosen()); };
-  $('#sb-val').onclick = () => { if (!need()) return; const all = chosen().every(isVal); undoBegin(chosen()); chosen().forEach(b => { b.extra = Object.assign({}, b.extra || {}); if (all) delete b.extra.validated; else b.extra.validated = true; }); done(all ? 'Validation retirée' : `${n} fiche(s) validée(s) ✓`); };
   $('#sb-fav').onclick = () => { if (!need()) return; const all = chosen().every(b => b.fav); undoBegin(chosen()); chosen().forEach(b => b.fav = all ? 0 : 1); done(all ? 'Favoris retirés' : 'Ajouté aux favoris'); };
   $('#sb-enr').onclick = async () => { if (!need()) return; const el = document.createElement('div'); el.className = 'mut'; bar.prepend(el); await enrichBooks(chosen(), el); vLibrary(); selBar(); };
 }
 
 /* ---------- À vérifier ---------- */
 const checkMissing = b => { const m = []; if (!coverOf(b)) m.push('couverture'); if (!(b.summary || '').trim()) m.push('résumé'); if (!(b.pubdate || '').trim()) m.push('année'); return m; };
-function needsCheck() { return state.books.filter(b => !isHidden(b) && !isVal(b) && !(b.extra && b.extra.removed) && checkMissing(b).length); }
+function needsCheck() { return state.books.filter(b => !isHidden(b) && !(b.extra && b.extra.removed) && checkMissing(b).length); }
 let checkF = 'all', checkLim = 60;
 function vCheck() {
   const all = needsCheck(), cnt = k => all.filter(b => checkMissing(b).includes(k)).length;
@@ -349,7 +348,7 @@ function dupGroups() {
     if (b.seriesId && b.tome) key('s' + b.seriesId + ':' + b.tome, b.id);
   }
   const g = new Map(); for (const b of books) { const r = find(b.id); (g.get(r) || g.set(r, []).get(r)).push(b); }
-  const sc = b => bookScore(b) + (b.calibreId ? 3 : 0) + (isVal(b) ? 3 : 0);
+  const sc = b => bookScore(b) + (b.calibreId ? 3 : 0);
   return [...g.values()].filter(a => a.length > 1).map(a => a.sort((x, y) => sc(y) - sc(x))).sort((a, b) => (seriesById(a[0].seriesId)?.name || a[0].title).localeCompare(seriesById(b[0].seriesId)?.name || b[0].title, 'fr'));
 }
 function keepBook(group, keepId) {
@@ -373,7 +372,7 @@ function vDups() {
         <div class="dpt"><b>${esc(b.title)}</b>${j === 0 ? ' <span class="chip soon">conseillée</span>' : ''}</div>
         <div class="mut">${esc(authorsText(b))}</div>
         <div class="mut">${[b.tome ? 'T' + b.tome : '', b.publisher, b.pubdate && b.pubdate.slice(0, 4), b.isbn].filter(Boolean).map(esc).join(' · ')}</div>
-        <div class="mut">${b.calibreId ? '📚 Calibre' : '✎ Site'} · ${STATUS[b.status] || ''}${b.fav ? ' · ♥' : ''}${isVal(b) ? ' · ✓ validée' : ''}${b.tags ? ' · ' + esc(b.tags.split(',').slice(-3).join(',')) : ''}</div>
+        <div class="mut">${b.calibreId ? '📚 Calibre' : '✎ Site'} · ${STATUS[b.status] || ''}${b.fav ? ' · ♥' : ''}${b.tags ? ' · ' + esc(b.tags.split(',').slice(-3).join(',')) : ''}</div>
         <button class="primary" data-keep="${gi}:${b.id}">Garder celle-ci</button></div>`).join('')}</div>
       <button class="ghost" data-both="${gi}" style="margin-top:8px">Ce ne sont pas des doublons (garder les deux)</button></div>`).join('')}
     ${groups.length > dupLim ? `<button class="ghost" id="dp-more" style="width:100%;margin:10px 0">Afficher plus (${groups.length - dupLim})</button>` : ''}`;
@@ -560,7 +559,7 @@ async function vHealth() {
   }
   if (tab !== 'health') return;
   const books = state.books.filter(b => !isHidden(b)), withCal = state.books.filter(b => b.calibreId).length, removed = state.books.filter(b => b.extra && b.extra.removed).length;
-  const inc = books.filter(b => !isVal(b) && !(b.extra && b.extra.removed) && checkMissing(b).length).length, val = state.books.filter(isVal).length;
+  const inc = books.filter(b => !(b.extra && b.extra.removed) && checkMissing(b).length).length;
   const row = (lvl, t, d) => `<div class="card hrow"><span class="hdot">${lvl === 0 ? '🟢' : lvl === 1 ? '🟠' : '🔴'}</span><div><b>${t}</b><div class="mut">${d}</div></div></div>`;
   let h = '';
   // connexion / envoi
@@ -574,7 +573,7 @@ async function vHealth() {
   // cohérence Calibre / site
   if (sync && sync.calibre) { const gap = Math.abs(sync.calibre - (withCal - removed)); h += row(gap <= Math.max(5, sync.calibre * 0.01) ? 0 : 1, 'Cohérence Calibre ↔ site', `${withCal - removed} fiches reliées à Calibre sur le site, ${sync.calibre} livres dans Calibre${removed ? `, ${removed} marquée(s) « retirée(s) de Calibre »` : ''}${gap > 5 ? '. L’écart vient d’ajouts récents : relance la synchro.' : '.'}`); }
   // fiches
-  h += row(inc > books.length * 0.5 ? 1 : 0, 'Qualité des fiches', `${inc} fiche(s) sans couverture, résumé ou année · ${val} validée(s) ✓ · <a href="#" data-go="check">Ouvrir « À vérifier »</a>`);
+  h += row(inc > books.length * 0.5 ? 1 : 0, 'Qualité des fiches', `${inc} fiche(s) sans couverture, résumé ou année · <a href="#" data-go="check">Ouvrir « À vérifier »</a>`);
   // sauvegarde en ligne
   if (!online) h += row(1, 'Sauvegarde hebdomadaire', 'Visible une fois connectée.');
   else if (bkErr) h += row(1, 'Sauvegarde hebdomadaire', 'Pas activée : lance le SQL « sauvegarde hebdomadaire » dans Supabase.');
@@ -594,7 +593,7 @@ const BFIELDS = [
   { k: 'pages', l: 'Nombre de pages', t: 'num' }, { k: 'kind', l: 'Genre', t: 'select', opts: KINDS }, { k: 'status', l: 'Statut', t: 'select', opts: STATUS, req: true },
   { k: 'x.format', l: 'Format (Ebook, Papier…)', t: 'text', list: Object.keys(FMT) }, { k: 'tags', l: 'Étiquettes', t: 'tags' }, { k: 'summary', l: 'Résumé', t: 'area' },
   { k: 'cover', l: 'Couverture (adresse de l’image)', t: 'text' }, { k: 'startDate', l: 'Date de début de lecture', t: 'date' }, { k: 'endDate', l: 'Date de fin de lecture', t: 'date' },
-  { k: 'page', l: 'Page actuelle', t: 'num' }, { k: 'fav', l: 'Favori', t: 'bool' }, { k: 'x.validated', l: 'Fiche validée', t: 'bool' }, { k: 'x.oneshot', l: 'One-shot', t: 'bool' }, { k: 'x.hidden', l: 'Masquée', t: 'bool' }
+  { k: 'page', l: 'Page actuelle', t: 'num' }, { k: 'fav', l: 'Favori', t: 'bool' }, { k: 'x.oneshot', l: 'One-shot', t: 'bool' }, { k: 'x.hidden', l: 'Masquée', t: 'bool' }
 ];
 function selEdit(list) {
   const f0 = BFIELDS[0];
