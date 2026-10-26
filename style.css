@@ -257,3 +257,7 @@ a.ckl{display:inline-block;margin:4px 6px 0 0;padding:4px 10px;border:1px solid 
 .nrow.mine{color:var(--pri)}
 .nrow[data-go]{cursor:pointer}
 button[disabled]{opacity:.35}
+
+.nw{flex:none;width:30px;height:30px;padding:0;margin-right:8px;border:1px solid var(--bd);border-radius:50%;background:none;color:var(--pri);font-size:1rem;line-height:1;cursor:pointer;vertical-align:middle}
+.nw.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.nw.own{color:var(--ok);border-color:var(--ok)}

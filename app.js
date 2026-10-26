@@ -464,11 +464,12 @@ function vHome() {
     </section>
     <section><div class="hhead"><h2>Derniers ajouts</h2><a data-go="library">Tout voir ›</a></div><div class="hscroll">${last.map(b => `<div class="book" data-id="${b.id}">${cover(b)}<div class="t">${esc(b.title)}</div></div>`).join('') || '<p class="mut">Rien pour l’instant.</p>'}</div></section>
     <section><div class="hhead"><h2>Prochaines sorties</h2><a data-go="releases">Calendrier ›</a></div>${soon.map(f => `<div class="hsortie" data-go="releases"><div class="hdate">${jourMois(f)}</div><div class="hs-t"><b>${esc(f.name)}</b><span class="mut">Tome ${f.tome}</span></div></div>`).join('') || '<p class="mut">Aucune sortie datée pour le moment : elles arrivent avec la recherche hebdomadaire ou « Vérifier » dans Sorties.</p>'}</section>
-    ${(() => { const j = new Date().toISOString().slice(0, 10), it = newsDuJour(j); if (!newsDays().length) return ''; const mine = it.filter(n => n.mine); return `<section><div class="hhead"><h2>Nouveautés du jour</h2><a data-go="releases">Tout voir ›</a></div>${it.length ? `<p class="mut" style="margin:0 0 6px">${it.length} sortie(s) aujourd’hui${mine.length ? ' · ★ ' + mine.length + ' de tes séries' : ''}</p>${it.slice(0, 5).map(n => `<div class="nrow ${n.mine ? 'mine' : ''}" data-go="releases">${n.mine ? '★ ' : ''}<b>${esc(n.s ? n.s + (n.t ? ' T' + n.t : '') : n.n)}</b> <span class="mut">· ${esc(KN[n.k] || '')}</span></div>`).join('')}` : '<p class="mut">Rien d’enregistré pour aujourd’hui (la recherche passe chaque matin).</p>'}</section>`; })()}
+    ${(() => { const j = new Date().toISOString().slice(0, 10), it = newsDuJour(j); if (!newsDays().length) return ''; const mine = it.filter(n => n.mine); return `<section><div class="hhead"><h2>Nouveautés du jour</h2><a data-go="releases">Tout voir ›</a></div>${it.length ? `<p class="mut" style="margin:0 0 6px">${it.length} sortie(s) aujourd’hui${mine.length ? ' · ★ ' + mine.length + ' de tes séries' : ''}</p>${it.slice(0, 5).map(n => `<div class="nrow ${n.mine ? 'mine' : ''}" data-go="releases">${nwBtn(n)}${n.mine ? '★ ' : ''}<b>${esc(n.s ? n.s + (n.t ? ' T' + n.t : '') : n.n)}</b> <span class="mut">· ${esc(KN[n.k] || '')}</span></div>`).join('')}` : '<p class="mut">Rien d’enregistré pour aujourd’hui (la recherche passe chaque matin).</p>'}</section>`; })()}
     <details class="hmore"><summary>Séries à compléter <span class="mut">${worst.length ? '· ' + totalMiss + ' tomes manquants' : ''}</span></summary>${worst.map(r => `<div class="hser" data-go="series"><b>${esc(r.s.name)}</b> <span class="mut">${r.miss.length} manquant(s)</span><div class="chips">${r.miss.slice(0, 14).map(n => `<span class="chip miss">T${n}</span>`).join('')}${r.miss.length > 14 ? '<span class="chip">…</span>' : ''}</div></div>`).join('') || '<p class="mut">Aucun tome manquant 🎉</p>'}</details>
     <details class="hmore"><summary>Ajouts par jour</summary>${addedPerDay()}</details>
   </div>`;
   view.querySelectorAll('[data-go]').forEach(e => e.onclick = ev => { ev.stopPropagation(); tab = e.dataset.go; render(); window.scrollTo(0, 0); });
+  bindNews(vHome);
   view.querySelectorAll('[data-id]').forEach(e => e.onclick = () => editBook(state.books.find(x => x.id === e.dataset.id)));
 }
 
@@ -522,10 +523,27 @@ const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet
 let newsJour = '';
 const KN = { manga: 'Mangas', bd: 'BD', comics: 'Comics', roman: 'Romans', autre: 'Autres' };
 function newsDays() { return Object.keys(window.NEWS || {}).sort(); }
+function newsBook(n) { // livre déjà dans la bibliothèque / wishlist pour cette nouveauté (ISBN, sinon série + tome)
+  const sr = n.s ? state.series.find(x => norm(x.name) === norm(n.s)) : null;
+  return state.books.find(b => !isHidden(b) && ((n.i && b.isbn && b.isbn.replace(/\D/g, '') === n.i) || (sr && n.t && b.seriesId === sr.id && b.tome === n.t) || (!n.s && !n.t && norm(b.title) === norm(n.n)))) || null;
+}
+function newsWish(n) { // ♡ ajoute à la wishlist, ♥ la retire (seulement un souhait)
+  const ex = newsBook(n);
+  if (ex) {
+    if (ex.status !== 'wish') return toast('Déjà dans ta bibliothèque ✔');
+    state.books = state.books.filter(b => b.id !== ex.id); save(); return toast('Retiré de ta wishlist');
+  }
+  undoBegin([]);
+  const sr = n.s ? getOrCreateSeries(n.s) : null, own = sr ? (seriesBooks().get(sr.id) || []).filter(b => b.status !== 'wish') : [];
+  const top = f => { const c = new Map(); own.forEach(b => b[f] && c.set(b[f], (c.get(b[f]) || 0) + 1)); return [...c].sort((a, b) => b[1] - a[1])[0]?.[0] || ''; };
+  state.books.push({ id: uid(), title: n.s && n.t ? `${n.s} T${n.t}` : n.n, authors: top('authors'), seriesId: sr ? sr.id : null, tome: n.t || null, isbn: n.i || '', kind: KINDS[n.k] ? n.k : (top('kind') || ''), publisher: n.e || top('publisher'), pubdate: n.d || '', status: 'wish', addedAt: new Date().toISOString(), extra: { src: { wish: 'nouveautés du jour' } } });
+  undoEnd('Ajouté à la wishlist'); save(); toast('Ajouté à ta wishlist ♡');
+}
 function newsDuJour(jour) { // éléments du jour, ceux de tes séries en premier
   const mine = new Set(state.series.map(x => norm(x.name)));
-  return ((window.NEWS || {})[jour] || []).map(n => ({ ...n, mine: !!n.s && mine.has(norm(n.s)) })).sort((a, b) => b.mine - a.mine || (a.s || a.n).localeCompare(b.s || b.n, 'fr'));
+  return ((window.NEWS || {})[jour] || []).map((n, ix) => ({ ...n, d: jour, id: jour + '|' + ix, mine: !!n.s && mine.has(norm(n.s)) })).sort((a, b) => b.mine - a.mine || (a.s || a.n).localeCompare(b.s || b.n, 'fr'));
 }
+const nwBtn = n => { const b = newsBook(n); return `<button type="button" class="nw ${b ? (b.status === 'wish' ? 'on' : 'own') : ''}" data-nw="${esc(n.id)}" title="${b ? (b.status === 'wish' ? 'Dans ta wishlist : retirer' : 'Déjà dans ta bibliothèque') : 'Ajouter à ma wishlist'}">${b ? (b.status === 'wish' ? '♥' : '✔') : '♡'}</button>`; };
 function newsHTML() {
   const days = newsDays(), auj = new Date().toISOString().slice(0, 10);
   if (!newsJour) newsJour = days.includes(auj) ? auj : (days[days.length - 1] || auj);
@@ -535,9 +553,10 @@ function newsHTML() {
   return `<h3 style="margin-bottom:4px">Nouveautés du jour</h3>
     <div class="row calnav"><button class="ghost" data-nd="-1" style="flex:0" ${i <= 0 ? 'disabled' : ''}>‹</button><b style="flex:1;text-align:center">${jolie(newsJour)}${newsJour === auj ? ' · aujourd’hui' : ''}</b><button class="ghost" data-nd="1" style="flex:0" ${i < 0 || i >= days.length - 1 ? 'disabled' : ''}>›</button></div>
     ${!days.length ? '<p class="mut">Pas encore de nouveautés : la recherche quotidienne les ajoute chaque matin (PC allumé).</p>' : !items.length ? '<p class="mut">Aucune nouveauté enregistrée ce jour-là.</p>' : `<p class="mut">${items.length} sortie(s)${nMine ? ' · <b style="color:var(--pri)">★ ' + nMine + ' de tes séries</b>' : ''}</p>` +
-      Object.keys(KN).filter(k => par[k]).map(k => `<details class="hmore" ${k === 'manga' || par[k].some(n => n.mine) ? 'open' : ''}><summary>${KN[k]} <span class="mut">(${par[k].length})</span></summary>${par[k].map(n => `<div class="nrow ${n.mine ? 'mine' : ''}">${n.mine ? '★ ' : ''}<b>${esc(n.s ? n.s + (n.t ? ' T' + n.t : '') : n.n)}</b>${n.s && n.n && norm(n.n).replace(norm(n.s), '').replace(/\b(t|tome|vol|volume|n)? ?\d+\b/g, '').trim() ? ` <span class="mut">· ${esc(n.n)}</span>` : ''}${n.e ? ` <span class="mut">· ${esc(n.e)}</span>` : ''}</div>`).join('')}</details>`).join('')}`;
+      Object.keys(KN).filter(k => par[k]).map(k => `<details class="hmore" ${k === 'manga' || par[k].some(n => n.mine) ? 'open' : ''}><summary>${KN[k]} <span class="mut">(${par[k].length})</span></summary>${par[k].map(n => `<div class="nrow ${n.mine ? 'mine' : ''}">${nwBtn(n)}${n.mine ? '★ ' : ''}<b>${esc(n.s ? n.s + (n.t ? ' T' + n.t : '') : n.n)}</b>${n.s && n.n && norm(n.n).replace(norm(n.s), '').replace(/\b(t|tome|vol|volume|n)? ?\d+\b/g, '').trim() ? ` <span class="mut">· ${esc(n.n)}</span>` : ''}${n.e ? ` <span class="mut">· ${esc(n.e)}</span>` : ''}</div>`).join('')}</details>`).join('')}`;
 }
 function bindNews(rerender) {
+  view.querySelectorAll('[data-nw]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const [jour, ix] = b.dataset.nw.split('|'), n = newsDuJour(jour).find(x => x.id === b.dataset.nw); if (n) { newsWish(n); rerender(); } });
   view.querySelectorAll('[data-nd]').forEach(b => b.onclick = () => { const d = newsDays(), i = d.indexOf(newsJour) + +b.dataset.nd; if (d[i]) { newsJour = d[i]; rerender(); } });
 }
 function vCalendrier() {
