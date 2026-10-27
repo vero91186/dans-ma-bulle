@@ -54,3 +54,23 @@ Veille Calibre : au premier lancement, le script crée aussi une tâche Windows 
 
 Depuis la v2, la synchro relie chaque fiche à son numéro Calibre : Calibre fait foi pour titre, auteurs, série, tome et éditeur ; le site garde statut, notes, dates, avis et prêts.
 Avant la première exécution, lancer dans SQL Editor : `alter table ml_books add column if not exists calibre_id int;`
+
+## Lecteur pour tablette (EPUB, CBZ, PDF)
+Le site contient un lecteur : sur la fiche d'un livre relié à Calibre, le bouton **📖 Lire** ouvre le livre en plein écran
+(romans : texte réglable, thèmes clair/sépia/sombre, sommaire ; manga/BD : 1 ou 2 pages, sens manga ; PDF page par page).
+La progression est enregistrée dans la fiche (bouton « Reprendre · 42 % »), le statut passe en « En cours » puis « Lu »,
+et les pages lues alimentent les séances de lecture. Pour lire sans réseau : bouton ⬇ dans le lecteur (livre gardé sur la tablette).
+
+Les fichiers ne sont pas dans Supabase : ils sont servis depuis ta bibliothèque Calibre par `serveur_calibre.py`
+(lecture seule, aucune dépendance, protégé par un jeton).
+
+1. **Lancer le serveur.** Sur le PC : `lancer_serveur_calibre.bat`. Sur le NAS (Docker) : `docker-compose.serveur.yml`.
+   Il affiche (ou, sous Docker, reprend) le **jeton** à recopier sur la tablette.
+2. **Adresse en HTTPS.** Le site étant en https, le navigateur refuse une adresse `http://` vers le NAS. Le plus simple :
+   installer **Tailscale** sur le NAS (ou le PC) et sur la tablette, puis lancer sur le NAS `tailscale serve --bg 8787` :
+   Tailscale donne une adresse `https://…ts.net` valable à la maison comme à l'extérieur, sans ouvrir de port.
+   (Alternative : `--cert` et `--key` pour fournir son propre certificat.)
+3. **Sur la tablette** : Réglages > Lecteur > coller l'adresse et le jeton > « Tester la connexion ».
+
+Formats pris en charge : EPUB, CBZ, PDF. Les CBR (RAR), AZW3 et MOBI ne sont pas lisibles : convertis-les en CBZ / EPUB dans Calibre.
+Les bibliothèques du lecteur (epub.js, JSZip, pdf.js) sont dans `lib/` : rien ne se charge depuis Internet.

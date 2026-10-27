@@ -260,3 +260,46 @@ button[disabled]{opacity:.35}
 .nw.own{color:var(--ok);border-color:var(--ok)}
 
 .isbnpick{margin:6px 0;font-size:.85rem}.isbnpick button{margin-top:4px}
+
+/* ---------- Lecteur (EPUB, CBZ, PDF) ---------- */
+#lecteur{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:var(--rbg);color:var(--rfg);overscroll-behavior:contain;-webkit-user-select:none;user-select:none}
+#lecteur.rd-light{--rbg:#fff;--rfg:#1d2433}
+#lecteur.rd-sepia{--rbg:#f4ecd8;--rfg:#5b4636}
+#lecteur.rd-dark{--rbg:#14161a;--rfg:#d6d6d6}
+.rd-stage{position:absolute;inset:0;overflow:hidden;background:var(--rbg)}
+.rd-zones{position:absolute;inset:0;z-index:2;touch-action:pan-y}
+.rd-bar{position:absolute;left:0;right:0;z-index:5;display:flex;align-items:center;gap:6px;padding:8px 10px;background:rgba(20,22,28,.94);color:#eee;transition:transform .2s,opacity .2s}
+.rd-top{top:0;padding-top:calc(8px + env(safe-area-inset-top))}
+.rd-bot{bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom));gap:12px}
+.rd-nobars .rd-top{transform:translateY(-100%);opacity:0;pointer-events:none}
+.rd-nobars .rd-bot{transform:translateY(100%);opacity:0;pointer-events:none}
+.rd-bar button{background:none;border:0;color:#eee;font-size:1.25rem;min-width:44px;height:44px;border-radius:8px}
+.rd-bar button:active,.rd-bar button.on{background:rgba(255,255,255,.16)}
+.rd-title{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.95rem}
+.rd-bot input[type=range]{flex:1;padding:0;border:0;background:none;accent-color:var(--pri)}
+.rd-info{font-size:.8rem;white-space:nowrap;min-width:6.5em;text-align:right}
+.rd-panel{position:absolute;z-index:6;top:calc(58px + env(safe-area-inset-top));right:8px;width:min(92vw,360px);max-height:70vh;overflow:auto;background:rgba(20,22,28,.97);color:#eee;border-radius:12px;padding:10px 12px;box-shadow:0 8px 28px rgba(0,0,0,.4)}
+.rd-panel[hidden]{display:none}
+.rd-g{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.rd-g>span{width:100%;font-size:.75rem;color:#9aa4b8}
+.rd-g button{background:rgba(255,255,255,.1);border:0;color:#eee;border-radius:8px;padding:9px 12px;min-height:42px}
+.rd-g button.on{background:var(--pri)}
+.rd-tocp{right:auto;left:8px}
+.rd-tocp a{display:block;padding:11px 12px;border-bottom:1px solid rgba(255,255,255,.08);cursor:pointer;font-size:.92rem}
+.rd-load{position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;background:var(--rbg);text-align:center;padding:24px}
+.rd-load>div{max-width:420px}
+.rd-pb{height:6px;background:rgba(128,128,128,.3);border-radius:3px;overflow:hidden;margin-top:10px}
+.rd-pb i{display:block;height:100%;width:0;background:var(--pri);transition:width .15s}
+.rd-stage.rd-pages{display:flex;align-items:center;justify-content:center;touch-action:pan-y pinch-zoom}
+.rd-spread{display:flex;align-items:center;justify-content:center;width:100%;height:100%;gap:0}
+.rd-spread img{max-width:100%;max-height:100%;object-fit:contain;display:block;pointer-events:none}
+.rd-spread.two img{max-width:50%}
+.rd-spread canvas{display:block;pointer-events:none;background:#fff}
+.rd-stage.rd-pages.rd-width{display:block;overflow:auto;-webkit-overflow-scrolling:touch}
+.rd-width .rd-spread{height:auto;align-items:flex-start}
+.rd-width .rd-spread img{max-height:none;width:100%;height:auto}
+.rd-width .rd-spread.two img{width:50%}
+.rd-launch{display:flex;gap:8px;align-items:center;margin:10px 0}
+.rd-launch .rd-go{flex:1;min-height:46px;font-size:1.05rem}
+.rd-launch select{width:auto}
+#lecteur.rd-epub .rd-stage{top:14px;bottom:14px}

@@ -1,8 +1,9 @@
-const CACHE = 'meslivres-v63';
+const CACHE = 'meslivres-v64';
 const COVERS = 'couvertures';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'extras.js', 'cloud.js', 'config.js', 'manifest.webmanifest', 'icon.svg'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE && x !== COVERS).map(x => caches.delete(x))))); self.clients.claim(); });
+const LIBS = ['lib/jszip.min.js', 'lib/epub.min.js', 'lib/pdf.min.js', 'lib/pdf.worker.min.js'];
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'extras.js', 'lecteur.js', 'cloud.js', 'config.js', 'manifest.webmanifest', 'icon.svg'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES).then(() => Promise.all(LIBS.map(u => c.add(u).catch(() => {})))))); self.skipWaiting(); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE && x !== COVERS && x !== 'livres-hors-ligne').map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (u.origin !== location.origin) {

@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Serveur de fichiers « Dans ma bulle » : sert les livres de ta bibliothèque Calibre (EPUB, CBZ, PDF)
+au lecteur du site, sur la tablette. Lecture seule, aucune dépendance (Python 3.8+).
+
+Lancement :  python serveur_calibre.py --biblio Y:\\            (Windows)
+             python3 serveur_calibre.py --biblio /volume1/calibre   (NAS)
+Au premier lancement, un jeton secret est créé dans serveur_config.json : à coller dans
+Réglages > Lecteur du site. Pour y accéder en HTTPS depuis le site : « tailscale serve --bg 8787 »
+(voir le README), ou --cert / --key si tu as un certificat.
+"""
+import argparse, contextlib, hmac, json, mimetypes, os, re, secrets, sqlite3, ssl, sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs, unquote
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CFG = os.path.join(HERE, 'serveur_config.json')
+FORMATS = {'epub': 'application/epub+zip', 'cbz': 'application/vnd.comicbook+zip', 'pdf': 'application/pdf',
+           'cbr': 'application/vnd.comicbook-rar'}
+
+ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+ap.add_argument('--biblio', help='dossier de la bibliothèque Calibre (celui qui contient metadata.db)')
+ap.add_argument('--port', type=int, help='port (8787 par défaut)')
+ap.add_argument('--host', default='0.0.0.0', help='adresse d\'écoute (0.0.0.0 par défaut)')
+ap.add_argument('--cert'); ap.add_argument('--key')
+args = ap.parse_args()
+
+cfg = {}
+if os.path.isfile(CFG):
+    try: cfg = json.load(open(CFG, encoding='utf-8-sig'))
+    except Exception as e: sys.exit('serveur_config.json illisible : %s' % e)
+# Priorité : options de la ligne de commande > variables d'environnement (Docker) > serveur_config.json
+if args.biblio or os.environ.get('BULLE_BIBLIO'): cfg['biblio'] = args.biblio or os.environ['BULLE_BIBLIO']
+if args.port or os.environ.get('BULLE_PORT'): cfg['port'] = args.port or int(os.environ['BULLE_PORT'])
+cfg.setdefault('port', 8787)
+if os.environ.get('BULLE_TOKEN'): cfg['token'] = os.environ['BULLE_TOKEN']
+elif not cfg.get('token'): cfg['token'] = secrets.token_urlsafe(24)
+if not cfg.get('biblio'):
+    sys.exit('Indique la bibliothèque Calibre : --biblio "Y:\\" (le dossier qui contient metadata.db)')
+if not os.environ.get('BULLE_TOKEN'):
+    try:
+        json.dump(cfg, open(CFG, 'w', encoding='utf-8'), indent=2, ensure_ascii=False); os.chmod(CFG, 0o600)
+    except OSError: pass
+
+ROOT = os.path.realpath(cfg['biblio'])
+DB = os.path.join(ROOT, 'metadata.db')
+if not os.path.isfile(DB):
+    sys.exit('metadata.db introuvable dans %s' % ROOT)
+TOKEN = cfg['token']
+
+
+def db():
+    """Calibre peut écrire pendant qu'on lit : connexion en lecture seule, ouverte à chaque requête."""
+    c = sqlite3.connect('file:%s?mode=ro' % DB.replace('\\', '/'), uri=True, timeout=5)
+    return c
+
+
+def fichier(cid, fmt):
+    """Chemin réel du fichier d'un livre Calibre pour un format, ou None."""
+    with contextlib.closing(db()) as c:
+        row = c.execute('select b.path, d.name from books b join data d on d.book = b.id where b.id = ? and upper(d.format) = ?',
+                        (cid, fmt.upper())).fetchone()
+    if not row: return None
+    dossier = os.path.realpath(os.path.join(ROOT, row[0]))
+    if os.path.commonpath([ROOT, dossier]) != ROOT: return None  # protège contre un chemin qui sortirait de la bibliothèque
+    p = os.path.join(dossier, '%s.%s' % (row[1], fmt.lower()))
+    if os.path.isfile(p): return p
+    try:  # extension en majuscules sur certains systèmes
+        for n in os.listdir(dossier):
+            if n.lower() == ('%s.%s' % (row[1], fmt)).lower(): return os.path.join(dossier, n)
+    except OSError: pass
+    return None
+
+
+def formats_du_livre(cid):
+    with contextlib.closing(db()) as c:
+        rows = c.execute('select lower(d.format) from data d where d.book = ?', (cid,)).fetchall()
+    out = []
+    for (f,) in rows:
+        p = fichier(cid, f)
+        if p: out.append({'fmt': f, 'taille': os.path.getsize(p)})
+    return out
+
+
+class H(BaseHTTPRequestHandler):
+    server_version = 'DansMaBulle'
+    protocol_version = 'HTTP/1.1'
+
+    def log_message(self, fmt, *a):
+        sys.stderr.write('%s %s\n' % (self.address_string(), fmt % a))
+
+    def cors(self):
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Headers', 'Authorization, Range, Content-Type')
+        self.send_header('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS')
+        self.send_header('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges')
+        self.send_header('Access-Control-Allow-Private-Network', 'true')
+        self.send_header('Access-Control-Max-Age', '86400')
+
+    def json(self, code, obj):
+        b = json.dumps(obj, ensure_ascii=False).encode('utf-8')
+        self.send_response(code); self.cors()
+        self.send_header('Content-Type', 'application/json; charset=utf-8'); self.send_header('Content-Length', str(len(b)))
+        self.send_header('Cache-Control', 'no-store'); self.end_headers()
+        if self.command != 'HEAD': self.wfile.write(b)
+
+    def autorise(self, q):
+        t = q.get('t', [''])[0]
+        a = self.headers.get('Authorization', '')
+        if a.lower().startswith('bearer '): t = a[7:].strip()
+        return bool(t) and hmac.compare_digest(t.encode(), TOKEN.encode())
+
+    def do_OPTIONS(self):
+        self.send_response(204); self.cors(); self.send_header('Content-Length', '0'); self.end_headers()
+
+    def do_HEAD(self): self.do_GET()
+
+    def do_GET(self):
+        u = urlparse(self.path); q = parse_qs(u.query); p = unquote(u.path)
+        try:
+            if p in ('/', '/ping'):  # test de connexion, jeton vérifié pour dire au site si tout est bon
+                return self.json(200, {'ok': True, 'jeton_valide': self.autorise(q), 'nom': 'Dans ma bulle'})
+            if not self.autorise(q): return self.json(401, {'erreur': 'jeton invalide'})
+            m = re.fullmatch(r'/livre/(\d+)', p)
+            if m: return self.json(200, {'formats': formats_du_livre(int(m.group(1)))})
+            m = re.fullmatch(r'/fichier/(\d+)/([A-Za-z0-9]{2,5})', p)
+            if m: return self.envoyer(int(m.group(1)), m.group(2).lower())
+            return self.json(404, {'erreur': 'introuvable'})
+        except (BrokenPipeError, ConnectionResetError): pass
+        except sqlite3.Error as e: self.json(503, {'erreur': 'bibliothèque Calibre indisponible : %s' % e})
+        except Exception as e: self.json(500, {'erreur': str(e)})
+
+    def envoyer(self, cid, fmt):
+        if fmt not in FORMATS: return self.json(400, {'erreur': 'format non pris en charge'})
+        f = fichier(cid, fmt)
+        if not f: return self.json(404, {'erreur': 'fichier introuvable'})
+        taille = os.path.getsize(f); debut, fin, code = 0, taille - 1, 200
+        r = self.headers.get('Range')
+        if r:
+            m = re.fullmatch(r'bytes=(\d*)-(\d*)', r.strip())
+            if m and (m.group(1) or m.group(2)):
+                if m.group(1): debut = int(m.group(1)); fin = int(m.group(2)) if m.group(2) else taille - 1
+                else: debut = max(0, taille - int(m.group(2)))
+                fin = min(fin, taille - 1)
+                if debut > fin:
+                    self.send_response(416); self.cors(); self.send_header('Content-Range', 'bytes */%d' % taille)
+                    self.send_header('Content-Length', '0'); self.end_headers(); return
+                code = 206
+        self.send_response(code); self.cors()
+        self.send_header('Content-Type', FORMATS[fmt]); self.send_header('Accept-Ranges', 'bytes')
+        self.send_header('Content-Length', str(fin - debut + 1))
+        if code == 206: self.send_header('Content-Range', 'bytes %d-%d/%d' % (debut, fin, taille))
+        self.send_header('Cache-Control', 'private, max-age=3600'); self.end_headers()
+        if self.command == 'HEAD': return
+        with open(f, 'rb') as fh:
+            fh.seek(debut); reste = fin - debut + 1
+            while reste > 0:
+                b = fh.read(min(1 << 20, reste))
+                if not b: break
+                self.wfile.write(b); reste -= len(b)
+
+
+if __name__ == '__main__':
+    srv = ThreadingHTTPServer((args.host, cfg['port']), H)
+    proto = 'http'
+    if args.cert and args.key:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(args.cert, args.key)
+        srv.socket = ctx.wrap_socket(srv.socket, server_side=True); proto = 'https'
+    with contextlib.closing(db()) as c: n = c.execute('select count(*) from books').fetchone()[0]
+    print('Dans ma bulle - serveur de fichiers : %d livres dans %s' % (n, ROOT))
+    print('Écoute sur %s://%s:%d' % (proto, args.host, cfg['port']))
+    print('Jeton (à coller dans Réglages > Lecteur) : %s' % TOKEN)
+    try: srv.serve_forever()
+    except KeyboardInterrupt: print('\nArrêt.')

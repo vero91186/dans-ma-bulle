@@ -1,0 +1,17 @@
+# Serveur de fichiers « Dans ma bulle » pour le NAS (lecture seule sur ta bibliothèque Calibre).
+# 1. Remplace /chemin/vers/calibre par le dossier qui contient metadata.db
+# 2. Remplace le jeton par une longue suite de caractères au hasard (à recopier dans Réglages > Lecteur)
+# 3. docker compose -f docker-compose.serveur.yml up -d
+services:
+  bulle-serveur:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    working_dir: /app
+    command: python serveur_calibre.py
+    ports: ["8787:8787"]
+    environment:
+      BULLE_BIBLIO: /biblio
+      BULLE_TOKEN: "change-moi-par-une-longue-suite-aleatoire"
+    volumes:
+      - ./serveur_calibre.py:/app/serveur_calibre.py:ro
+      - /chemin/vers/calibre:/biblio:ro

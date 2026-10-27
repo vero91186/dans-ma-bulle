@@ -5,3 +5,5 @@ sync_veille.txt
 sync_import_essai.txt
 export_series/
 import_series/
+serveur_calibre.py
+docker-compose.serveur.yml
