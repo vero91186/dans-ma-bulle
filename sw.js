@@ -1,4 +1,4 @@
-const CACHE = 'meslivres-v65';
+const CACHE = 'meslivres-v66';
 const COVERS = 'couvertures';
 const LIBS = ['lib/jszip.min.js', 'lib/epub.min.js', 'lib/pdf.min.js', 'lib/pdf.worker.min.js'];
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'extras.js', 'lecteur.js', 'cloud.js', 'config.js', 'manifest.webmanifest', 'icon.svg'];

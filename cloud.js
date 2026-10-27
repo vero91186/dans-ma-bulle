@@ -101,8 +101,14 @@ async function pullAll(tbl) {
   }
   return all;
 }
+let lastPull = Date.now();
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !sb || !cloudUser || state.dirty || pushing) return;
+  if (Date.now() - lastPull < 600000 || (typeof dlg !== 'undefined' && dlg.open)) return;   // retour sur le site après 10 min : on recharge les changements faits ailleurs
+  await pullAndMerge(); if (!state.dirty && window.render) render();
+});
 async function pullAndMerge() {
-  setSync('Chargement…', 'wait');
+  lastPull = Date.now(); setSync('Chargement…', 'wait');
   try {
     window.PS_COL = !(await sb.from(T.series).select('pub_status').limit(1)).error;
     const [bs, ss, se, st] = await Promise.all([pullAll('books'), pullAll('series'), pullAll('sessions'), sb.from(T.settings).select('goal,sync_info').maybeSingle().then(r => r.error ? sb.from(T.settings).select('goal').maybeSingle() : r)]);
@@ -115,6 +121,7 @@ async function pullAndMerge() {
       if (state.books.length && (state.uid || confirm(`Envoyer les ${state.books.length} livres présents sur cet appareil vers ton compte ?`))) { state.dirty = true; }
       else { state = { books: [], series: [], sessions: [], goal: state.goal }; }
     } else if (state.dirty && state.uid === cloudUser.id) {
+      for (const t of ['books', 'series', 'sessions']) { const have = new Set(state[t].map(x => x.id)); cloud[t].forEach(x => { if (!have.has(x.id)) state[t].push(x); }); } // fiches ajoutées entre-temps (synchro Calibre…) : on les garde au lieu de les effacer
       synced = { books: snap('books'), series: snap('series'), sessions: snap('sessions') }; // modifications locales non envoyées : elles priment
     } else {
       state.books = cloud.books; state.series = cloud.series; state.sessions = cloud.sessions;
