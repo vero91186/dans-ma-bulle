@@ -265,9 +265,14 @@ for c in calibre:
     # Calibre l'emporte sur tout ce qu'il renseigne (titre, auteurs, série, tome, éditeur, ISBN, date, note, étiquettes, résumé, couverture) ; une valeur vide dans Calibre ne vide pas le site
     # Lignes de mise à jour : toujours les MÊMES colonnes (sinon l'envoi par lot mettrait des vides)
     anciens = [x.strip() for x in (b.get('tags') or '').split(',') if x.strip()]
+    # Série et tome : Calibre fait foi, y compris quand la série est retirée (livre redevenu sans série = one-shot)
+    nouvelle_serie = serie_id(c['series']) if c['series'] else None
+    if not c['series']: nouveau_tome = None
+    elif c['tome']: nouveau_tome = c['tome']
+    else: nouveau_tome = b.get('tome') if nouvelle_serie == b.get('series_id') else None   # tome non entier dans Calibre : on garde celui du site seulement si la série n'a pas changé
     ligne = {'id': b['id'], 'calibre_id': c['cid'], 'title': c['title'], 'authors': c['authors'],
-             'series_id': serie_id(c['series']) if c['series'] else b.get('series_id'),
-             'tome': c['tome'] if (c['series'] and c['tome']) else b.get('tome'),
+             'series_id': nouvelle_serie,
+             'tome': nouveau_tome,
              'publisher': c['publisher'] or b.get('publisher'),
              'isbn': c['isbn'] or b.get('isbn'), 'pubdate': c['pubdate'] or b.get('pubdate'), 'rating': c['rating'] or b.get('rating'),
              'tags': tags_avec_formats(c['tl'], c['fm']),
