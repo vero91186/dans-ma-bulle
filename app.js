@@ -107,8 +107,10 @@ function authorsDisp(b) {
 const authorsText = b => authorsDisp(b).join(', ');
 const isOne = b => { const o = b.extra && b.extra.oneshot; return o === false ? false : !!o || (!b.seriesId && !b.tome); }; // sans série ni tome = one-shot par défaut ; décoché à la main = jamais one-shot
 const isHidden = b => !!(b.extra && b.extra.hidden);
+const _dk = new WeakMap();
+const dupBase = b => { const c = _dk.get(b); if (c && c.t === b.title && c.a === b.authors) return c.k; const k = norm(b.title) + '|' + norm(b.authors); _dk.set(b, { t: b.title, a: b.authors, k }); return k; };
 function dupKeys() {
-  const m = {}; state.books.forEach(b => { if (isHidden(b) || (b.extra && b.extra.nodup)) return; const k = b.isbn || (norm(b.title) + '|' + norm(b.authors)); (m[k] = m[k] || []).push(b.id); if (b.seriesId && b.tome) (m['s:' + b.seriesId + ':' + b.tome] = m['s:' + b.seriesId + ':' + b.tome] || []).push(b.id); });
+  const m = {}; state.books.forEach(b => { if (isHidden(b) || (b.extra && b.extra.nodup)) return; const k = b.isbn || dupBase(b); (m[k] = m[k] || []).push(b.id); if (b.seriesId && b.tome) (m['s:' + b.seriesId + ':' + b.tome] = m['s:' + b.seriesId + ':' + b.tome] || []).push(b.id); });
   const d = new Set(); Object.values(m).forEach(a => a.length > 1 && a.forEach(i => d.add(i))); return d;
 }
 const bookScore = b => (b.status !== 'toread' ? 4 : 0) + (b.rating ? 2 : 0) + (b.fav ? 2 : 0) + (b.review ? 2 : 0) + (b.cover ? 1 : 0) + (b.summary ? 1 : 0) + (b.startDate || b.endDate ? 2 : 0) + (b.isbn ? 1 : 0);
@@ -377,8 +379,8 @@ function vLibrary() {
   selList = list; $('#selb').onclick = () => { selMode = !selMode; if (!selMode) sel.clear(); vLibrary(); selBar(); };
   if ($('#gotodup')) $('#gotodup').onclick = e => { e.preventDefault(); tab = 'dups'; render(); };
   if ($('#fbib')) $('#fbib').onclick = e => { e.preventDefault(); openBiblio(authorF); };
-  const mo = $('#more');  // (more : voir ci-dessous) if (mo) mo.onclick = () => { limit += 120; vLibrary(); };
-  $('#q').oninput = e => { query = e.target.value; limit = 120; const p = e.target.selectionStart; vLibrary(); const i = $('#q'); i.focus(); i.setSelectionRange(p, p); };
+  const mo = $('#more'); if (mo) mo.onclick = () => { const y = window.scrollY; limit += 120; vLibrary(); window.scrollTo(0, y); };
+  let qT; $('#q').oninput = e => { const v = e.target.value, p = e.target.selectionStart; clearTimeout(qT); qT = setTimeout(() => { query = v; limit = 120; vLibrary(); const i = $('#q'); i.focus(); i.setSelectionRange(p, p); }, 200); };
   if ($('#fenr')) $('#fenr').onclick = async e => { e.preventDefault(); if (list.length > 150 && !confirm(`Compléter ${list.length} livres peut prendre longtemps. Continuer ?`)) return; await enrichBooks(list, $('#fenp')); };
   $('#fbtn').onclick = () => { filterOpen = !filterOpen; vLibrary(); };
   if ($('#gb')) $('#gb').onchange = e => { groupBy = e.target.value; try { localStorage.setItem('ml_group', groupBy); } catch (_) {} limit = 120; vLibrary(); };
@@ -571,7 +573,7 @@ function vCalendrier() {
   let cells = ''; for (let i = 0; i < decal; i++) cells += '<div class="calday off"></div>';
   for (let j = 1; j <= nbJ; j++) { const d = `${calMois}-${String(j).padStart(2, '0')}`; cells += `<div class="calday ${d === auj ? 'today' : ''}"><span class="caln">${j}</span>${(parJour[j] || []).map(chip).join('')}</div>`; }
   const prochains = plan.filter(f => f.date >= auj.slice(0, f.date.length === 4 ? 4 : f.date.length === 7 ? 7 : 10)).filter(f => f.date.length === 10 ? f.date >= auj : true).slice(0, 12);
-  view.innerHTML = `<div class="row"><h2 style="flex:3">Calendrier des sorties</h2><button class="ghost" id="rl" style="flex:0;white-space:nowrap">☰ Liste par série</button></div>
+  view.innerHTML = `<div class="row"><h2 style="flex:3">Calendrier des sorties</h2><button class="ghost" id="rl" style="flex:0;white-space:nowrap">☰ Liste par série</button><button class="ghost" id="ras" style="flex:0;white-space:nowrap">＋ Annoncer</button></div>
     <div class="row calnav"><button class="ghost" id="cp" style="flex:0">‹</button><b style="flex:1;text-align:center;text-transform:capitalize">${MOIS_FR[mo - 1]} ${an}</b><button class="ghost" id="cn" style="flex:0">›</button><button class="ghost" id="ct" style="flex:0;white-space:nowrap">Aujourd’hui</button></div>
     <div class="calgrid">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<div class="calh">${x}</div>`).join('')}${cells}</div>
     ${approx.length ? `<h3>Ce mois-ci, date non précisée</h3><div class="chips">${approx.map(f => `<span class="chip soon" data-sid="${f.sid}" style="cursor:pointer">${esc(f.serie)} T${f.tome}</span>`).join('')}</div>` : ''}
@@ -583,19 +585,34 @@ function vCalendrier() {
   $('#cp').onclick = () => go(-1); $('#cn').onclick = () => go(1);
   $('#ct').onclick = () => { calMois = new Date().toISOString().slice(0, 7); vCalendrier(); };
   $('#rl').onclick = () => { releasesMode = 'list'; vReleases(); };
+  $('#ras').onclick = annoncerSortie;
   bindNews(vCalendrier);
   view.querySelectorAll('[data-sid]').forEach(e => e.onclick = () => { const sr = seriesById(e.dataset.sid); if (sr) editSeries(sr); });
+}
+function annoncerSortie() {
+  open(`<h3>Annoncer une sortie</h3><datalist id="as-l">${state.series.map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>
+    <label>Série</label><input id="as-s" list="as-l" autocomplete="off"><div class="row"><div><label>Tome</label><input id="as-t" type="number" min="1"></div><div><label>Date (AAAA-MM-JJ)</label><input id="as-d" type="date"></div></div>
+    <label>Titre (facultatif)</label><input id="as-ti"><label>ISBN (facultatif)</label><input id="as-i">
+    <div class="row" style="margin-top:12px"><button class="ghost" id="as-x">Annuler</button><button class="primary" id="as-ok">Enregistrer</button></div>`);
+  $('#as-x').onclick = close;
+  $('#as-ok').onclick = () => {
+    const name = $('#as-s').value.trim(), t = +$('#as-t').value; if (!name || !t) return toast('Indique la série et le numéro du tome');
+    const s = getOrCreateSeries(name); s.found = (s.found || []).filter(f => f.tome !== t);
+    s.found.push({ tome: t, title: $('#as-ti').value.trim() || `${s.name} T${t}`, date: $('#as-d').value, isbn: $('#as-i').value.trim(), manual: true });
+    save(); close(); render(); toast(`${s.name} T${t} annoncé`);
+  };
 }
 function vReleases() {
   if (releasesMode === 'cal') return vCalendrier();
   const rows = state.series.map(s => ({ s, up: upcoming(s), miss: missingTomes(s) })).filter(r => r.up.length || r.miss.length);
   const now = new Date().toISOString().slice(0, 10);
-  view.innerHTML = `<div class="row"><h2 style="flex:3">Sorties & tomes à acheter</h2><button class="ghost" id="rc" style="flex:0;white-space:nowrap">📅 Calendrier</button><button class="primary" id="chk">Vérifier</button></div>
+  view.innerHTML = `<div class="row"><h2 style="flex:3">Sorties & tomes à acheter</h2><button class="ghost" id="rc" style="flex:0;white-space:nowrap">📅 Calendrier</button><button class="ghost" id="ras" style="flex:0;white-space:nowrap">＋ Annoncer</button><button class="primary" id="chk">Vérifier</button></div>
     <p class="mut">« Vérifier » interroge Google Books pour chaque série (connexion requise). Les dates viennent des éditeurs et peuvent être approximatives.</p><div id="prog"></div>` +
     (rows.map(({ s, up, miss }) => `<div class="card"><b>${esc(s.name)}</b> <span class="mut">${s.checkedAt ? 'vérifié le ' + s.checkedAt.slice(0, 10) : 'jamais vérifié'}</span>
       ${up.length ? `<div class="chips">${up.map(f => `<span class="chip ${f.future ? 'soon' : 'miss'}" title="${esc(f.title)}">T${f.tome} · ${f.date ? (f.future ? 'sort le ' : 'paru ') + dateAff(f) : 'date ?'}</span>`).join('')}</div>` : ''}
       ${miss.length && !up.length ? `<div class="chips">${miss.map(n => `<span class="chip miss">T${n}</span>`).join('')}</div>` : ''}</div>`).join('') || '<p class="mut">Rien à signaler pour l’instant.</p>');
   $('#rc').onclick = () => { releasesMode = 'cal'; vReleases(); };
+  $('#ras').onclick = annoncerSortie;
   $('#chk').onclick = async () => {
     const list = state.series.filter(s => hasBooks(s.id) && suivie(s)); let ok = 0;
     for (let i = 0; i < list.length; i++) { $('#prog').textContent = `Série ${i + 1}/${list.length} : ${list[i].name}…`; if (await checkReleases(list[i])) ok++; await new Promise(r => setTimeout(r, 300)); }

@@ -75,6 +75,9 @@ function homeExtras() {
       try { new Notification('Dans ma bulle', { body: al.slice(0, 3).map(a => `${a.name} T${a.tome} (${a.why})`).join('\n') }); sessionStorage.setItem('ml_notified', '1'); } catch (e) {}
     }
   }
+  const iso = d => d.toISOString().slice(0, 10), t0 = new Date(), auj = iso(t0), dem = iso(new Date(t0.getTime() + 864e5)), fin = iso(new Date(t0.getTime() + 7 * 864e5));
+  const sem = sortiesPlanning().filter(f => f.date.length === 10 && f.date >= auj && f.date <= fin);
+  if (sem.length) h += `<div class="alert" data-go="releases" style="cursor:pointer"><b>📅 Sorties des 7 prochains jours</b>${sem.slice(0, 6).map(f => `<div>${esc(f.serie)} · T${f.tome} <span class="mut">${f.date === auj ? 'aujourd’hui' : f.date === dem ? 'demain' : f.date.slice(8, 10) + '/' + f.date.slice(5, 7)}</span></div>`).join('')}${sem.length > 6 ? `<div class="mut">… et ${sem.length - 6} autre(s)</div>` : ''}</div>`;
   const nWish = state.books.filter(b => b.status === 'wish' && !isHidden(b)).length;
   if (nWish) h += `<div class="alert" data-go="shop" style="cursor:pointer">🛒 <b>${nWish}</b> livre(s) dans ta wishlist → liste de courses</div>`;
   if (chk) h += `<div class="alert" data-go="check" style="cursor:pointer">🔎 <b>${chk}</b> fiche(s) à vérifier (sans couverture, résumé ou année) → ouvrir</div>`;
