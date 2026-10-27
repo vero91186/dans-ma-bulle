@@ -1,0 +1,3 @@
+Ce dossier reçoit series.csv : la liste de tes séries (statut, tomes possédés, sorties connues).
+Envoie ce fichier à Claude pour qu'il cherche les dates de prochaine sortie, puis dépose le fichier qu'il te rend dans le dossier import_series.
+Colonne a_chercher = oui pour les séries en cours ou sans statut.

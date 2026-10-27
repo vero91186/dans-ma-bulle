@@ -1,0 +1,11 @@
+Dépose ici un fichier .csv (séparateur ; ou ,) : la synchro le lit, met à jour le site, puis le range dans le sous-dossier traite.
+
+Colonnes (la première ligne est l'en-tête) :
+  serie    nom de la série (une série inconnue est créée)
+  statut   en cours / terminée / abandonnée (facultatif)
+  total    nombre total de tomes (facultatif)
+  tome     numéro du tome qui va sortir (facultatif)
+  date     date de sortie : AAAA-MM-JJ, AAAA-MM, AAAA ou JJ/MM/AAAA (avec tome)
+  isbn, titre   facultatifs
+
+Une ligne par tome à paraître. Les sorties importées ne sont jamais écrasées par la détection automatique.
