@@ -1,7 +1,6 @@
 sync_config.json
 sync_config.exemple.json
 *.bat
-export_calibre.py
 sync_veille.txt
 sync_import_essai.txt
 export_series/
