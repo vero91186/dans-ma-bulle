@@ -6,7 +6,8 @@ import urllib.request, urllib.error, urllib.parse
 import datetime as _dtm, concurrent.futures
 
 cfg = {'internet': True, 'google_books_key': os.environ.get('GOOGLE_BOOKS_KEY', ''),
-       'max_internet_par_passage': int(os.environ.get('MAX_INTERNET', '2000') or 2000)}
+       'max_internet_par_passage': int(os.environ.get('MAX_INTERNET', '2000') or 2000),
+       'delai_internet_jours': int(os.environ.get('DELAI_JOURS', '30') or 30)}
 URL = os.environ['SUPABASE_URL'].rstrip('/'); KEY = os.environ['SUPABASE_ANON_KEY']
 
 def norm(s):

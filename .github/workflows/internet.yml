@@ -4,6 +4,10 @@ on:
   schedule:
     - cron: '17 3 * * *'   # chaque nuit
   workflow_dispatch:        # lancement manuel possible depuis l'onglet Actions
+    inputs:
+      delai_jours:
+        description: "Ne pas rechercher les fiches déjà cherchées depuis moins de N jours (0 = tout refaire, sauf ce qui a été cherché aujourd'hui)"
+        default: '30'
 
 jobs:
   internet:
@@ -21,4 +25,5 @@ jobs:
           BULLE_EMAIL: ${{ secrets.BULLE_EMAIL }}
           BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
           GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
+          DELAI_JOURS: ${{ inputs.delai_jours || '30' }}
         run: python enrichir_internet.py
