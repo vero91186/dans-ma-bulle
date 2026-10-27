@@ -1,0 +1,42 @@
+name: Importer les sorties et préparer la liste des séries
+
+on:
+  push:
+    paths:
+      - 'import_series/*.csv'     # un fichier déposé par Claude (nouveautés du jour, dates de sortie)
+  schedule:
+    - cron: '40 3 * * *'          # chaque nuit : remet à jour export_series/series.csv
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: importer-sorties
+  cancel-in-progress: false
+
+jobs:
+  importer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Importer dans le site et exporter les séries
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          BULLE_EMAIL: ${{ secrets.BULLE_EMAIL }}
+          BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
+        run: python importer_sorties.py
+      - name: Enregistrer les fichiers rangés et la liste des séries
+        run: |
+          git config user.name "dans-ma-bulle-bot"
+          git config user.email "noreply@github.com"
+          git add -A export_series import_series
+          if git diff --cached --quiet; then echo "Rien à enregistrer."; exit 0; fi
+          git commit -m "Import des sorties et export des séries [skip ci]"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

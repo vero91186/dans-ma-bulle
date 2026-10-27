@@ -2,5 +2,3 @@ __pycache__/
 sync_config.json
 sync_veille.txt
 sync_import_essai.txt
-export_series/
-import_series/
