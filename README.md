@@ -55,6 +55,9 @@ Veille Calibre : au premier lancement, le script crée aussi une tâche Windows 
 Depuis la v2, la synchro relie chaque fiche à son numéro Calibre : Calibre fait foi pour titre, auteurs, série, tome et éditeur ; le site garde statut, notes, dates, avis et prêts.
 Avant la première exécution, lancer dans SQL Editor : `alter table ml_books add column if not exists calibre_id int;`
 
+## ISBN manquants dans Calibre
+`lancer_isbn_calibre.bat` cherche à la BnF l’ISBN des livres Calibre qui n’en ont pas (titre + tome + auteur) et écrit `isbn_trouves.csv` (colonne « confiance » : sûr / à vérifier / introuvable). `--limite 30` pour tester, `--appliquer` pour écrire les ISBN sûrs dans Calibre (Calibre fermé). La synchro les reprend ensuite sur le site.
+
 ## Lecteur pour tablette (EPUB, CBZ, PDF)
 Le site contient un lecteur : sur la fiche d'un livre relié à Calibre, le bouton **📖 Lire** ouvre le livre en plein écran
 (romans : texte réglable, thèmes clair/sépia/sombre, sommaire ; manga/BD : 1 ou 2 pages, sens manga ; PDF page par page).
