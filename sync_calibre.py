@@ -241,7 +241,7 @@ fichiers_livre = groupe("select book, lower(format) || '|' || name from data")
 cache_pages_path = os.path.join(HERE, 'pages_cache.json')
 try: cache_pages = json.load(open(cache_pages_path, encoding='utf-8'))
 except Exception: cache_pages = {}
-PAGES_ON = cfg.get('pages', True); PAGES_MAX = int(cfg.get('pages_par_synchro', 3000)); pages_calcules = [0]
+PAGES_ON = cfg.get('pages', True); PAGES_MAX = int(cfg.get('pages_par_synchro', 6000)); pages_calcules = [0]
 def pages_du_livre(c):
     """Pages d'un livre Calibre d'après ses fichiers, avec cache (taille du fichier) et plafond par synchro pour que la 1re fois reste raisonnable."""
     if not PAGES_ON: return None

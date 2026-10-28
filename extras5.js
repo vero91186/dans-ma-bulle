@@ -108,3 +108,11 @@ function vTypes() {
 }
 const _vPlus5b = vPlus;
 vPlus = function () { _vPlus5b(); view.insertAdjacentHTML('afterbegin', `<div class="card" data-go5b="types" style="cursor:pointer"><b>🏷 Type déduit</b><div class="mut">Devine manga / BD / comics / roman pour les livres sans type</div></div>`); view.querySelector('[data-go5b]').onclick = () => { tab = 'types'; render(); }; };
+
+/* Type déduit : appliqué automatiquement (uniquement aux livres qui n'ont pas de type), sans rien écraser */
+function autoTypes() {
+  if (!state.books || !state.books.length || document.hidden) return;
+  let n = 0; for (const b of state.books) if (!b.kind && !isHidden(b)) { const r = inferKind5(b); if (r) { b.kind = r[0]; n++; } }
+  if (n) { state.books = state.books.map(b => ({ ...b })); save(); toast(n + ' livre(s) typé(s) automatiquement'); }
+}
+setTimeout(autoTypes, 8000); setInterval(autoTypes, 60000);
