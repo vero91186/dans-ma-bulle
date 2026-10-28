@@ -151,7 +151,7 @@ function vCheck() {
 }
 
 /* ---------- Statistiques ---------- */
-let stY = new Date().getFullYear();
+let stY = new Date().getFullYear(), stPT = 'all';
 function vStats() {
   const Y = String(stY), books = state.books.filter(b => !isHidden(b));
   const readAll = books.filter(b => b.status === 'read'), readY = readAll.filter(b => (b.endDate || '').startsWith(Y));
@@ -168,13 +168,19 @@ function vStats() {
   const ymx = Math.max(1, ...years.map(y => y[1]));
   const st = count(books, b => STATUS[b.status]);
   const bars = (arr, m) => arr.map(([n, c]) => `<div class="hb"><span class="hl" title="${esc(n)}">${esc(n)}</span><div class="ht"><i style="width:${Math.max(3, c / m * 100)}%"></i></div><b>${c}</b></div>`).join('') || '<p class="mut">Pas encore de données.</p>';
-  /* Parutions : nombre de livres par année de publication, ventilé par type */
+  /* Parutions : nombre de livres par année de publication, filtrable par type */
   const kOrder = [...Object.keys(KINDS), ''], kName = k => KINDS[k] || 'Sans genre', kCol = k => COL[Math.max(0, kOrder.indexOf(k || '')) % COL.length];
-  const pubY = new Map(); books.forEach(b => { const y = (b.pubdate || '').slice(0, 4); const key = /^\d{4}$/.test(y) ? y : 'Sans date'; const o = pubY.get(key) || { n: 0, k: {} }; o.n++; o.k[b.kind || ''] = (o.k[b.kind || ''] || 0) + 1; pubY.set(key, o); });
-  const pubRows = [...pubY].sort((a, b) => (a[0] === 'Sans date') - (b[0] === 'Sans date') || b[0].localeCompare(a[0])), pmx = Math.max(1, ...pubRows.map(r => r[1].n));
-  const usedK = kOrder.filter(k => pubRows.some(r => r[1].k[k]));
-  const pubHtml = pubRows.length ? `<div class="mut" style="margin-bottom:6px">${usedK.map(k => `<i class="dot" style="background:${kCol(k)}"></i>${esc(kName(k))}`).join(' &nbsp; ')}</div><div style="max-height:420px;overflow:auto">${pubRows.map(([y, o]) => `<div class="hb"><span class="hl">${y}</span><div class="ht" style="display:flex;overflow:hidden">${usedK.filter(k => o.k[k]).map(k => `<i style="width:${o.k[k] / pmx * 100}%;background:${kCol(k)}" title="${esc(kName(k))} : ${o.k[k]}"></i>`).join('')}</div><b>${o.n}</b></div>`).join('')}</div>
-    <details style="margin-top:8px"><summary>Voir le tableau</summary><table class="tbl"><thead><tr><th>Année</th>${usedK.map(k => `<th>${esc(kName(k))}</th>`).join('')}<th>Total</th></tr></thead><tbody>${pubRows.map(([y, o]) => `<tr><td>${y}</td>${usedK.map(k => `<td>${o.k[k] || ''}</td>`).join('')}<td><b>${o.n}</b></td></tr>`).join('')}</tbody></table></details>` : '<p class="mut">Pas encore de données.</p>';
+  const pubAll = books.filter(b => /^\d{4}/.test(b.pubdate || ''));
+  const kAvail = kOrder.filter(k => pubAll.some(b => (b.kind || '') === k));
+  if (stPT !== 'all' && !kAvail.includes(stPT)) stPT = 'all';
+  const pubSel = pubAll.filter(b => stPT === 'all' || (b.kind || '') === stPT), pubNone = books.length - pubAll.length;
+  const pubY = new Map(); pubSel.forEach(b => { const y = b.pubdate.slice(0, 4); pubY.set(y, (pubY.get(y) || 0) + 1); });
+  const dec = new Map(); pubSel.forEach(b => { const d = b.pubdate.slice(0, 3) + '0'; dec.set(d, (dec.get(d) || 0) + 1); });
+  const pubRows = [...pubY].sort((a, b) => b[0].localeCompare(a[0])), pmx = Math.max(1, ...pubRows.map(r => r[1]));
+  const pubHtml = `<div class="filters">${[['all', 'Tous types', pubAll.length], ...kAvail.map(k => [k, kName(k), pubAll.filter(b => (b.kind || '') === k).length])].map(([k, l, n]) => `<button class="ghost ${stPT === k ? 'on' : ''}" data-pt="${k}">${esc(l)} (${n})</button>`).join('')}</div>
+    ${pubRows.length ? `<div class="mut" style="margin:4px 0 8px">Par décennie : ${[...dec].sort((a, b) => b[0].localeCompare(a[0])).map(([d, n]) => `<b>${d}s</b> ${n}`).join(' · ')}</div>
+    <div style="max-height:460px;overflow:auto">${pubRows.map(([y, n]) => `<div style="display:flex;align-items:center;gap:8px;margin:3px 0"><span style="width:2.8rem;font-size:.85rem;flex:0 0 auto">${y}</span><div style="flex:1;background:var(--bd);border-radius:5px;height:18px"><i style="display:block;height:100%;width:${Math.max(2, n / pmx * 100)}%;background:${stPT === 'all' ? 'var(--pri)' : kCol(stPT)};border-radius:5px"></i></div><b style="width:2.2rem;text-align:right;flex:0 0 auto;font-size:.9rem">${n}</b></div>`).join('')}</div>` : '<p class="mut">Aucun livre avec une date de parution pour ce type.</p>'}
+    ${pubNone ? `<p class="mut" style="margin-top:8px">${pubNone} livre(s) sans date de parution ne sont pas comptés.</p>` : ''}`;
   view.innerHTML = `<div class="row"><button class="ghost" id="sy-p" style="flex:0">◀</button><h2 style="text-align:center;margin:0">Statistiques ${Y}</h2><button class="ghost" id="sy-n" style="flex:0">▶</button></div>
     <div class="row"><button class="ghost" id="sy-wrap">🎁 Bilan de l’année ${Y}</button></div>
     <div class="tiles"><div class="tile"><b>${readY.length}</b><span>lus en ${Y}</span></div><div class="tile"><b>${pages.reduce((a, b) => a + b, 0)}</b><span>pages lues</span></div><div class="tile"><b>${books.length}</b><span>livres au total</span></div><div class="tile"><b>${state.series.filter(s => hasBooks(s.id)).length}</b><span>séries</span></div></div>
@@ -186,6 +192,7 @@ function vStats() {
     <h2>Lus par année</h2><div class="card">${bars(years.slice(-8), ymx)}</div>
     <h2>Parutions par année et par type</h2><div class="card">${pubHtml}</div>
     <h2>Statuts</h2><div class="card">${bars(st, st[0]?.[1] || 1)}</div>`;
+  view.querySelectorAll('[data-pt]').forEach(x => x.onclick = () => { stPT = x.dataset.pt; vStats(); });
   $('#sy-wrap').onclick = () => { wrapY = stY; tab = 'wrap'; render(); };
   $('#sy-p').onclick = () => { stY--; vStats(); }; $('#sy-n').onclick = () => { stY++; vStats(); };
 }
