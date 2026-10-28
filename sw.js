@@ -1,7 +1,7 @@
-const CACHE = 'meslivres-v68';
+const CACHE = 'meslivres-v69';
 const COVERS = 'couvertures';
 const LIBS = ['lib/jszip.min.js', 'lib/epub.min.js', 'lib/pdf.min.js', 'lib/pdf.worker.min.js'];
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'extras.js', 'extras2.js', 'extras3.js', 'lecteur.js', 'cloud.js', 'config.js', 'manifest.webmanifest', 'icon.svg'];
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'extras.js', 'extras2.js', 'extras3.js', 'extras4.js', 'lecteur.js', 'cloud.js', 'config.js', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES).then(() => Promise.all(LIBS.map(u => c.add(u).catch(() => {})))))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE && x !== COVERS && x !== 'livres-hors-ligne').map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {
