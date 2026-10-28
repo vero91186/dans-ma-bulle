@@ -76,3 +76,35 @@ vPlus = function () {
   view.insertAdjacentHTML('afterbegin', [['ambiance', '🎭', 'Par ambiance', 'Sombre, drôle, détente, court, long… combinables'], ['hasard', '🎲', 'Surprends-moi', 'Un livre au hasard dans ta pile à lire'], ['etiq', '🏷', 'Étiquettes automatiques', 'Ajoute des thèmes (zombie, polar…) pour mieux chercher']].map(([k, i, t, d]) => `<div class="card" data-go5="${k}" style="cursor:pointer"><b>${i} ${t}</b><div class="mut">${d}</div></div>`).join(''));
   view.querySelectorAll('[data-go5]').forEach(c => c.onclick = () => { tab = c.dataset.go5; render(); });
 };
+
+/* ---------- Type déduit (manga / BD / comics / roman) pour les livres sans type ---------- */
+const PUBK = {
+  manga: ['kana', 'ki oon', 'kurokawa', 'pika', 'ototo', 'tonkam', 'doki doki', 'akata', 'kaze', 'soleil manga', 'panini manga', 'meian', 'crunchyroll', 'mangetsu', 'noeve grafx', 'taifu', 'vega', 'nobi nobi', 'isan', 'delcourt tonkam', 'glenat manga', 'shueisha', 'kodansha', 'shogakukan', 'kadokawa', 'square enix', 'akata', 'bamboo manga', 'kioon', 'komikku', 'mana books', 'lézard noir'],
+  comics: ['urban comics', 'panini comics', 'hi comics', 'huginn', 'black river', 'vestron', 'marvel', 'dc comics', 'image comics', 'dark horse', 'idw', 'boom studios', 'delirium', 'wetta', 'kurokawa comics', 'urban'],
+  bd: ['dupuis', 'dargaud', 'le lombard', 'lombard', 'casterman', 'futuropolis', 'fluide glacial', 'vents d ouest', 'bamboo', 'jungle', 'drakoo', 'paquet', 'rue de sevres', 'dupuis', 'glenat', 'delcourt', 'soleil', 'dargaud benelux', 'vents d ouest', 'sarbacane', 'la boite a bulles', 'bd music', 'ankama', 'kennes', 'mosquito', 'steinkis'],
+  roman: ['folio', 'gallimard', 'pocket', 'j ai lu', 'livre de poche', 'albin michel', 'robert laffont', 'fleuve', 'bragelonne', 'actes sud', 'flammarion', 'grasset', 'seuil', 'plon', 'belfond', 'points', '10 18', 'hachette', 'nathan', 'bayard', 'rageot', 'gallimard jeunesse', 'milady', 'folio sf', 'le seuil']
+};
+const TAGK = { manga: ['manga', 'shonen', 'seinen', 'shojo', 'josei', 'anime', 'webtoon', 'manhwa', 'manhua'], comics: ['comics', 'comic', 'super heros', 'marvel', 'dc comics'], bd: ['bande dessinee', 'bd', 'franco belge', 'album'], roman: ['roman', 'novel', 'fiction', 'litterature', 'nouvelles', 'policier', 'thriller'] };
+function inferKind5(b) {
+  const s = b.seriesId && seriesById(b.seriesId);
+  if (s) { const t = serieType(s); if (t) return [t, 'série']; }
+  const tg = ' ' + norm(b.tags) + ' ';
+  for (const [k, ws] of Object.entries(TAGK)) if (ws.some(w => tg.includes(' ' + w + ' '))) return [k, 'étiquettes'];
+  const p = ' ' + norm(b.publisher) + ' ';
+  if (p.trim()) for (const k of ['manga', 'comics', 'roman', 'bd']) if (PUBK[k].some(w => p.includes(' ' + norm(w) + ' '))) return [k, 'éditeur'];
+  return null;
+}
+function vTypes() {
+  const todo = state.books.filter(b => !b.kind && !isHidden(b)), found = []; const bySrc = {}, byKind = {};
+  todo.forEach(b => { const r = inferKind5(b); if (r) { found.push([b, r[0]]); bySrc[r[1]] = (bySrc[r[1]] || 0) + 1; byKind[r[0]] = (byKind[r[0]] || 0) + 1; } });
+  view.innerHTML = `<div class="row">${back5}<h2 style="flex:3;margin:0;text-align:center">🏷 Type déduit</h2></div>
+    <p class="mut">${todo.length} livre(s) sans type. Le site peut en deviner une partie d’après la série (type le plus fréquent), les étiquettes ou l’éditeur.</p>
+    <div class="tiles"><div class="tile"><b>${found.length}</b><span>déductibles</span></div><div class="tile"><b>${todo.length - found.length}</b><span>restent sans type</span></div></div>
+    ${found.length ? `<h2>D’après</h2><div class="card">${Object.entries(bySrc).map(([k, n]) => `<span class="chip">${k} ${n}</span>`).join(' ')}</div><h2>Types attribués</h2><div class="card">${Object.entries(byKind).map(([k, n]) => `<span class="chip">${KINDS[k]} ${n}</span>`).join(' ')}</div>
+    <h2>Exemples</h2>${found.slice(0, 10).map(([b, k]) => `<div class="card" style="padding:8px 12px"><b>${esc(b.title)}</b> <span class="mut">→ ${KINDS[k]}</span></div>`).join('')}
+    <div class="row" style="margin-top:12px"><button class="primary" id="ty-go">Appliquer à ${found.length} livre(s)</button></div>` : '<p class="mut">Rien à déduire pour le moment.</p>'}`;
+  wireBack5();
+  if ($('#ty-go')) $('#ty-go').onclick = () => { if (!confirm(`Attribuer un type à ${found.length} livres ?`)) return; found.forEach(([b, k]) => { b.kind = k; }); state.books = state.books.map(b => ({ ...b })); save(); toast(found.length + ' livres typés'); vTypes(); };
+}
+const _vPlus5b = vPlus;
+vPlus = function () { _vPlus5b(); view.insertAdjacentHTML('afterbegin', `<div class="card" data-go5b="types" style="cursor:pointer"><b>🏷 Type déduit</b><div class="mut">Devine manga / BD / comics / roman pour les livres sans type</div></div>`); view.querySelector('[data-go5b]').onclick = () => { tab = 'types'; render(); }; };

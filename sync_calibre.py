@@ -203,6 +203,66 @@ commentaires = dict(q.execute('select book, text from comments'))
 def epoch(t):
     try: return _dtm.datetime.fromisoformat(str(t).replace(' ', 'T')[:19]).replace(tzinfo=_dtm.timezone.utc).timestamp()
     except Exception: return 0
+
+# ---------- Nombre de pages lu dans les FICHIERS (CBZ, PDF, EPUB) : pas besoin d'ISBN ni d'Internet ----------
+#### PAGES_DEBUT
+import zipfile as _zf
+_IMG = ('.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif', '.bmp')
+def compter_pages(fichier, fmt):
+    """Nombre de pages d'un fichier (None si impossible). CBZ : images ; PDF : pages ; EPUB : images (BD) ou estimation d'après le texte."""
+    try:
+        if fmt in ('cbz', 'zip', 'cbr', 'epub'):
+            if not _zf.is_zipfile(fichier): return None
+            with _zf.ZipFile(fichier) as z:
+                infos = [i for i in z.infolist() if not i.is_dir()]
+                imgs = sum(1 for i in infos if i.filename.lower().endswith(_IMG))
+                if fmt != 'epub': return imgs or None
+                texte = sum(i.file_size for i in infos if i.filename.lower().endswith(('.xhtml', '.html', '.htm', '.xml')) and 'toc' not in i.filename.lower() and not i.filename.lower().endswith(('.opf', '.ncx')))
+                pages_texte = texte // 1800
+                if imgs >= 20 and pages_texte < imgs * 2: return imgs          # EPUB de BD / manga : une image = une page
+                return max(1, pages_texte) if texte else None
+        if fmt == 'pdf':
+            try:
+                from pypdf import PdfReader
+                return len(PdfReader(fichier).pages) or None
+            except Exception: pass
+            import mmap
+            with open(fichier, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+                n = len(re.findall(rb'/Type\s*/Page(?![s\w])', m))
+                if n: return n
+                c = [int(x) for x in re.findall(rb'/Type\s*/Pages[^>]{0,200}?/Count\s+(\d+)', m)]
+                return max(c) if c else None
+    except Exception:
+        return None
+    return None
+#### PAGES_FIN
+RACINE = os.path.dirname(src)
+fichiers_livre = groupe("select book, lower(format) || '|' || name from data")
+cache_pages_path = os.path.join(HERE, 'pages_cache.json')
+try: cache_pages = json.load(open(cache_pages_path, encoding='utf-8'))
+except Exception: cache_pages = {}
+PAGES_ON = cfg.get('pages', True); PAGES_MAX = int(cfg.get('pages_par_synchro', 3000)); pages_calcules = [0]
+def pages_du_livre(c):
+    """Pages d'un livre Calibre d'après ses fichiers, avec cache (taille du fichier) et plafond par synchro pour que la 1re fois reste raisonnable."""
+    if not PAGES_ON: return None
+    cle = str(c['cid']); entrees = {}
+    for e in fichiers_livre.get(c['cid'], []):
+        fmt, _, nom = e.partition('|'); entrees[fmt] = nom
+    for fmt in ('cbz', 'zip', 'cbr', 'pdf', 'epub'):
+        if fmt not in entrees: continue
+        chemin = os.path.join(RACINE, c['path'] or '', entrees[fmt] + '.' + fmt)
+        try: taille = os.path.getsize(chemin)
+        except OSError: continue
+        v = cache_pages.get(cle)
+        if v and v.get('t') == taille and v.get('f') == fmt: return v.get('p') or None
+        if pages_calcules[0] >= PAGES_MAX: return None
+        pages_calcules[0] += 1
+        if pages_calcules[0] % 250 == 0: print('  pages lues dans les fichiers :', pages_calcules[0], flush=True)
+        n = compter_pages(chemin, fmt)
+        cache_pages[cle] = {'t': taille, 'f': fmt, 'p': n or 0}
+        if n: return n
+    return None
+
 calibre = []
 for bid, titre, idx, pub, ajoute, modif in q.execute('select id, title, series_index, pubdate, timestamp, last_modified from books order by id').fetchall():
     ids = idents.get(bid, [])
@@ -222,7 +282,7 @@ print(len(calibre), 'livres dans Calibre')
 series_en_ligne = lire('ml_series', 'id,name')
 par_serie = {skey(s['name']): s['id'] for s in series_en_ligne}
 try:
-    en_ligne = lire('ml_books', 'id,calibre_id,title,authors,isbn,series_id,tome,publisher,pubdate,rating,tags,kind,extra,status,review,start_date,end_date,page,fav,loan')
+    en_ligne = lire('ml_books', 'id,calibre_id,title,authors,isbn,series_id,tome,publisher,pubdate,rating,tags,kind,extra,status,review,start_date,end_date,page,pages,fav,loan')
 except SystemExit as e:
     if 'extra' in str(e):
         sys.exit("La colonne « extra » manque dans Supabase. Dans SQL Editor, lance :\n  alter table ml_books add column if not exists extra jsonb not null default '{}'::jsonb;\npuis relance la synchro.")
@@ -260,7 +320,7 @@ for c in calibre:
     if b is None:
         nouveaux.append({'id': uid(), 'calibre_id': c['cid'], 'title': c['title'], 'authors': c['authors'], 'series_id': serie_id(c['series']),
                          'tome': c['tome'], 'isbn': c['isbn'] or None, 'status': 'toread', 'rating': c['rating'], 'publisher': c['publisher'],
-                         'pubdate': c['pubdate'], 'extra': dict({'format': 'Ebook'}, **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})), 'tags': tags_new, 'kind': genre_depuis_tags(c['tl']) or type_livre(', '.join(c['tl']), c['publisher'], c['fm'])})
+                         'pubdate': c['pubdate'], 'extra': dict({'format': 'Ebook'}, **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})), 'tags': tags_new, 'pages': pages_du_livre(c), 'kind': genre_depuis_tags(c['tl']) or type_livre(', '.join(c['tl']), c['publisher'], c['fm'])})
         continue
     # Calibre l'emporte sur tout ce qu'il renseigne (titre, auteurs, série, tome, éditeur, ISBN, date, note, étiquettes, résumé, couverture) ; une valeur vide dans Calibre ne vide pas le site
     # Lignes de mise à jour : toujours les MÊMES colonnes (sinon l'envoi par lot mettrait des vides)
@@ -276,10 +336,11 @@ for c in calibre:
              'publisher': c['publisher'] or b.get('publisher'),
              'isbn': c['isbn'] or b.get('isbn'), 'pubdate': c['pubdate'] or b.get('pubdate'), 'rating': c['rating'] or b.get('rating'),
              'tags': tags_avec_formats(c['tl'], c['fm']),
+             'pages': b.get('pages') or pages_du_livre(c),
              'kind': genre_depuis_tags(c['tl']) or b.get('kind') or type_livre(', '.join(c['tl']), c['publisher'], c['fm']),
              'extra': {k: v for k, v in dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'}), **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})).items() if k != 'removed'}}
     if c['publisher']: ligne['extra'] = avec_src(ligne['extra'], publisher='Calibre')
-    if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'isbn', 'pubdate', 'rating', 'tags', 'kind', 'extra')):
+    if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'isbn', 'pubdate', 'rating', 'tags', 'kind', 'extra', 'pages')):
         maj.append(ligne)
 
 def envoyer(table, rows, taille=400, upsert=False):
@@ -311,6 +372,10 @@ if disparus:
 for r in nouveaux:
     k = {n: 'Calibre' for n in ('publisher', 'pubdate') if r.get(n)}
     if k: r['extra'] = avec_src(r['extra'], **k)
+try:
+    with open(cache_pages_path, 'w', encoding='utf-8') as f: json.dump(cache_pages, f)
+except Exception: pass
+if PAGES_ON: print('Pages : %d fichier(s) analysé(s) cette fois (plafond %d par synchro ; relance pour continuer).' % (pages_calcules[0], PAGES_MAX))
 stats = {'version': 2}
 envoyer('ml_series', nouvelles_series)
 envoyer('ml_books', nouveaux)
