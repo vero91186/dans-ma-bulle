@@ -299,7 +299,7 @@ function detectKinds() {
 let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date().getFullYear();
 function render() {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  ({ classify: vClassify, home: vHome, library: vLibrary, tracking: vTracking, series: vSeries, releases: vReleases, settings: vSettings, stats: vStats, check: vCheck, biblio: vBiblio, dups: vDups, shop: vShop, almost: vAlmost, pick: vPick, wrap: vWrap, health: vHealth })[tab]();
+  ({ classify: vClassify, home: vHome, library: vLibrary, tracking: vTracking, series: vSeries, releases: vReleases, settings: vSettings, stats: vStats, check: vCheck, biblio: vBiblio, dups: vDups, shop: vShop, almost: vAlmost, pick: vPick, wrap: vWrap, health: vHealth, plus: vPlus, wall: vWall, pile: vPile, stale: vStale, fiches: vFiches, prix: vPrix })[tab]();
   if (tab === 'home' && typeof homeExtras === 'function') homeExtras();
   if (tab === 'settings' && typeof settingsExtras === 'function') settingsExtras();
   if (typeof selBar === 'function') selBar();
