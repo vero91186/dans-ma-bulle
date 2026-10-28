@@ -1,0 +1,78 @@
+/* ---------- Extras 5 : recherche par ambiance, livre au hasard, étiquettes automatiques ---------- */
+const back5 = `<button class="ghost" data-back5 style="flex:0;white-space:nowrap">← Retour</button>`;
+const wireBack5 = () => { const b = view.querySelector('[data-back5]'); if (b) b.onclick = () => { tab = 'plus'; render(); }; };
+const own5 = () => state.books.filter(b => b.status !== 'wish' && !isHidden(b));
+const bk5 = b => skey(b);
+
+/* Ambiances : mots-clés (voisins inclus) ou critère de taille */
+const MOODS = {
+  sombre: { l: '🌑 Sombre', w: ['horreur', 'zombie', 'vampire', 'demon', 'apocalypse', 'tueur', 'meurtre', 'cauchemar', 'macabre', 'angoisse', 'thriller', 'noir', 'dystopie', 'gore', 'survie'] },
+  drole: { l: '😄 Drôle', w: ['humour', 'comedie', 'parodie', 'gag', 'absurde', 'burlesque', 'humoristique'] },
+  detente: { l: '☕ Détente', w: ['tranche de vie', 'cuisine', 'animal', 'chat', 'cafe', 'quotidien', 'iyashikei', 'conte', 'jardin', 'cosy'] },
+  frissons: { l: '😱 Frissons', w: ['horreur', 'fantome', 'hante', 'epouvante', 'terreur', 'paranormal', 'monstre', 'surnaturel'] },
+  aventure: { l: '🧭 Aventure', w: ['aventure', 'exploration', 'pirate', 'voyage', 'quete', 'expedition', 'tresor', 'survie'] },
+  enquete: { l: '🔍 Enquête', w: ['detective', 'enquete', 'polar', 'mystere', 'meurtre', 'criminel', 'policier', 'espion'] },
+  romance: { l: '💕 Romance', w: ['romance', 'amour', 'romantique', 'couple', 'mariage', 'sentimental'] },
+  fantasy: { l: '🐉 Fantasy', w: ['fantasy', 'fantastique', 'magie', 'sorcier', 'dragon', 'elfe', 'royaume', 'isekai', 'legende'] },
+  sf: { l: '🚀 Science-fiction', w: ['science fiction', 'espace', 'robot', 'futur', 'cyberpunk', 'alien', 'galaxie', 'vaisseau'] },
+  histoire: { l: '🏛 Historique', w: ['historique', 'moyen age', 'guerre', 'samourai', 'viking', 'antiquite', 'revolution', 'resistance'] },
+  court: { l: '⚡ Court', f: b => b.pages && b.pages <= 180 },
+  long: { l: '📚 Long', f: b => b.pages && b.pages >= 400 }
+};
+const moodOk = (m, b) => m.f ? m.f(b) : m.w.some(w => kwMatch(bk5(b), norm(w)));
+let amSel = new Set(), amStat = 'toread', amKind = 'all', amN = 40;
+const filt5 = () => own5().filter(b => (amStat === 'all' || (amStat === 'toread' ? b.status === 'toread' : b.status === amStat)) && (amKind === 'all' || b.kind === amKind) && [...amSel].every(k => moodOk(MOODS[k], b)));
+const statBtns = () => `<div class="filters">${[['toread', 'À lire'], ['all', 'Tous'], ['read', 'Lus']].map(([k, l]) => `<button class="ghost ${amStat === k ? 'on' : ''}" data-ast="${k}">${l}</button>`).join('')}</div><div class="filters"><button class="ghost ${amKind === 'all' ? 'on' : ''}" data-akd="all">Tous types</button>${Object.entries(KINDS).map(([k, l]) => `<button class="ghost ${amKind === k ? 'on' : ''}" data-akd="${k}">${l}</button>`).join('')}</div>`;
+const wireFilt5 = redo => { view.querySelectorAll('[data-ast]').forEach(x => x.onclick = () => { amStat = x.dataset.ast; amN = 40; redo(); }); view.querySelectorAll('[data-akd]').forEach(x => x.onclick = () => { amKind = x.dataset.akd; amN = 40; redo(); }); view.querySelectorAll('[data-mood]').forEach(x => x.onclick = () => { const k = x.dataset.mood; amSel.has(k) ? amSel.delete(k) : amSel.add(k); amN = 40; redo(); }); };
+const moodBtns = () => `<div class="filters">${Object.entries(MOODS).map(([k, m]) => `<button class="ghost ${amSel.has(k) ? 'on' : ''}" data-mood="${k}">${m.l}</button>`).join('')}</div>`;
+
+function vAmbiance() {
+  const list = filt5().sort((a, b) => (seriesById(a.seriesId)?.name || a.title).localeCompare(seriesById(b.seriesId)?.name || b.title, 'fr') || (a.tome || 0) - (b.tome || 0));
+  view.innerHTML = `<div class="row">${back5}<h2 style="flex:3;margin:0;text-align:center">🎭 Par ambiance</h2></div>
+    <p class="mut">Combine plusieurs ambiances : le livre doit correspondre à toutes. Les ambiances viennent des résumés, étiquettes et titres ; « court » et « long » du nombre de pages.</p>${moodBtns()}${statBtns()}
+    <h2>${list.length} livre(s)</h2><div class="wrapgrid" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px">${list.slice(0, amN).map(b => { const c = coverOf(b); return `<div data-b5="${b.id}" style="cursor:pointer"><div class="wcv" style="${c ? `background-image:url('${esc(c)}')` : ''}">${c ? '' : esc(b.title)}</div><div style="font-size:.76rem;margin-top:3px">${esc((b.title || '').slice(0, 30))}</div></div>`; }).join('')}</div>
+    ${list.length > amN ? `<button class="ghost" id="am-more" style="margin-top:10px">Voir plus (${list.length - amN})</button>` : ''}`;
+  wireBack5(); wireFilt5(vAmbiance); if ($('#am-more')) $('#am-more').onclick = () => { amN += 60; vAmbiance(); };
+  view.querySelectorAll('[data-b5]').forEach(c => c.onclick = () => editBook(state.books.find(b => b.id === c.dataset.b5)));
+}
+
+/* Livre au hasard */
+let hzId = '';
+function vHasard(again) {
+  const list = filt5(); let b = list.find(x => x.id === hzId);
+  if (again || !b) { b = list[Math.floor(Math.random() * list.length)]; hzId = b ? b.id : ''; }
+  const s = b && seriesById(b.seriesId), c = b && coverOf(b);
+  view.innerHTML = `<div class="row">${back5}<h2 style="flex:3;margin:0;text-align:center">🎲 Surprends-moi</h2></div>${moodBtns()}${statBtns()}
+    ${b ? `<div class="card" style="display:flex;gap:14px;margin-top:12px">${c ? `<img src="${esc(c)}" alt="" style="width:110px;height:160px;object-fit:cover;border-radius:8px;flex:0 0 auto">` : ''}<div><div class="htitle">${esc(b.title)}</div><div class="mut">${esc(authorsText(b))}${s ? ' · ' + esc(s.name) + (b.tome ? ' T' + b.tome : '') : ''}</div><div class="mut">${[KINDS[b.kind], b.pages ? b.pages + ' p.' : '', (b.pubdate || '').slice(0, 4)].filter(Boolean).join(' · ')}</div><p style="font-size:.88rem;max-height:9.5em;overflow:auto">${esc((b.summary || 'Pas de résumé.').slice(0, 600))}</p></div></div>
+    <div class="row"><button class="primary" id="hz-go">🎲 Un autre</button><button class="ghost" id="hz-start">Je le commence</button><button class="ghost" id="hz-open">Ouvrir la fiche</button></div><p class="mut">${list.length} livre(s) possible(s) avec ces filtres.</p>` : '<p class="mut" style="margin-top:12px">Aucun livre ne correspond à ces filtres.</p>'}`;
+  wireBack5(); wireFilt5(() => vHasard(true));
+  if (b) { $('#hz-go').onclick = () => vHasard(true); $('#hz-open').onclick = () => editBook(b); $('#hz-start').onclick = () => { b.status = 'reading'; b.startDate = b.startDate || new Date().toISOString().slice(0, 10); save(); toast('Bonne lecture ! 📖'); tab = 'home'; render(); }; }
+}
+
+/* Étiquettes automatiques */
+const THEMES = {
+  Zombie: ['zombie', 'zombi', 'mort vivant', 'morts vivants', 'undead', 'walking dead', 'infectes', 'goule'], Vampire: ['vampire', 'dracula', 'nosferatu', 'suceur de sang'], Fantôme: ['fantome', 'spectre', 'revenant', 'hante', 'ghost', 'poltergeist', 'yokai', 'yurei'], Sorcellerie: ['sorcier', 'sorciere', 'magicien', 'magie', 'witch', 'wizard', 'sortilege', 'grimoire', 'harry potter'], Démon: ['demon', 'demons', 'diable', 'satan', 'exorcisme', 'exorciste', 'possession', 'malediction'], Monstre: ['monstre', 'monstres', 'creature', 'kaiju', 'mutant', 'lovecraft', 'cthulhu'], Robot: ['robot', 'robots', 'cyborg', 'android', 'androide', 'mecha', 'intelligence artificielle'], Polar: ['detective', 'enquete', 'polar', 'meurtre', 'tueur', 'assassin', 'serial killer', 'commissaire', 'inspecteur', 'sherlock'], 'Science-fiction': ['science fiction', 'galaxie', 'astronaute', 'vaisseau', 'extraterrestre', 'alien', 'space opera', 'interstellaire', 'cyberpunk', 'steampunk'], Guerre: ['guerre', 'bataille', 'soldat', 'soldats', 'militaire', 'tranchee', 'nazi', 'poilu', 'resistance'], École: ['ecole', 'lycee', 'college', 'lyceen', 'lyceenne', 'etudiant', 'campus', 'universite'], Cuisine: ['cuisine', 'cuisinier', 'gastronomie', 'restaurant', 'recette', 'patisserie', 'ramen'], Apocalypse: ['apocalypse', 'post apocalyptique', 'survivant', 'survivants', 'fin du monde', 'dystopie', 'bunker'], 'Loup-garou': ['loup garou', 'loups garous', 'lycanthrope', 'werewolf'], Pirate: ['pirate', 'pirates', 'corsaire', 'flibustier', 'boucanier'], Samouraï: ['samourai', 'samourais', 'ninja', 'shogun', 'ronin', 'katana', 'shinobi'], Romance: ['romance', 'romantique', 'histoire d amour', 'premier amour', 'sentimental'], Horreur: ['horreur', 'epouvante', 'terreur', 'gore', 'cauchemar', 'macabre', 'slasher'], Dragon: ['dragon', 'dragons', 'wyvern'], Western: ['western', 'cow boy', 'cowboy', 'far west', 'sheriff', 'lucky luke'], 'Super-héros': ['super heros', 'superheros', 'superhero', 'justicier', 'batman', 'superman', 'avengers', 'x men', 'spider man'], Sport: ['football', 'basket', 'tennis', 'boxe', 'volley', 'baseball', 'rugby', 'natation', 'judo', 'karate', 'arts martiaux'], Fantasy: ['fantasy', 'heroic fantasy', 'elfe', 'elfes', 'orc', 'orcs', 'gobelin', 'paladin', 'licorne'], Isekai: ['isekai', 'autre monde', 'reincarne', 'reincarnation', 'mmorpg', 'monde parallele'], 'Voyage dans le temps': ['voyage dans le temps', 'time travel', 'remonter le temps', 'paradoxe temporel'], Historique: ['moyen age', 'medieval', 'antiquite', 'egypte', 'pharaon', 'viking', 'vikings', 'napoleon', 'croisade', 'templier', 'belle epoque'], Humour: ['humour', 'comedie', 'parodie', 'humoristique', 'hilarant', 'burlesque'], Mafia: ['mafia', 'yakuza', 'gangster', 'gangsters', 'mafieux', 'cartel'], Espionnage: ['espion', 'espions', 'espionnage', 'agent secret', 'guerre froide', 'cia', 'kgb'], Médecine: ['medecin', 'hopital', 'chirurgien', 'infirmiere', 'urgences', 'black jack'], Musique: ['musicien', 'musicienne', 'orchestre', 'piano', 'violon', 'guitare', 'idole', 'idol', 'concert'], 'Tranche de vie': ['tranche de vie', 'slice of life', 'iyashikei']
+};
+const THRX = Object.entries(THEMES).map(([t, ws]) => [t, new RegExp('(^| )(' + ws.map(w => norm(w).replace(/ /g, ' ')).join('|') + ')( |$)')]);
+const hasTag5 = (b, t) => (b.tags || '').split(/[,;]/).some(x => norm(x) === norm(t));
+function suggest5(b) { if (isHidden(b)) return []; const txt = norm([b.title, b.summary, seriesById(b.seriesId)?.name].filter(Boolean).join(' ')); if (txt.length < 6) return []; return THRX.filter(([t, rx]) => rx.test(txt) && !hasTag5(b, t)).map(x => x[0]).slice(0, 4); }
+function vEtiq() {
+  const sug = new Map(); let nb = 0, nt = 0; const ex = [];
+  state.books.forEach(b => { const s = suggest5(b); if (s.length) { nb++; nt += s.length; if (ex.length < 12) ex.push([b, s]); s.forEach(t => sug.set(t, (sug.get(t) || 0) + 1)); } });
+  const top = [...sug].sort((a, b) => b[1] - a[1]);
+  view.innerHTML = `<div class="row">${back5}<h2 style="flex:3;margin:0;text-align:center">🏷 Étiquettes automatiques</h2></div>
+    <p class="mut">Le site repère des thèmes dans les titres, résumés et noms de séries (zombie, vampire, polar…) et propose de les ajouter aux étiquettes. Rien n’est supprimé, seuls des mots sont ajoutés.</p>
+    <div class="tiles"><div class="tile"><b>${nb}</b><span>livres concernés</span></div><div class="tile"><b>${nt}</b><span>étiquettes à ajouter</span></div></div>
+    ${top.length ? `<h2>Par thème</h2><div class="card">${top.map(([t, n]) => `<span class="chip">${esc(t)} ${n}</span>`).join(' ')}</div><h2>Exemples</h2>${ex.map(([b, s]) => `<div class="card" style="padding:8px 12px"><b>${esc(b.title)}</b> <span class="mut">→ ${s.map(esc).join(', ')}</span></div>`).join('')}
+    <div class="row" style="margin-top:12px"><button class="primary" id="et-go">Ajouter ces étiquettes (${nt})</button></div>` : '<p class="mut">Rien à proposer : les fiches sont déjà étiquetées, ou n’ont pas de résumé.</p>'}`;
+  wireBack5();
+  if ($('#et-go')) $('#et-go').onclick = () => { if (!confirm(`Ajouter ${nt} étiquettes sur ${nb} livres ?`)) return; state.books.forEach(b => { const s = suggest5(b); if (s.length) b.tags = [b.tags, ...s].filter(Boolean).join(', '); }); SK2(); save(); toast(nb + ' livres étiquetés'); vEtiq(); };
+}
+function SK2() { /* les clés de recherche sont recalculées : on vide le cache en refaisant des objets frais */ state.books = state.books.map(b => ({ ...b })); }
+
+const _vPlus5 = vPlus;
+vPlus = function () {
+  _vPlus5();
+  view.insertAdjacentHTML('afterbegin', [['ambiance', '🎭', 'Par ambiance', 'Sombre, drôle, détente, court, long… combinables'], ['hasard', '🎲', 'Surprends-moi', 'Un livre au hasard dans ta pile à lire'], ['etiq', '🏷', 'Étiquettes automatiques', 'Ajoute des thèmes (zombie, polar…) pour mieux chercher']].map(([k, i, t, d]) => `<div class="card" data-go5="${k}" style="cursor:pointer"><b>${i} ${t}</b><div class="mut">${d}</div></div>`).join(''));
+  view.querySelectorAll('[data-go5]').forEach(c => c.onclick = () => { tab = c.dataset.go5; render(); });
+};
