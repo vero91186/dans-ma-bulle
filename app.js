@@ -90,7 +90,9 @@ function upcoming(s) {
 }
 /* Auteurs en « NOM Prénom » (d'après le tri Calibre si connu, sinon déduit du nom) */
 const PART = /^(de|du|des|d'|la|le|les|van|von|der|den|di|da|del|dos|al|el|ben|bin|ter|ten)$/i;
-function nomPrenom(n) {
+const sansAccent = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[œŒ]/g, m => m === 'œ' ? 'oe' : 'OE').replace(/[æÆ]/g, m => m === 'æ' ? 'ae' : 'AE').replace(/ß/g, 'ss').replace(/ø/g, 'o').replace(/Ø/g, 'O').replace(/ł/g, 'l').replace(/Ł/g, 'L');
+const nomPrenom = n => sansAccent(nomPrenom0(n));
+function nomPrenom0(n) {
   n = (n || '').trim(); if (!n) return '';
   if (n.includes(',')) { const i = n.indexOf(','); return (n.slice(0, i).trim().toUpperCase() + ' ' + n.slice(i + 1).trim()).trim(); }
   const w = n.split(/\s+/); if (w.length === 1) return n.toUpperCase();
