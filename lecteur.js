@@ -8,7 +8,7 @@
   try { const m = /(?:^#|&)t=([\w-]{16,})/.exec(location.hash); if (m) { lsSet('ml_srv', location.origin); lsSet('ml_srvtoken', m[1]); history.replaceState(null, '', location.pathname + location.search); } } catch (e) {}
   const srv = () => lsGet('ml_srv').trim().replace(/\/+$/, '');
   const tok = () => lsGet('ml_srvtoken').trim();
-  const LISIBLES = ['epub', 'cbz', 'pdf'];
+  const LISIBLES = ['epub', 'cbz', 'cbr', 'pdf'];
   const CACHE_LIVRES = 'livres-hors-ligne';
   const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const jour = () => new Date().toISOString().slice(0, 10);
@@ -23,7 +23,7 @@
     const t = String((b && b.tags) || '').toLowerCase().split(/\s*[,;]\s*/);
     const f = LISIBLES.filter(x => t.includes(x));
     const manga = b && (b.kind === 'manga' || b.kind === 'bd' || b.kind === 'comics');
-    const ordre = manga ? ['cbz', 'pdf', 'epub'] : ['epub', 'pdf', 'cbz'];
+    const ordre = manga ? ['cbz', 'cbr', 'pdf', 'epub'] : ['epub', 'pdf', 'cbz', 'cbr'];
     return f.sort((a, c) => ordre.indexOf(a) - ordre.indexOf(c));
   }
 
@@ -69,7 +69,7 @@
     const rdSave = b.extra.rd && b.extra.rd.f === fmt ? b.extra.rd : {};
     const P = prefs();
     const root = document.createElement('div'); root.id = 'lecteur';
-    root.className = 'rd-' + (/"theme"/.test(lsGet('ml_rd')) || fmt !== 'cbz' ? P.theme : 'dark') + ' rd-' + fmt;
+    root.className = 'rd-' + (/"theme"/.test(lsGet('ml_rd')) || (fmt !== 'cbz' && fmt !== 'cbr') ? P.theme : 'dark') + ' rd-' + fmt;
     root.innerHTML = `
       <div class="rd-bar rd-top">
         <button id="rd-x" title="Fermer">←</button><b class="rd-title">${E(b.title)}</b>
@@ -187,6 +187,7 @@
     try {
       let m;
       if (fmt === 'epub') { const d = await telecharger(b.calibreId, fmt, prog); if (ctx.ferme) return; $r('#rd-lt').textContent = 'Ouverture…'; m = await moteurEpub(ctx, d.buf, rdSave, $r('#rd-stage')); }
+      else if (fmt === 'cbr') { const d = await telecharger(b.calibreId, fmt, prog); if (ctx.ferme) return; $r('#rd-lt').textContent = 'Ouverture…'; m = await moteurCbr(ctx, d.buf, rdSave, $r('#rd-stage')); }
       else if (fmt === 'cbz') { const d = await telecharger(b.calibreId, fmt, prog); if (ctx.ferme) return; $r('#rd-lt').textContent = 'Ouverture…'; m = await moteurCbz(ctx, d.buf, rdSave, $r('#rd-stage')); }
       else m = await moteurPdf(ctx, rdSave, $r('#rd-stage'), prog);
       if (ctx.ferme) { m && m.detruire && m.detruire(); return; }
@@ -325,6 +326,37 @@
     };
     return moteurPages(ctx, stage, {
       n: imgs.length, rtl,
+      async page(k) { const o = await charge(k); const el = document.createElement('img'); el.src = o.url; el.alt = 'Page ' + (k + 1); el.draggable = false; return { el, large: o.w > o.h * 1.1 }; },
+      precharger(a, c) { for (let k = a; k <= c; k++) if (k < imgs.length) charge(k).catch(() => {}); },
+      detruire() { cache.forEach(p => p.then(o => URL.revokeObjectURL(o.url)).catch(() => {})); cache.clear(); }
+    }, rd);
+  }
+
+  /* ---------- CBR (RAR) : décompression dans le navigateur avec libarchive (WebAssembly) ---------- */
+  async function moteurCbr(ctx, buf, rd, stage) {
+    const mod = await import(new URL('lib/libarchive/libarchive.js', location.href).href);
+    mod.Archive.init({ workerUrl: new URL('lib/libarchive/worker-bundle.js', location.href).href });
+    const arc = await mod.Archive.open(new File([buf], 'livre.cbr'));
+    const liste = await arc.getFilesArray();
+    const imgs = liste.map(e => ({ nom: (e.path || '') + e.file.name, f: e.file }))
+      .filter(x => /\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(x.nom) && !/(^|\/)(__MACOSX|\.)/.test(x.nom))
+      .sort((x, y) => x.nom.localeCompare(y.nom, undefined, { numeric: true, sensitivity: 'base' }));
+    if (!imgs.length) throw new Error('Aucune image lisible dans ce fichier CBR (archive protégée par mot de passe ou format inhabituel).');
+    const cache = new Map(), file = Promise.resolve();
+    let chaine = Promise.resolve(); // une extraction à la fois : le décompresseur lit l'archive dans l'ordre
+    const charge = k => {
+      if (cache.has(k)) return cache.get(k);
+      const p = (chaine = chaine.then(async () => {
+        const f = await imgs[k].f.extract(), url = URL.createObjectURL(f);
+        const im = new Image(); im.src = url; try { await im.decode(); } catch (e) { await new Promise(r => { im.onload = r; im.onerror = r; }); }
+        return { url, w: im.naturalWidth, h: im.naturalHeight };
+      }));
+      cache.set(k, p);
+      if (cache.size > 8) { const vieux = [...cache.keys()].find(x => Math.abs(x - k) > 4); if (vieux != null) { cache.get(vieux).then(o => URL.revokeObjectURL(o.url)).catch(() => {}); cache.delete(vieux); } }
+      return p;
+    };
+    return moteurPages(ctx, stage, {
+      n: imgs.length, rtl: null,
       async page(k) { const o = await charge(k); const el = document.createElement('img'); el.src = o.url; el.alt = 'Page ' + (k + 1); el.draggable = false; return { el, large: o.w > o.h * 1.1 }; },
       precharger(a, c) { for (let k = a; k <= c; k++) if (k < imgs.length) charge(k).catch(() => {}); },
       detruire() { cache.forEach(p => p.then(o => URL.revokeObjectURL(o.url)).catch(() => {})); cache.clear(); }

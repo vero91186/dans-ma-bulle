@@ -19,7 +19,6 @@ FORMATS = {'epub': 'application/epub+zip', 'cbz': 'application/vnd.comicbook+zip
 
 # Le serveur peut aussi servir le site lui-même (lecture chez soi, sans https).
 # Seuls sont accessibles les fichiers cités dans index.html (scripts, styles, icônes) et ceux de lib/ : rien d'autre du dossier.
-LIB = {'lib/epub.min.js', 'lib/jszip.min.js', 'lib/pdf.min.js', 'lib/pdf.worker.min.js'}
 _site = {'m': None, 'noms': set()}
 def fichiers_du_site():
     idx = os.path.join(HERE, 'index.html')
@@ -28,11 +27,11 @@ def fichiers_du_site():
     if _site['m'] != m:
         txt = open(idx, encoding='utf-8', errors='replace').read()
         refs = re.findall(r'(?:src|href)="([^"#?:]+)"', txt)  # sans http(s): ni ancre
-        _site['noms'] = {'index.html'} | {r for r in refs if re.fullmatch(r'[\w./-]+', r) and '..' not in r and not r.startswith('/')} | LIB
+        _site['noms'] = {'index.html', 'sw.js'} | {r for r in refs if re.fullmatch(r'[\w./-]+', r) and '..' not in r and not r.startswith('/')} 
         _site['m'] = m
     return _site['noms']
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-         '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png'}
+         '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.mjs': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png'}
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument('--biblio', help='dossier de la bibliothèque Calibre (celui qui contient metadata.db)')
@@ -150,7 +149,7 @@ class H(BaseHTTPRequestHandler):
             if p == '/ping' or (p == '/' and not os.path.isfile(os.path.join(HERE, 'index.html'))):  # test de connexion, jeton vérifié pour dire au site si tout est bon
                 return self.json(200, {'ok': True, 'jeton_valide': self.autorise(q), 'nom': 'Dans ma bulle'})
             nom = 'index.html' if p == '/' else p.lstrip('/')
-            if nom in fichiers_du_site() and os.path.isfile(os.path.join(HERE, nom)): return self.site(nom)
+            if (nom in fichiers_du_site() or re.fullmatch(r'lib/[\w.-]+(/[\w.-]+)*', nom)) and '..' not in nom and os.path.isfile(os.path.join(HERE, nom)): return self.site(nom)
             if not self.autorise(q): return self.json(401, {'erreur': 'jeton invalide'})
             m = re.fullmatch(r'/livre/(\d+)', p)
             if m: return self.json(200, {'formats': formats_du_livre(int(m.group(1)))})
