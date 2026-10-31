@@ -494,7 +494,7 @@ function vSeries() {
   const nbT = k => all.filter(s => (serieType(s) || 'none') === k).length;
   const rows = all.filter(s => (serF === 'all' || (s.pubStatus || '') === (serF === 'none' ? '' : serF)) && (serT === 'all' || (serieType(s) || 'none') === serT));
   const badTot = all.filter(x => x.total && x.total < Math.max(0, ...ownedTomes(x.id)));
-  view.innerHTML = `${badTot.length ? `<div class="alert" id="badtot" style="cursor:pointer">⚠ ${badTot.length} série(s) ont un total de tomes inférieur à ce que tu possèdes (ex. ${esc(badTot[0].name)} : ${badTot[0].total}) → <b>Effacer ces totaux</b></div>` : ''}<div class="filters">${[['all', 'Tous types', all.length], ...Object.entries(KINDS).map(([k, l]) => [k, l, nbT(k)]), ['none', 'Sans type', nbT('none')]].filter(([k, , n]) => k === 'all' || n || serT === k).map(([k, l, n]) => `<button class="ghost ${serT === k ? 'on' : ''}" data-st="${k}">${l} (${n})</button>`).join('')}</div><div class="filters">${[['all', 'Toutes', all.length], ['ongoing', 'En cours', nbSt('ongoing')], ['finished', 'Terminées', nbSt('finished')], ['dropped', 'Abandonnées', nbSt('dropped')], ['none', 'Sans statut', nbSt('')]].map(([k, l, n]) => `<button class="ghost ${serF === k ? 'on' : ''}" data-sf="${k}">${l} (${n})</button>`).join('')}<button class="ghost" id="sfill" title="Statut, tomes parus et à paraître, pour toutes les séries suivies">⟳ Compléter les séries automatiquement</button></div><div class="mut" id="sprog" style="margin:6px 0"></div><div class="row"><h2 style="flex:3">Séries (${rows.length})</h2><button class="ghost" id="shp" style="flex:0;white-space:nowrap">🛒 Courses</button><button class="ghost" id="cls" style="flex:0;white-space:nowrap">À classer</button></div>` + (rows.map(s => {
+  view.innerHTML = `${badTot.length ? `<div class="alert" id="badtot" style="cursor:pointer">⚠ ${badTot.length} série(s) ont un total de tomes inférieur à ce que tu possèdes (ex. ${esc(badTot[0].name)} : ${badTot[0].total}) → <b>Effacer ces totaux</b></div>` : ''}<div class="filters">${[['all', 'Tous types', all.length], ...Object.entries(KINDS).map(([k, l]) => [k, l, nbT(k)]), ['none', 'Sans type', nbT('none')]].filter(([k, , n]) => k === 'all' || n || serT === k).map(([k, l, n]) => `<button class="ghost ${serT === k ? 'on' : ''}" data-st="${k}">${l} (${n})</button>`).join('')}</div><div class="filters">${[['all', 'Toutes', all.length], ['ongoing', 'En cours', nbSt('ongoing')], ['finished', 'Terminées', nbSt('finished')], ['dropped', 'Abandonnées', nbSt('dropped')], ['none', 'Sans statut', nbSt('')]].map(([k, l, n]) => `<button class="ghost ${serF === k ? 'on' : ''}" data-sf="${k}">${l} (${n})</button>`).join('')}<button class="ghost" id="sfill" title="Statut, tomes parus et à paraître, pour toutes les séries suivies">⟳ Compléter les séries automatiquement</button><button class="ghost" id="sana" title="Analyse chaque série et propose : en cours, terminée ou abandonnée">🔍 Analyse série</button></div><div class="mut" id="sprog" style="margin:6px 0"></div><div class="row"><h2 style="flex:3">Séries (${rows.length})</h2><button class="ghost" id="shp" style="flex:0;white-space:nowrap">🛒 Courses</button><button class="ghost" id="cls" style="flex:0;white-space:nowrap">À classer</button></div>` + (rows.map(s => {
     const own = ownedTomes(s.id), miss = missingTomes(s), max = Math.max(s.total || 0, ...own, ...upcoming(s).map(f => f.tome), 0);
     const sc = serieCover(s);
     return `<div class="card" data-s="${s.id}" style="display:flex;gap:12px;align-items:flex-start">${sc ? `<img src="${esc(sc)}" alt="" loading="lazy" style="width:56px;height:80px;object-fit:cover;border-radius:6px;flex:0 0 auto;background:var(--bd)">` : ''}<div style="flex:1;min-width:0"><b>${esc(s.name)}</b> ${serieType(s) ? `<span class="chip">${KINDS[serieType(s)] || ''}</span> ` : ''}${s.pubStatus ? `<span class="chip ${s.pubStatus === 'ongoing' ? 'soon' : ''}">${PUB[s.pubStatus]}</span> ` : ''}<span class="mut">${own.length}${max ? ' / ' + max : ''} tomes${s.total ? '' : ' (total inconnu)'}</span>${progressLine(s)}${suivie(s) ? (({ parus, futurs }) => parus || futurs.length ? `<div class="mut">${parus ? 'Parus : ' + parus : ''}${futurs.length ? ' · À paraître : ' + futurs.slice(0, 3).map(f => 'T' + f.tome + ' (' + dateAff(f) + ')').join(', ') + (futurs.length > 3 ? '…' : '') : ''}</div>` : '')(statsSerie(s)) : ''}
@@ -518,10 +518,51 @@ function vSeries() {
     }
     save(); toast(`${i} série(s) complétée(s)${enrichStop ? ' (interrompu)' : ''}`); vSeries();
   };
+  $('#sana').onclick = () => analyseSeries(rows, $('#sprog'));
   view.querySelectorAll('[data-s]').forEach(c => c.onclick = () => editSeries(seriesById(c.dataset.s)));
   $('#cls').onclick = () => { tab = 'classify'; render(); };
   $('#shp').onclick = () => { tab = 'shop'; render(); };
   view.querySelectorAll('[data-wish]').forEach(b => b.onclick = ev => { ev.stopPropagation(); wishMissing(seriesById(b.dataset.wish)); });
+}
+
+/* ---------- Analyse série : propose « en cours / terminée / abandonnée » d'après AniList et les parutions connues ---------- */
+function verdictSerie(s, m) {
+  const now = new Date().toISOString().slice(0, 10), { parus, futurs } = statsSerie(s), tot = s.total || (m && m.status === 'FINISHED' ? m.volumes : 0) || 0;
+  const dates = (s.found || []).filter(f => f.date && f.date <= now && !/-12-31$/.test(f.date)).map(f => f.date).sort(), last = dates[dates.length - 1] || '';
+  const mois = last ? Math.floor((Date.parse(now) - Date.parse(last)) / 2629800000) : null;
+  if (futurs.length) return ['ongoing', `prochain tome le ${futurs[0].date}`];
+  if (m && m.status === 'CANCELLED') return ['dropped', 'série annulée (AniList)'];
+  if (tot && parus >= tot && (!m || m.status === 'FINISHED' || !['RELEASING', 'NOT_YET_RELEASED'].includes(m.status))) return ['finished', `${parus}/${tot} tomes parus`];
+  if (m && ['RELEASING', 'NOT_YET_RELEASED'].includes(m.status)) return ['ongoing', 'toujours publiée (AniList)'];
+  if (m && m.status === 'HIATUS') return ['ongoing', 'en pause (AniList)'];
+  if (m && m.status === 'FINISHED') return ['ongoing', tot ? `finie au Japon, ${parus}/${tot} tomes parus en France` : 'finie au Japon, suite à paraître en France'];
+  if (mois !== null && mois >= 24) return ['dropped', `aucun tome depuis ${mois} mois (dernier : ${last})`];
+  if (mois !== null) return ['ongoing', `dernier tome il y a ${mois} mois (${last})`];
+  return ['', 'pas assez d’informations'];
+}
+async function analyseSeries(rows, el) {
+  const list = rows.filter(s => hasBooks(s.id));
+  if (!list.length) { el.textContent = 'Aucune série à analyser.'; return; }
+  enrichStop = false; el.innerHTML = '<button class="ghost" id="astop">Arrêter</button> <span id="ap"></span>';
+  $('#astop').onclick = () => { enrichStop = true; };
+  const res = []; let i = 0;
+  for (; i < list.length && !enrichStop; i++) {
+    const s = list[i], p = $('#ap'); if (p) p.textContent = ` ${i + 1}/${list.length} : ${s.name}`;
+    const type = serieType(s); let m = null, net = false;
+    if (!type || type === 'manga') { try { m = await anilistSeries(s.name); net = true; } catch (e) { if (e.message === 'limite') await sleep(30000); } }
+    if (!s.checkedAt || Date.now() - Date.parse(s.checkedAt) > 30 * 864e5) { try { await checkReleases(s); net = true; } catch (e) {} }
+    const [st, why] = verdictSerie(s, m); res.push({ s, st, why });
+    if (net) await sleep(2300);
+  }
+  save();
+  const diff = res.filter(r => r.st && r.st !== (r.s.pubStatus || ''));
+  el.innerHTML = `<div class="card"><b>Analyse terminée : ${res.length} série(s)${enrichStop ? ' (interrompue)' : ''}</b>
+    <div class="mut">${['ongoing', 'finished', 'dropped'].map(k => `${PUB[k]} : ${res.filter(r => r.st === k).length}`).join(' · ')} · Indéterminées : ${res.filter(r => !r.st).length}</div>
+    ${diff.length ? `<p class="mut">Changements proposés (décoche ceux que tu refuses) :</p>` + diff.map((r, n) => `<label style="display:block;margin:4px 0"><input type="checkbox" data-ar="${n}" checked> <b>${esc(r.s.name)}</b> : ${r.s.pubStatus ? PUB[r.s.pubStatus] : 'sans statut'} → <b>${PUB[r.st]}</b> <span class="mut">(${esc(r.why)})</span></label>`).join('') + '<button class="primary" id="aok" style="margin-top:8px">Appliquer la sélection</button>' : '<p class="mut">Aucun changement à proposer.</p>'}</div>`;
+  if ($('#aok')) $('#aok').onclick = () => {
+    let n = 0; el.querySelectorAll('[data-ar]').forEach(c => { if (c.checked) { diff[+c.dataset.ar].s.pubStatus = diff[+c.dataset.ar].st; n++; } });
+    save(); toast(`${n} statut(s) appliqué(s)`); vSeries();
+  };
 }
 
 /* ---------- Calendrier des sorties ---------- */
