@@ -209,9 +209,15 @@ if __name__ == '__main__':
     print('Écoute sur %s://%s:%d' % (proto, args.host, cfg['port']))
     print('Jeton (à coller dans Réglages > Lecteur) : %s' % TOKEN)
     if os.path.isfile(os.path.join(HERE, 'index.html')):
+        ips = set()
+        try: ips |= {x[4][0] for x in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
+        except OSError: pass
         try:
-            so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); so.connect(('10.255.255.255', 1)); ip = so.getsockname()[0]; so.close()
-        except OSError: ip = '?'
-        print('\n>>> Sur la tablette (même Wi-Fi), ouvre cette adresse :\n\n    %s://%s:%d/#t=%s\n' % (proto, ip, cfg['port'], TOKEN))
+            so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); so.connect(('10.255.255.255', 1)); ips.add(so.getsockname()[0]); so.close()
+        except OSError: pass
+        ips = sorted((i for i in ips if not i.startswith(('127.', '169.254.'))), key=lambda i: (not i.startswith('192.168.'), i))
+        print('\n>>> Sur la tablette ou le téléphone (même Wi-Fi), ouvre l\'adresse qui commence par 192.168 :')
+        for i in ips: print('\n    %s://%s:%d/#t=%s' % (proto, i, cfg['port'], TOKEN))
+        print('\n(Les autres adresses, par exemple en 10.x, viennent d\'un VPN et ne marcheront pas depuis le Wi-Fi.)\n')
     try: srv.serve_forever()
     except KeyboardInterrupt: print('\nArrêt.')
