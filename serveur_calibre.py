@@ -8,7 +8,7 @@ Au premier lancement, un jeton secret est créé dans serveur_config.json : à c
 Réglages > Lecteur du site. Pour y accéder en HTTPS depuis le site : « tailscale serve --bg 8787 »
 (voir le README), ou --cert / --key si tu as un certificat.
 """
-import argparse, contextlib, hmac, json, mimetypes, os, re, secrets, sqlite3, ssl, sys
+import argparse, contextlib, hmac, json, mimetypes, os, re, secrets, socket, sqlite3, ssl, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote
 
@@ -16,6 +16,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CFG = os.path.join(HERE, 'serveur_config.json')
 FORMATS = {'epub': 'application/epub+zip', 'cbz': 'application/vnd.comicbook+zip', 'pdf': 'application/pdf',
            'cbr': 'application/vnd.comicbook-rar'}
+
+# Le serveur peut aussi servir le site lui-même (lecture chez soi, sans https).
+# Seuls sont accessibles les fichiers cités dans index.html (scripts, styles, icônes) et ceux de lib/ : rien d'autre du dossier.
+LIB = {'lib/epub.min.js', 'lib/jszip.min.js', 'lib/pdf.min.js', 'lib/pdf.worker.min.js'}
+_site = {'m': None, 'noms': set()}
+def fichiers_du_site():
+    idx = os.path.join(HERE, 'index.html')
+    try: m = os.path.getmtime(idx)
+    except OSError: return set()
+    if _site['m'] != m:
+        txt = open(idx, encoding='utf-8', errors='replace').read()
+        refs = re.findall(r'(?:src|href)="([^"#?:]+)"', txt)  # sans http(s): ni ancre
+        _site['noms'] = {'index.html'} | {r for r in refs if re.fullmatch(r'[\w./-]+', r) and '..' not in r and not r.startswith('/')} | LIB
+        _site['m'] = m
+    return _site['noms']
+TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+         '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png'}
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument('--biblio', help='dossier de la bibliothèque Calibre (celui qui contient metadata.db)')
@@ -117,8 +134,10 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query); p = unquote(u.path)
         try:
-            if p in ('/', '/ping'):  # test de connexion, jeton vérifié pour dire au site si tout est bon
+            if p == '/ping' or (p == '/' and not os.path.isfile(os.path.join(HERE, 'index.html'))):  # test de connexion, jeton vérifié pour dire au site si tout est bon
                 return self.json(200, {'ok': True, 'jeton_valide': self.autorise(q), 'nom': 'Dans ma bulle'})
+            nom = 'index.html' if p == '/' else p.lstrip('/')
+            if nom in fichiers_du_site() and os.path.isfile(os.path.join(HERE, nom)): return self.site(nom)
             if not self.autorise(q): return self.json(401, {'erreur': 'jeton invalide'})
             m = re.fullmatch(r'/livre/(\d+)', p)
             if m: return self.json(200, {'formats': formats_du_livre(int(m.group(1)))})
@@ -128,6 +147,13 @@ class H(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError): pass
         except sqlite3.Error as e: self.json(503, {'erreur': 'bibliothèque Calibre indisponible : %s' % e})
         except Exception as e: self.json(500, {'erreur': str(e)})
+
+    def site(self, nom):
+        with open(os.path.join(HERE, nom), 'rb') as fh: b = fh.read()
+        self.send_response(200); self.cors()
+        self.send_header('Content-Type', TYPES.get(os.path.splitext(nom)[1], 'application/octet-stream'))
+        self.send_header('Content-Length', str(len(b))); self.send_header('Cache-Control', 'no-cache'); self.end_headers()
+        if self.command != 'HEAD': self.wfile.write(b)
 
     def envoyer(self, cid, fmt):
         if fmt not in FORMATS: return self.json(400, {'erreur': 'format non pris en charge'})
@@ -169,5 +195,10 @@ if __name__ == '__main__':
     print('Dans ma bulle - serveur de fichiers : %d livres dans %s' % (n, ROOT))
     print('Écoute sur %s://%s:%d' % (proto, args.host, cfg['port']))
     print('Jeton (à coller dans Réglages > Lecteur) : %s' % TOKEN)
+    if os.path.isfile(os.path.join(HERE, 'index.html')):
+        try:
+            so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); so.connect(('10.255.255.255', 1)); ip = so.getsockname()[0]; so.close()
+        except OSError: ip = '?'
+        print('\n>>> Sur la tablette (même Wi-Fi), ouvre cette adresse :\n\n    %s://%s:%d/#t=%s\n' % (proto, ip, cfg['port'], TOKEN))
     try: srv.serve_forever()
     except KeyboardInterrupt: print('\nArrêt.')

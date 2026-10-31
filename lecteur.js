@@ -4,6 +4,8 @@
 (function () {
   const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  /* Ouvert depuis le serveur (http://IP:8787/#t=JETON) : adresse et jeton se règlent tout seuls, une fois. */
+  try { const m = /(?:^#|&)t=([\w-]{16,})/.exec(location.hash); if (m) { lsSet('ml_srv', location.origin); lsSet('ml_srvtoken', m[1]); history.replaceState(null, '', location.pathname + location.search); } } catch (e) {}
   const srv = () => lsGet('ml_srv').trim().replace(/\/+$/, '');
   const tok = () => lsGet('ml_srvtoken').trim();
   const LISIBLES = ['epub', 'cbz', 'pdf'];
@@ -71,7 +73,7 @@
     root.innerHTML = `
       <div class="rd-bar rd-top">
         <button id="rd-x" title="Fermer">←</button><b class="rd-title">${E(b.title)}</b>
-        <button id="rd-toc" title="Sommaire" hidden>☰</button><button id="rd-off" title="Garder sur la tablette">⬇</button><button id="rd-fs" title="Plein écran">⛶</button><button id="rd-set" title="Réglages d’affichage">Aa</button>
+        <button id="rd-toc" title="Sommaire" hidden>☰</button>${window.caches ? '<button id="rd-off" title="Garder sur la tablette">⬇</button>' : ''}<button id="rd-fs" title="Plein écran">⛶</button><button id="rd-set" title="Réglages d’affichage">Aa</button>
       </div>
       <div class="rd-stage" id="rd-stage"></div>
       <div class="rd-zones" id="rd-zones"></div>
@@ -101,7 +103,7 @@
     veille(); ctx.surVis = () => { if (document.visibilityState === 'visible') veille(); else flush(); };
     document.addEventListener('visibilitychange', ctx.surVis);
     const majOff = async () => { const o = $r('#rd-off'); if (!o) return; const h = await enCache(b.calibreId, fmt); o.classList.toggle('on', !!h); o.title = h ? 'Gardé sur la tablette : appuie pour le retirer' : 'Garder sur la tablette (lecture hors-ligne)'; };
-    $r('#rd-off').onclick = async () => {
+    if ($r('#rd-off')) $r('#rd-off').onclick = async () => {
       const o = $r('#rd-off'), url = urlFichier(b.calibreId, fmt);
       try {
         const c = await caches.open(CACHE_LIVRES);
