@@ -20,16 +20,42 @@ FORMATS = {'epub': 'application/epub+zip', 'cbz': 'application/vnd.comicbook+zip
 # Le serveur peut aussi servir le site lui-même (lecture chez soi, sans https).
 # Seuls sont accessibles les fichiers cités dans index.html (scripts, styles, icônes) et ceux de lib/ : rien d'autre du dossier.
 _site = {'m': None, 'noms': set()}
+SITE_URL = os.environ.get('BULLE_SITE', 'https://dans-ma-bulle-lime.vercel.app').rstrip('/')   # si le dossier du serveur ne contient pas le site, il relaie celui-ci (toujours à jour) ; BULLE_SITE= (vide) pour désactiver
+_cache = {}
+
+def _noms(txt):
+    refs = re.findall(r'(?:src|href)="([^"#?:]+)"', txt)  # sans http(s): ni ancre
+    return {'index.html', 'sw.js'} | {r for r in refs if re.fullmatch(r'[\w./-]+', r) and '..' not in r and not r.startswith('/')}
+
+def site_local():
+    return os.path.isfile(os.path.join(HERE, 'index.html'))
+
+def distant(nom):
+    """Fichier du site pris sur l'adresse publique, gardé en mémoire (HTML : 1 min, bibliothèques : 1 h). Si le réseau manque, on sert la dernière copie."""
+    import time, urllib.request
+    ttl = 3600 if nom.startswith('lib/') else 60
+    hit = _cache.get(nom)
+    if hit and time.time() - hit[0] < ttl: return hit[1], hit[2]
+    try:
+        req = urllib.request.Request(SITE_URL + '/' + ('' if nom == 'index.html' else nom), headers={'User-Agent': 'DansMaBulle-NAS', 'Cache-Control': 'no-cache'})
+        with urllib.request.urlopen(req, timeout=20) as r: data = r.read()
+        ctype = TYPES.get(os.path.splitext(nom)[1], 'application/octet-stream')
+        _cache[nom] = (time.time(), data, ctype); return data, ctype
+    except Exception:
+        if hit: return hit[1], hit[2]
+        raise
+
 def fichiers_du_site():
-    idx = os.path.join(HERE, 'index.html')
-    try: m = os.path.getmtime(idx)
-    except OSError: return set()
-    if _site['m'] != m:
-        txt = open(idx, encoding='utf-8', errors='replace').read()
-        refs = re.findall(r'(?:src|href)="([^"#?:]+)"', txt)  # sans http(s): ni ancre
-        _site['noms'] = {'index.html', 'sw.js'} | {r for r in refs if re.fullmatch(r'[\w./-]+', r) and '..' not in r and not r.startswith('/')} 
-        _site['m'] = m
-    return _site['noms']
+    if site_local():
+        idx = os.path.join(HERE, 'index.html'); m = os.path.getmtime(idx)
+        if _site['m'] != m:
+            _site['noms'] = _noms(open(idx, encoding='utf-8', errors='replace').read()); _site['m'] = m
+        return _site['noms']
+    if SITE_URL:
+        try: return _noms(distant('index.html')[0].decode('utf-8', 'replace'))
+        except Exception: return set()
+    return set()
+
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
          '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.mjs': 'application/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png'}
 
@@ -146,10 +172,10 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query); p = unquote(u.path)
         try:
-            if p == '/ping' or (p == '/' and not os.path.isfile(os.path.join(HERE, 'index.html'))):  # test de connexion, jeton vérifié pour dire au site si tout est bon
+            if p == '/ping' or (p == '/' and not site_local() and not SITE_URL):  # test de connexion, jeton vérifié pour dire au site si tout est bon
                 return self.json(200, {'ok': True, 'jeton_valide': self.autorise(q), 'nom': 'Dans ma bulle'})
             nom = 'index.html' if p == '/' else p.lstrip('/')
-            if (nom in fichiers_du_site() or re.fullmatch(r'lib/[\w.-]+(/[\w.-]+)*', nom)) and '..' not in nom and os.path.isfile(os.path.join(HERE, nom)): return self.site(nom)
+            if (nom in fichiers_du_site() or re.fullmatch(r'lib/[\w.-]+(/[\w.-]+)*', nom)) and '..' not in nom and (os.path.isfile(os.path.join(HERE, nom)) or (SITE_URL and not site_local())): return self.site(nom)
             if not self.autorise(q): return self.json(401, {'erreur': 'jeton invalide'})
             m = re.fullmatch(r'/livre/(\d+)', p)
             if m: return self.json(200, {'formats': formats_du_livre(int(m.group(1)))})
@@ -161,9 +187,14 @@ class H(BaseHTTPRequestHandler):
         except Exception as e: self.json(500, {'erreur': str(e)})
 
     def site(self, nom):
-        with open(os.path.join(HERE, nom), 'rb') as fh: b = fh.read()
+        if site_local() and os.path.isfile(os.path.join(HERE, nom)):
+            with open(os.path.join(HERE, nom), 'rb') as fh: b = fh.read()
+            ctype = TYPES.get(os.path.splitext(nom)[1], 'application/octet-stream')
+        else:
+            try: b, ctype = distant(nom)
+            except Exception as e: return self.json(502, {'erreur': 'site indisponible : %s' % e})
         self.send_response(200); self.cors()
-        self.send_header('Content-Type', TYPES.get(os.path.splitext(nom)[1], 'application/octet-stream'))
+        self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(b))); self.send_header('Cache-Control', 'no-cache'); self.end_headers()
         if self.command != 'HEAD': self.wfile.write(b)
 
@@ -207,7 +238,8 @@ if __name__ == '__main__':
     print('Dans ma bulle - serveur de fichiers : %d livres dans %s' % (n, ROOT))
     print('Écoute sur %s://%s:%d' % (proto, args.host, cfg['port']))
     print('Jeton (à coller dans Réglages > Lecteur) : %s' % TOKEN)
-    if os.path.isfile(os.path.join(HERE, 'index.html')):
+    if SITE_URL: print('Le site est relayé depuis %s (toujours à jour).' % SITE_URL)
+    if site_local():
         ips = set()
         try: ips |= {x[4][0] for x in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
         except OSError: pass

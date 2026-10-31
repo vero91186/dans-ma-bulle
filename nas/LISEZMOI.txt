@@ -30,8 +30,9 @@ ETAPE 3 - Vérifier
   On doit lire  {"ok": true ...}
 
 ETAPE 4 - Régler le téléphone et la tablette (une fois)
-  Appli Tailscale allumée, puis ouvrir le lien personnel que Claude t'a donné
-  (il contient l'adresse et le jeton) : il règle tout automatiquement.
+  Appli Tailscale allumée, puis ouvrir dans le navigateur :
+     https://bulle-nas.tailca2af1.ts.net/#t=TON_JETON
+  Le NAS sert lui-même le site (copie toujours à jour du site Vercel) : une seule adresse, adresse et jeton réglés automatiquement.
 
 Mise à jour du serveur : remplacer serveur_calibre.py par la nouvelle version, puis redémarrer le projet.
 Le jeton se change dans docker-compose.yml (ligne BULLE_TOKEN), puis redémarrer.
