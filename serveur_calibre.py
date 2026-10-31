@@ -65,10 +65,23 @@ if not os.path.isfile(DB):
 TOKEN = cfg['token']
 
 
+def uri_base():
+    """Adresse SQLite en lecture seule, y compris pour un lecteur réseau Windows (\\\\NAS\\partage) ou un disque (Y:)."""
+    from urllib.parse import quote
+    p = quote(DB.replace('\\', '/'), safe='/:')
+    if p.startswith('//'): return 'file:' + '//' + p + '?mode=ro'      # partage réseau : file:////NAS/partage/...
+    if re.match(r'^[A-Za-z]:', p): return 'file:///' + p + '?mode=ro'  # disque Windows : file:///C:/...
+    return 'file:' + p + '?mode=ro'
+
+
 def db():
     """Calibre peut écrire pendant qu'on lit : connexion en lecture seule, ouverte à chaque requête."""
-    c = sqlite3.connect('file:%s?mode=ro' % DB.replace('\\', '/'), uri=True, timeout=5)
-    return c
+    try:
+        c = sqlite3.connect(uri_base(), uri=True, timeout=5)
+        c.execute('select 1 from sqlite_master limit 1')
+        return c
+    except sqlite3.Error:  # repli : ouverture simple, mais en interdisant toute écriture
+        c = sqlite3.connect(DB, timeout=5); c.execute('PRAGMA query_only = ON'); return c
 
 
 def fichier(cid, fmt):
