@@ -4,8 +4,14 @@
 (function () {
   const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-  /* Ouvert depuis le serveur (http://IP:8787/#t=JETON) : adresse et jeton se règlent tout seuls, une fois. */
-  try { const m = /(?:^#|&)t=([\w-]{16,})/.exec(location.hash); if (m) { lsSet('ml_srv', location.origin); lsSet('ml_srvtoken', m[1]); history.replaceState(null, '', location.pathname + location.search); } } catch (e) {}
+  /* Lien personnel (…/#s=ADRESSE_DU_SERVEUR&t=JETON), ou adresse du serveur elle-même (…/#t=JETON) : adresse et jeton se règlent tout seuls, une fois. */
+  try {
+    const h = new URLSearchParams(location.hash.slice(1)), t = h.get('t'), s = h.get('s');
+    if (t && /^[\w-]{16,}$/.test(t)) {
+      lsSet('ml_srv', (s && /^https?:\/\//.test(s) ? s : location.origin).replace(/\/+$/, '')); lsSet('ml_srvtoken', t);
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+  } catch (e) {}
   const srv = () => lsGet('ml_srv').trim().replace(/\/+$/, '');
   const tok = () => lsGet('ml_srvtoken').trim();
   const LISIBLES = ['epub', 'cbz', 'cbr', 'pdf'];

@@ -74,3 +74,8 @@ Les fichiers ne sont pas dans Supabase : ils sont servis depuis ta bibliothèque
 
 Formats pris en charge : EPUB, CBZ, PDF. Les CBR (RAR), AZW3 et MOBI ne sont pas lisibles : convertis-les en CBZ / EPUB dans Calibre.
 Les bibliothèques du lecteur (epub.js, JSZip, pdf.js) sont dans `lib/` : rien ne se charge depuis Internet.
+
+### Lire sans le PC : serveur sur le NAS
+Le dossier `nas/` contient un paquet Docker (Tailscale + serveur de fichiers) à lancer sur le NAS : les livres restent sur le NAS,
+le site vient de Vercel (donc de GitHub), et plus rien ne dépend du PC. Voir `nas/LISEZMOI.txt`.
+Lien personnel à ouvrir une fois sur chaque appareil : `https://<site>/#s=https://<adresse-tailscale-du-nas>&t=<jeton>` (règle adresse et jeton).

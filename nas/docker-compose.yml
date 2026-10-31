@@ -1,0 +1,33 @@
+# Serveur de lecture « Dans ma bulle » sur le NAS : tes livres restent sur le NAS, ton PC n'est plus nécessaire.
+# Deux conteneurs : Tailscale (donne l'adresse https) + le serveur de fichiers (lecture seule sur ta bibliothèque Calibre).
+# À faire une seule fois : remplacer COLLE-ICI-TA-CLE-TAILSCALE (voir LISEZMOI.txt), puis lancer ce fichier avec Docker.
+services:
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: bulle-tailscale
+    hostname: bulle-nas
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: "COLLE-ICI-TA-CLE-TAILSCALE"
+      TS_HOSTNAME: bulle-nas
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/ts-serve.json
+    volumes:
+      - ./ts-state:/var/lib/tailscale
+      - ./ts-serve.json:/config/ts-serve.json:ro
+
+  bulle-serveur:
+    image: python:3.12-alpine
+    container_name: bulle-serveur
+    restart: unless-stopped
+    network_mode: service:tailscale
+    working_dir: /app
+    command: python serveur_calibre.py
+    environment:
+      BULLE_BIBLIO: /biblio
+      BULLE_PORT: "8787"
+      BULLE_TOKEN: "CHANGE-MOI-PAR-UNE-LONGUE-SUITE-ALEATOIRE"
+    volumes:
+      - ./serveur_calibre.py:/app/serveur_calibre.py:ro
+      - "/home/vero911/Umbrella BD etc:/biblio:ro"

@@ -1,0 +1,37 @@
+SERVEUR DE LECTURE SUR LE NAS  -  Dans ma bulle
+================================================
+
+But : lire tes livres depuis le téléphone ou la tablette sans que ton PC soit allumé.
+Les livres restent sur le NAS (lecture seule). Rien ne passe par GitHub.
+
+Contenu de ce dossier (à garder ensemble, dans  vero911/bulle-serveur  sur le NAS) :
+  docker-compose.yml   la description des 2 conteneurs
+  ts-serve.json        l'adresse https de Tailscale
+  serveur_calibre.py   le serveur de fichiers
+  ts-state/            (créé tout seul) la mémoire de Tailscale
+
+ETAPE 1 - Créer une clé Tailscale (2 minutes)
+  1. Sur le PC, ouvre  https://login.tailscale.com/admin/settings/keys
+  2. "Generate auth key..."  ->  coche "Reusable"  ->  durée 90 jours  ->  Generate.
+  3. Copie la clé (elle commence par  tskey-auth-...).
+  4. Ouvre docker-compose.yml avec le Bloc-notes et remplace
+       COLLE-ICI-TA-CLE-TAILSCALE
+     par la clé, entre les guillemets. Enregistre.
+  (La clé ne sert qu'au premier démarrage. Ensuite le NAS reste connecté.)
+
+ETAPE 2 - Lancer
+  Dans l'application Docker de TOS (TerraMaster) :  Compose / Projet  ->  Créer un projet
+  ->  dossier  vero911/bulle-serveur  ->  utiliser le docker-compose.yml  ->  Démarrer.
+  (En SSH :  cd /home/vero911/bulle-serveur && docker compose up -d )
+
+ETAPE 3 - Vérifier
+  Sur le PC, ouvre  https://login.tailscale.com/admin/machines : une machine "bulle-nas" apparait.
+  Puis dans un navigateur :  https://bulle-nas.tailca2af1.ts.net/ping
+  On doit lire  {"ok": true ...}
+
+ETAPE 4 - Régler le téléphone et la tablette (une fois)
+  Appli Tailscale allumée, puis ouvrir le lien personnel que Claude t'a donné
+  (il contient l'adresse et le jeton) : il règle tout automatiquement.
+
+Mise à jour du serveur : remplacer serveur_calibre.py par la nouvelle version, puis redémarrer le projet.
+Le jeton se change dans docker-compose.yml (ligne BULLE_TOKEN), puis redémarrer.
