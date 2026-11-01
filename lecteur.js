@@ -176,14 +176,18 @@
       const opt = (cle, lst) => lst.map(([v, l]) => `<button data-k="${cle}" data-v="${v}" class="${String(P2[cle]) === String(v) ? 'on' : ''}">${l}</button>`).join('');
       p.innerHTML = `<div class="rd-g"><span>Thème</span>${opt('theme', [['light', 'Clair'], ['sepia', 'Sépia'], ['dark', 'Sombre']])}</div>`
         + (fmt === 'epub' ? `<div class="rd-g"><span>Texte</span><button data-a="t-">A−</button><b>${P2.taille} %</b><button data-a="t+">A+</button>${opt('police', [['serif', 'Serif'], ['sans', 'Sans']])}</div>` : '')
+        + `<div class="rd-g"><span>Sens de lecture</span>${[[null, 'Auto'], [false, 'Gauche → droite'], [true, 'Droite → gauche (manga)']].map(([v, l]) => `<button data-a="sens" data-v="${v}" class="${(b.extra.rtl == null ? null : !!b.extra.rtl) === v ? 'on' : ''}">${l}</button>`).join('')}</div>`
         + (pageBased ? `<div class="rd-g"><span>Pages</span>${opt('mode', [['auto', 'Auto'], ['1', '1 page'], ['2', '2 pages']])}</div>
-           <div class="rd-g"><span>Sens</span><button data-a="rtl0" class="${ctx.moteur && !ctx.moteur.rtl ? 'on' : ''}">Gauche → droite</button><button data-a="rtl1" class="${ctx.moteur && ctx.moteur.rtl ? 'on' : ''}">Manga ← droite</button></div>
            <div class="rd-g"><span>Ajuster</span>${opt('ajuste', [['page', 'Page entière'], ['width', 'Largeur']])}</div>` : '');
       p.querySelectorAll('button').forEach(bt => bt.onclick = () => {
         const q = prefs();
         if (bt.dataset.k) { q[bt.dataset.k] = bt.dataset.v; setPrefs(q); if (bt.dataset.k === 'theme') { root.className = root.className.replace(/rd-(light|sepia|dark)/, 'rd-' + q.theme); ctx.moteur && ctx.moteur.theme && ctx.moteur.theme(); } else ctx.moteur && ctx.moteur.reglages && ctx.moteur.reglages(); }
         else if (bt.dataset.a === 't-' || bt.dataset.a === 't+') { q.taille = Math.max(70, Math.min(220, q.taille + (bt.dataset.a === 't+' ? 10 : -10))); setPrefs(q); ctx.moteur && ctx.moteur.reglages && ctx.moteur.reglages(); }
-        else if (bt.dataset.a === 'rtl0' || bt.dataset.a === 'rtl1') { b.extra.rtl = bt.dataset.a === 'rtl1'; if (ctx.moteur) { ctx.moteur.rtl = b.extra.rtl; ctx.moteur.reglages && ctx.moteur.reglages(); } save(); }
+        else if (bt.dataset.a === 'sens') {
+          const v = bt.dataset.v; if (v === 'null') delete b.extra.rtl; else b.extra.rtl = v === 'true';
+          if (ctx.moteur) { ctx.moteur.rtl = b.extra.rtl != null ? !!b.extra.rtl : !!ctx.moteur.rtlAuto; ctx.moteur.reglages && ctx.moteur.reglages(); }
+          save(); toast(ctx.moteur && ctx.moteur.rtl ? 'Lecture de droite à gauche' : 'Lecture de gauche à droite');
+        }
         panneau();
       });
     }
@@ -230,8 +234,9 @@
       dark: { body: { background: '#14161a !important', color: '#d6d6d6 !important' }, 'a, a:link': { color: '#8ab4f8 !important' } }
     };
     Object.keys(THEMES).forEach(k => rend.themes.register(k, Object.assign({ 'p': { 'line-height': '1.55 !important' }, 'img': { 'max-width': '100% !important' } }, THEMES[k])));
-    const m = { rtl: false };
+    const m = { rtlAuto: false, rtl: b.extra.rtl != null ? !!b.extra.rtl : false };
     const appliquer = () => {
+      try { rend.direction && rend.direction(m.rtl ? 'rtl' : 'ltr'); } catch (e) {}
       const P = prefs(); rend.themes.select(P.theme); rend.themes.fontSize(P.taille + '%');
       rend.themes.font(P.police === 'sans' ? 'system-ui, Helvetica, Arial, sans-serif' : 'Georgia, "Times New Roman", serif');
     };
@@ -270,7 +275,8 @@
   /* ---------- Moteur de pages (CBZ et PDF) : une page, deux pages, sens manga ---------- */
   function moteurPages(ctx, stage, src, rd) {
     const root = ctx.root, $r = s => root.querySelector(s), b = ctx.b;
-    const m = { rtl: b.extra.rtl != null ? !!b.extra.rtl : (src.rtl != null ? src.rtl : b.kind === 'manga') };
+    const auto = src.rtl != null ? src.rtl : b.kind === 'manga';
+    const m = { rtlAuto: auto, rtl: b.extra.rtl != null ? !!b.extra.rtl : auto };
     const n = src.n; let i = Math.min(Math.max(0, (rd.i || 0)), n - 1); const hist = []; let rendu = 0;
     stage.classList.add('rd-pages');
     const double = () => { const P = prefs(); return P.mode === '2' || (P.mode === 'auto' && stage.clientWidth > stage.clientHeight * 1.15); };
