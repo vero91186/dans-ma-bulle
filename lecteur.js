@@ -120,7 +120,7 @@
     /* barres : visibles 3 s au début, puis un tap au centre les bascule */
     const barres = on => { root.classList.toggle('rd-nobars', on === undefined ? !root.classList.contains('rd-nobars') : !on); if (root.classList.contains('rd-nobars')) ferme(); };
     ctx.barres = barres;
-    ctx.timerBars = setTimeout(() => barres(false), 3500);
+    ctx.timerBars = setTimeout(() => { if (PANS.every(x => $r(x).hidden)) barres(false); }, 3500); // pas de masquage automatique si un panneau est ouvert
 
     /* luminosité et filtre chaud : voiles par-dessus la page */
     const lumiere = () => { const q = prefs(); $r('#rd-dim').style.opacity = String(Math.min(0.75, (100 - q.lum) / 100)); $r('#rd-warm').style.opacity = String(Math.min(0.6, q.chaud / 100)); };
@@ -219,6 +219,10 @@
       const x = b.extra, avant = x.rd && x.rd.f === fmt ? x.rd : {}; let sauve = false;
       x.rd = Object.assign({}, ctx.pos, { f: fmt, p: Math.round(ctx.pct * 1000) / 1000, d: jour() });
       if (ctx.page) { b.page = ctx.page; if (!b.pages && ctx.total) b.pages = ctx.total; }
+      else if (b.pages > 0) { // EPUB : pas de numéro de page, on le déduit du pourcentage lu
+        const pg = Math.round(ctx.pct * b.pages); if (pg !== b.page) { b.page = pg; sauve = true; }
+        ctx.frac = (ctx.frac || 0) + ctx.gain * b.pages; const n = Math.floor(ctx.frac); if (n > 0) { ctx.pagesLues += n; ctx.frac -= n; }
+      }
       if (b.status === 'toread' || b.status === 'wish') { b.status = 'reading'; b.startDate = b.startDate || jour(); }
       if (ctx.pagesLues > 0) { state.sessions.push({ id: uid(), bookId: b.id, date: jour(), pages: ctx.pagesLues }); ctx.pagesLues = 0; }
       if (ctx.secs > 0 || ctx.gain > 0) {
