@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1a2332">
+<meta name="theme-color" content="#1f3a5f" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a2332" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Bibliothèque, suivi de lecture, séries et tomes manquants.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -13,11 +16,12 @@
 <body>
 <header>
   <h1>Dans ma bulle</h1>
-  <span id="sync" class="mut"></span>
-  <button id="btn-add" class="primary">＋ Ajouter</button>
+  <span id="sync" class="mut" role="status" aria-live="polite"></span>
+  <button id="btn-add" class="primary" aria-label="Ajouter un livre">＋ Ajouter</button>
 </header>
-<main id="view"></main>
-<nav>
+<noscript><p style="padding:16px">Dans ma bulle a besoin de JavaScript pour fonctionner.</p></noscript>
+<main id="view" role="main" aria-live="polite"></main>
+<nav aria-label="Navigation principale">
   <button data-tab="home" class="active">Accueil</button>
   <button data-tab="library">Bibliothèque</button>
   <button data-tab="tracking">Suivi</button>
@@ -27,18 +31,19 @@
   <button data-tab="settings">Réglages</button>
 </nav>
 <dialog id="dlg"></dialog>
-<div id="toast" hidden></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script>
-<script src="cloud.js"></script>
-<script src="app.js"></script>
-<script src="synonymes.js"></script>
-<script src="extras.js"></script>
-<script src="extras2.js"></script>
-<script src="extras3.js"></script>
-<script src="extras4.js"></script>
-<script src="extras5.js"></script>
-<script src="extras6.js"></script>
-<script src="lecteur.js"></script>
+<div id="toast" hidden role="status" aria-live="polite"></div>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="config.js"></script>
+<script defer src="cloud.js"></script>
+<script defer src="app.js"></script>
+<script defer src="synonymes.js"></script>
+<script defer src="extras.js"></script>
+<script defer src="extras2.js"></script>
+<script defer src="extras3.js"></script>
+<script defer src="extras4.js"></script>
+<script defer src="extras5.js"></script>
+<script defer src="extras6.js"></script>
+<script defer src="lecteur.js"></script>
+<script defer src="a11y.js"></script>
 </body>
 </html>

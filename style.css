@@ -353,3 +353,15 @@ button[disabled]{opacity:.35}
 .hrp .t{min-height:2.5em}
 .hrp button{width:calc(100% - 12px);margin:0 6px 8px;font-size:.74rem;padding:7px 2px;white-space:nowrap}
 .hscroll .book.hrp{width:112px}
+
+/* ---------- Accessibilité et confort ---------- */
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px;border-radius:6px}
+button,.book,.t2,.hread,.hsortie,.hnote{-webkit-tap-highlight-color:transparent}
+.book:focus-visible,.t2:focus-visible{outline-offset:-3px}
+.stars i{padding:4px 3px}
+.fv{min-width:36px;min-height:36px}
+.stb{min-width:34px;min-height:34px}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+.cv,.cv2,.fcover,.pkcv,.wcv{background-repeat:no-repeat}
+@media(forced-colors:active){.badge,.tn,.chip{border:1px solid CanvasText}}
