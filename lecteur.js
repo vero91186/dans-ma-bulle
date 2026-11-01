@@ -42,6 +42,61 @@
   }
   window.fmtDureeLecture = fmtDuree;
 
+  /* ---------- Définitions (Wiktionnaire, puis dictionnaire de secours) ---------- */
+  const texteHtml = h => { try { return (new DOMParser().parseFromString(String(h), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim(); } catch (e) { return String(h).replace(/<[^>]+>/g, ''); } };
+  async function jsonDe(url) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 8000);
+    try { const r = await fetch(url, { signal: c.signal }); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { clearTimeout(t); }
+  }
+  const defCache = new Map();
+  async function wiktionnaire(m) {
+    const j = await jsonDe('https://fr.wiktionary.org/api/rest_v1/page/definition/' + encodeURIComponent(m));
+    const liste = j && (j.fr || Object.values(j)[0]);
+    if (!Array.isArray(liste)) return [];
+    return liste.map(e => ({ nature: texteHtml(e.partOfSpeech || ''), defs: (e.definitions || []).map(d => texteHtml(d.definition)).filter(Boolean).slice(0, 4) })).filter(p => p.defs.length);
+  }
+  async function chercherDefinition(mot) {
+    const cle = mot.toLowerCase(); if (defCache.has(cle)) return defCache.get(cle);
+    let parts = await wiktionnaire(cle);
+    if (!parts.length && mot !== cle) parts = await wiktionnaire(mot);
+    /* forme conjuguée / pluriel / féminin : on ajoute la définition du mot de base (« … de veiller ») */
+    const premiere = parts[0] && parts[0].defs[0] || '';
+    const lm = /(pluriel|féminin|masculin|forme|participe|personne|singulier|subjonctif|indicatif|impératif|conditionnel|infinitif)/i.test(premiere) && premiere.match(/\bde\s+(?:l['’]\s*)?([\p{L}-]+)\s*\.?\s*$/u);
+    if (lm && lm[1].toLowerCase() !== cle) { const base = await wiktionnaire(lm[1].toLowerCase()); base.slice(0, 2).forEach(p => parts.push({ nature: (p.nature ? p.nature + ' · ' : '') + lm[1], defs: p.defs.slice(0, 3) })); }
+    let res = parts.length ? { source: 'Wiktionnaire', parts: parts.slice(0, 4) } : null;
+    if (!res) {
+      const j = await jsonDe('https://api.dictionaryapi.dev/api/v2/entries/fr/' + encodeURIComponent(cle));
+      if (Array.isArray(j) && j.length) {
+        const p2 = j.flatMap(en => en.meanings || []).map(mn => ({ nature: mn.partOfSpeech || '', defs: (mn.definitions || []).map(d => d.definition).filter(Boolean).slice(0, 3) })).filter(p => p.defs.length);
+        if (p2.length) res = { source: 'dictionaryapi.dev', parts: p2.slice(0, 3) };
+      }
+    }
+    if (res) defCache.set(cle, res);
+    return res;
+  }
+
+  /* ---------- Accueil : rangée « Continuer la lecture » ---------- */
+  const _vHome = window.vHome;
+  if (typeof _vHome === 'function') window.vHome = function () {
+    const r = _vHome.apply(this, arguments);
+    try { rangeeReprise(); } catch (e) { console.error(e); }
+    return r;
+  };
+  function rangeeReprise() {
+    if (!srv() || !tok()) return; // lecteur non configuré sur cet appareil
+    const home = document.querySelector('#view .home'); if (!home || home.querySelector('.hreprise')) return;
+    const L = state.books.filter(b => b.status === 'reading' && b.calibreId && formatsLisibles(b).length && !(b.extra && b.extra.hidden))
+      .sort((a, c) => String((c.extra && c.extra.rd && c.extra.rd.d) || '').localeCompare(String((a.extra && a.extra.rd && a.extra.rd.d) || ''))).slice(0, 12);
+    if (!L.length) return;
+    const sec = document.createElement('section'); sec.className = 'hreprise';
+    sec.innerHTML = `<div class="hhead"><h2>Continuer la lecture</h2></div><div class="hscroll">${L.map(b => {
+      const rd = b.extra && b.extra.rd, p = rd && rd.p ? Math.round(rd.p * 100) : (b.pages ? Math.min(100, Math.round((b.page || 0) / b.pages * 100)) : 0);
+      return `<div class="book hrp" data-rp="${E(b.id)}">${cover(b)}<div class="bar"><i style="width:${p}%"></i></div><div class="t">${E(b.title)}</div><button class="primary">📖 ${p > 0 ? 'Reprendre · ' + p + ' %' : 'Lire'}</button></div>`;
+    }).join('')}</div>`;
+    const hero = home.querySelector('.hhero'); (hero || home.firstElementChild || home).insertAdjacentElement(hero ? 'afterend' : 'beforebegin', sec);
+    sec.querySelectorAll('[data-rp]').forEach(el => el.onclick = ev => { ev.stopPropagation(); const b = state.books.find(x => x.id === el.dataset.rp); if (b) lire(b, b.extra && b.extra.rd && b.extra.rd.f); });
+  }
+
   /* ---------- Chargement des bibliothèques (copiées dans lib/, donc utilisables hors-ligne) ---------- */
   const chargees = {};
   const script = src => chargees[src] || (chargees[src] = new Promise((ok, ko) => {
@@ -98,6 +153,7 @@
       <div class="rd-panel rd-tocp" id="rd-tocp" hidden></div>
       <div class="rd-panel rd-tocp" id="rd-notes" hidden></div>
       <div class="rd-sel" id="rd-sel" hidden></div>
+      <div class="rd-def" id="rd-def" hidden></div>
       <div class="rd-fin" id="rd-fin" hidden></div>
       <div class="rd-load" id="rd-load"><div><b>${E(b.title)}</b><p id="rd-lt">Connexion au serveur…</p><div class="rd-pb"><i id="rd-pi"></i></div></div></div>`;
     document.body.appendChild(root); document.body.classList.add('fiche-on');
@@ -167,8 +223,17 @@
     if (fmt !== 'epub') zones.hidden = true;
     let pd = null;
     cible.addEventListener('pointerdown', e => { pd = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+    if (fmt === 'epub') { /* appui long sur un mot = sa définition */
+      let lp = null, lpPos = null; ctx.lpFait = false;
+      cible.addEventListener('contextmenu', e => e.preventDefault());
+      cible.addEventListener('pointerdown', e => { clearTimeout(lp); ctx.lpFait = false; lpPos = { x: e.clientX, y: e.clientY }; lp = setTimeout(() => { ctx.lpFait = true; ctx.defMot(lpPos.x, lpPos.y); }, 480); });
+      cible.addEventListener('pointermove', e => { if (lpPos && Math.hypot(e.clientX - lpPos.x, e.clientY - lpPos.y) > 10) clearTimeout(lp); });
+      ['pointerup', 'pointercancel'].forEach(t => cible.addEventListener(t, () => clearTimeout(lp)));
+    }
     cible.addEventListener('pointerup', e => {
       if (!pd) return; const dx = e.clientX - pd.x, dy = e.clientY - pd.y, dt = Date.now() - pd.t; pd = null;
+      if (ctx.lpFait) { ctx.lpFait = false; return; }
+      if (!$r('#rd-def').hidden) { ctx.fermeDef(); return; }
       if (ctx.moteur && ctx.moteur.gestePris && ctx.moteur.gestePris()) return; // pincement ou page zoomée : le zoom s'en occupe
       const rtl = !!(ctx.moteur && ctx.moteur.rtl);
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { if ((dx < 0) !== rtl) suiv(); else prec(); return; }
@@ -178,12 +243,12 @@
       if (x < 0.3) (rtl ? suiv : prec)(); else if (x > 0.7) (rtl ? prec : suiv)(); else barres(true);
     });
     cible.addEventListener('pointercancel', () => { pd = null; });
-    const prec = () => ctx.moteur && ctx.moteur.prec(), suiv = () => ctx.moteur && ctx.moteur.suiv();
+    const prec = () => { ctx.fermeDef && ctx.fermeDef(); ctx.moteur && ctx.moteur.prec(); }, suiv = () => { ctx.fermeDef && ctx.fermeDef(); ctx.moteur && ctx.moteur.suiv(); };
     ctx.touche = e => {
       if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range') { if (e.key === 'Escape') e.target.blur(); return; }
       const rtl = !!(ctx.moteur && ctx.moteur.rtl);
       if (e.key === 'ArrowRight') (rtl ? prec : suiv)(); else if (e.key === 'ArrowLeft') (rtl ? suiv : prec)();
-      else if (e.key === 'PageDown' || e.key === ' ') suiv(); else if (e.key === 'PageUp') prec(); else if (e.key === 'Escape') fermer();
+      else if (e.key === 'PageDown' || e.key === ' ') suiv(); else if (e.key === 'PageUp') prec(); else if (e.key === 'Escape') { if (!$r('#rd-def').hidden) ctx.fermeDef(); else fermer(); }
     };
     document.addEventListener('keydown', ctx.touche);
 
@@ -283,6 +348,23 @@
       if (!ctx.selMode) return; ctx.derAct = Date.now();
       let txt = ''; try { txt = String(contents.window.getSelection()).trim(); } catch (e) {}
       if (!txt) return; ctx.sel = { cfi, txt, contents }; barSel();
+    };
+
+    /* définition d'un mot : Wiktionnaire (puis dictionnaire de secours) */
+    ctx.fermeDef = () => { $r('#rd-def').hidden = true; if (ctx.defSel) { ctx.defSel(); ctx.defSel = null; } };
+    ctx.defMot = async (x, y) => {
+      const t = ctx.moteur && ctx.moteur.motA && ctx.moteur.motA(x, y); if (!t) return;
+      if (ctx.defSel) ctx.defSel(); ctx.defSel = t.effacer; try { navigator.vibrate && navigator.vibrate(15); } catch (e) {}
+      const box = $r('#rd-def'), tete = (src) => `<div class="dh"><b>${E(t.mot)}</b><span class="mut">${E(src || '')}</span><button data-d="x" title="Fermer">✕</button></div>`;
+      const lien = `<a href="https://fr.wiktionary.org/wiki/${encodeURIComponent(t.mot.toLowerCase())}" target="_blank" rel="noopener">Voir dans le Wiktionnaire ↗</a>`;
+      const lier = () => { const bt = box.querySelector('[data-d="x"]'); if (bt) bt.onclick = ctx.fermeDef; };
+      box.hidden = false; box.innerHTML = tete('') + '<p class="mut">Recherche…</p>'; lier();
+      const def = await chercherDefinition(t.mot);
+      if (ctx.ferme || box.hidden) return;
+      box.innerHTML = tete(def ? def.source : '') + (def
+        ? `<div class="db">${def.parts.map(p => `<div>${p.nature ? `<i>${E(p.nature)}</i>` : ''}<ol>${p.defs.map(d => `<li>${E(d)}</li>`).join('')}</ol></div>`).join('')}</div>`
+        : '<p class="mut">Pas de définition trouvée (hors connexion, ou forme rare).</p>') + lien;
+      lier();
     };
 
     /* réglages d'affichage */
@@ -427,6 +509,23 @@
     (b.extra.notes || []).filter(n => n.t === 'h' && n.f === 'epub' && n.cfi).forEach(m.hl);
     rend.on('selected', (cfi, contents) => ctx.surSelection && ctx.surSelection(cfi, contents));
     m.aller = pos => { if (pos && pos.cfi) rend.display(pos.cfi); };
+    m.motA = (x, y) => {
+      for (const c of rend.getContents()) {
+        const fr = c.document.defaultView && c.document.defaultView.frameElement; if (!fr) continue;
+        const r = fr.getBoundingClientRect(); if (x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+        const d = c.document, lx = x - r.left, ly = y - r.top; let node = null, off = 0;
+        if (d.caretRangeFromPoint) { const g = d.caretRangeFromPoint(lx, ly); if (g) { node = g.startContainer; off = g.startOffset; } }
+        else if (d.caretPositionFromPoint) { const g = d.caretPositionFromPoint(lx, ly); if (g) { node = g.offsetNode; off = g.offset; } }
+        if (!node || node.nodeType !== 3) return null;
+        const t = node.textContent, lettre = /[\p{L}\p{M}-]/u; let a = Math.min(off, t.length), z = a;
+        while (a > 0 && lettre.test(t[a - 1])) a--; while (z < t.length && lettre.test(t[z])) z++;
+        while (a < z && t[a] === '-') a++; while (z > a && t[z - 1] === '-') z--;
+        const mot = t.slice(a, z); if (mot.length < 2) return null;
+        try { const g = d.createRange(); g.setStart(node, a); g.setEnd(node, z); const sel = d.defaultView.getSelection(); sel.removeAllRanges(); sel.addRange(g); } catch (e) {}
+        return { mot, effacer: () => { try { d.defaultView.getSelection().removeAllRanges(); } catch (e) {} } };
+      }
+      return null;
+    };
     /* pourcentage : positions calculées en arrière-plan, gardées sur l'appareil */
     (async () => {
       try { const sv = lsGet(cle); if (sv) book.locations.load(sv); else await book.locations.generate(1600); if (!sv) lsSet(cle, book.locations.save()); } catch (e) { return; }
