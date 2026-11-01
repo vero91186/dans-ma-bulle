@@ -320,7 +320,7 @@ for c in calibre:
     if b is None:
         nouveaux.append({'id': uid(), 'calibre_id': c['cid'], 'title': c['title'], 'authors': c['authors'], 'series_id': serie_id(c['series']),
                          'tome': c['tome'], 'isbn': c['isbn'] or None, 'status': 'toread', 'rating': c['rating'], 'publisher': c['publisher'],
-                         'pubdate': c['pubdate'], 'extra': dict({'format': 'Ebook'}, **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})), 'tags': tags_new, 'pages': pages_du_livre(c), 'kind': genre_depuis_tags(c['tl']) or type_livre(', '.join(c['tl']), c['publisher'], c['fm'])})
+                         'pubdate': c['pubdate'], 'extra': dict({'format': 'Ebook'}, **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})), 'tags': tags_new, 'pages': pages_du_livre(c), 'kind': genre_depuis_tags(c['tl'])})
         continue
     # Calibre l'emporte sur tout ce qu'il renseigne (titre, auteurs, série, tome, éditeur, ISBN, date, note, étiquettes, résumé, couverture) ; une valeur vide dans Calibre ne vide pas le site
     # Lignes de mise à jour : toujours les MÊMES colonnes (sinon l'envoi par lot mettrait des vides)
@@ -337,7 +337,7 @@ for c in calibre:
              'isbn': c['isbn'] or b.get('isbn'), 'pubdate': c['pubdate'] or b.get('pubdate'), 'rating': c['rating'] or b.get('rating'),
              'tags': tags_avec_formats(c['tl'], c['fm']),
              'pages': b.get('pages') or pages_du_livre(c),
-             'kind': genre_depuis_tags(c['tl']) or b.get('kind') or type_livre(', '.join(c['tl']), c['publisher'], c['fm']),
+             'kind': genre_depuis_tags(c['tl']),
              'extra': {k: v for k, v in dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'}), **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})).items() if k != 'removed'}}
     if c['publisher']: ligne['extra'] = avec_src(ligne['extra'], publisher='Calibre')
     if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'isbn', 'pubdate', 'rating', 'tags', 'kind', 'extra', 'pages')):

@@ -288,10 +288,10 @@ function guessKind(b, fallback) {
 function detectKinds() {
   let n = 0, n2 = 0;
   const fb = state.series.every(x => x.aniAt2 || !hasBooks(x.id));
-  for (const b of state.books) if (!b.kind) { const k = guessKind(b, fb); if (k) { b.kind = k; n++; } }
+  for (const b of state.books) if (!b.kind && !b.calibreId) { const k = guessKind(b, fb); if (k) { b.kind = k; n++; } }
   const bySeries = {};
   for (const b of state.books) if (b.seriesId && b.kind) { const o = bySeries[b.seriesId] ||= {}; o[b.kind] = (o[b.kind] || 0) + 1; }
-  for (const b of state.books) if (!b.kind && b.seriesId && bySeries[b.seriesId]) { b.kind = Object.entries(bySeries[b.seriesId]).sort((a, c) => c[1] - a[1])[0][0]; n2++; }
+  for (const b of state.books) if (!b.kind && !b.calibreId && b.seriesId && bySeries[b.seriesId]) { b.kind = Object.entries(bySeries[b.seriesId]).sort((a, c) => c[1] - a[1])[0][0]; n2++; }
   save(); return [n, n2, fb];
 }
 
@@ -998,7 +998,7 @@ async function enrichSeriesFull(s, el) {
   el.textContent = 'Recherche des sorties…'; await checkReleases(s);
   const list = state.books.filter(b => b.seriesId === s.id);
   const n = await enrichBooks(list, el);
-  for (const b of list) if (!b.kind) { const k = guessKind(b, true); if (k) b.kind = k; }
+  for (const b of list) if (!b.kind && !b.calibreId) { const k = guessKind(b, true); if (k) b.kind = k; }
   save(); return n;
 }
 
@@ -1238,7 +1238,7 @@ function openFiche(id) {
         <label class="valrow"><input type="checkbox" id="f-one" ${isOne(b) ? 'checked' : ''}> <b>📕 One-shot</b> <span class="mut">Volume unique : pas de série ni de tome à classer.</span></label>
         <div id="f-sumbox" hidden><textarea data-f="summary" rows="6" placeholder="Résumé">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button><div id="sum-res"></div></div>
         ${row('Titre', inp('title', b.title))}
-        ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
+        ${row('Genre', `<select data-f="kind" ${b.calibreId ? 'disabled title="Défini dans Calibre (étiquette Manga, BD, Comics ou Roman)"' : ''}><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
         ${row('Format', inp('x.format', x.format || '', 'Broché, poche, ebook…', 'list="dl-format"') + `<datalist id="dl-format">${FORMATS.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}
         ${row('Édition', ex('edition', 'Collector, nouvelle édition…'))}
         ${row('Publication', inp('pubdate', b.pubdate, '2025-07-02'))}
@@ -1417,7 +1417,7 @@ function editBookDialog(b) {
   open(`<h2 style="margin-top:0">${isNew ? 'Nouveau livre' : 'Modifier'}</h2>
   ${dup ? `<div class="alert">⚠ Déjà dans ta bibliothèque : « ${esc(dup.title)} ».</div>` : ''}
   <label>Titre</label><input id="f-title" value="${esc(b.title)}">
-  <label>Type</label><select id="f-kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+  <label>Type</label><select id="f-kind" ${b.calibreId ? 'disabled title="Défini dans Calibre"' : ''}><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
   <label>Auteur(s)</label><input id="f-auth" value="${esc(b.authors)}">
   <div class="row"><div><label>Série</label><input id="f-ser" list="sl" value="${esc(s?.name || '')}"><datalist id="sl">${state.series.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist></div><div style="flex:.5"><label>Tome n°</label><input id="f-tome" type="number" min="1" value="${b.tome || ''}"></div></div>
   <div class="row"><div><label>Statut</label><select id="f-st">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${b.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><input id="f-rt" type="hidden" value="${b.rating || ''}"></div>

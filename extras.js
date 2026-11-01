@@ -114,7 +114,7 @@ function selBar() {
   $('#sb-all').onclick = () => { selList.forEach(b => sel.add(b.id)); paintSel(); selBar(); };
   $('#sb-none').onclick = () => { sel.clear(); paintSel(); selBar(); };
   $('#sb-x').onclick = () => { selMode = false; sel.clear(); vLibrary(); selBar(); };
-  $('#sb-kind').onchange = e => { if (!e.target.value || !need()) return (e.target.value = ''); const k = e.target.value; undoBegin(chosen()); chosen().forEach(b => b.kind = k); done(`Genre « ${KINDS[k]} » appliqué à ${n} livre(s)`); };
+  $('#sb-kind').onchange = e => { if (!e.target.value || !need()) return (e.target.value = ''); const k = e.target.value; undoBegin(chosen()); chosen().forEach(b => { if (!b.calibreId) b.kind = k; }); done(`Genre « ${KINDS[k]} » appliqué à ${n} livre(s)`); };
   $('#sb-st').onchange = e => { if (!e.target.value || !need()) return (e.target.value = ''); const k = e.target.value, d = new Date().toISOString().slice(0, 10); undoBegin(chosen()); chosen().forEach(b => { b.status = k; if (k === 'read' && !b.endDate) b.endDate = d; }); done(`Statut « ${STATUS[k]} » appliqué à ${n} livre(s)`); };
   $('#sb-ok').onclick = () => { const name = $('#sb-ser').value.trim(); if (!name) return toast('Écris ou choisis une série'); if (!need()) return; undoBegin(chosen()); const s = getOrCreateSeries(name); chosen().forEach(b => b.seriesId = s.id); done(`${n} livre(s) rangé(s) dans « ${s.name} »`); };
   $('#sb-nos').onclick = () => { if (!need()) return; if (!confirm(`Retirer la série de ${n} livre(s) ?`)) return; undoBegin(chosen()); chosen().forEach(b => { b.seriesId = null; }); done('Série retirée'); };
