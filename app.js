@@ -1008,6 +1008,7 @@ function vTracking() {
   const cur = state.books.filter(b => b.status === 'reading');
   const readY = state.books.filter(b => b.status === 'read' && (b.endDate || '').startsWith(Y));
   const pagesY = readY.reduce((a, b) => a + (b.pages || 0), 0);
+  const secY = state.books.reduce((a, b) => a + Object.entries((b.extra && b.extra.rtd) || {}).reduce((t, [d, v]) => t + (d.startsWith(String(Y)) ? v : 0), 0), 0); // secondes lues dans le lecteur sur l'année
   const rated = readY.filter(b => b.rating), avg = rated.length ? (rated.reduce((a, b) => a + b.rating, 0) / rated.length).toFixed(1) : '–';
   const months = Array(12).fill(0); readY.forEach(b => months[+b.endDate.slice(5, 7) - 1]++);
   const mx = Math.max(1, ...months), MN = 'JFMAMJJASOND'.split('');
@@ -1023,7 +1024,7 @@ function vTracking() {
   }).join('') || '<p class="mut">Aucune lecture en cours. Passe un livre en « En cours » depuis sa fiche.</p>') + `
     <div class="row" style="margin-top:18px"><button class="ghost" id="yp" style="flex:0">◀</button><h2 style="text-align:center;margin:0">Bilan ${Y}</h2><button class="ghost" id="yn" style="flex:0">▶</button></div>
     <div class="tiles"><div class="tile"><b>${readY.length}</b><span>livres lus</span></div><div class="tile"><b>${pagesY}</b><span>pages</span></div>
-      <div class="tile"><b>${state.books.filter(b => b.fav).length}</b><span>favoris</span></div><div class="tile"><b>${cnt('toread')} / ${cnt('wish')}</b><span>à lire / souhaités</span></div></div>
+      ${secY >= 60 ? `<div class="tile"><b>${window.fmtDureeLecture ? fmtDureeLecture(secY) : Math.round(secY / 60) + ' min'}</b><span>temps de lecture</span></div>` : ''}<div class="tile"><b>${state.books.filter(b => b.fav).length}</b><span>favoris</span></div><div class="tile"><b>${cnt('toread')} / ${cnt('wish')}</b><span>à lire / souhaités</span></div></div>
     <div class="months">${months.map(n => `<div style="height:${n / mx * 100}%" title="${n}"></div>`).join('')}</div><div class="monthl">${MN.map(m => `<span>${m}</span>`).join('')}</div>
     ${top.length ? `<h2>Auteurs les plus lus</h2>${top.map(([a, n]) => `<div class="mut">${esc(a)} · ${n}</div>`).join('')}` : ''}
     <h2>Dernières séances</h2>${sess.map(s => `<div class="mut">${s.date} · ${s.pages} p. · ${esc(state.books.find(b => b.id === s.bookId)?.title || '')}</div>`).join('') || '<p class="mut">Pas encore de séance enregistrée.</p>'}`;
