@@ -23,3 +23,70 @@ if (typeof homeExtras === 'function') {
     } catch (e) {}
   };
 }
+
+/* ---------- Série de jours de lecture et rappel quotidien ---------- */
+const jourUTC = (d = 0) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
+function serieLecture() {
+  const jours = new Set((state.sessions || []).filter(s => s.pages > 0 && s.date).map(s => s.date));
+  const auj = jourUTC(), lu = jours.has(auj);
+  let n = 0, d = lu ? 0 : -1;
+  while (jours.has(jourUTC(d))) { n++; d--; }
+  let best = 0, run = 0, prev = null;
+  [...jours].sort().forEach(j => { run = prev && (new Date(j) - new Date(prev)) === 864e5 ? run + 1 : 1; best = Math.max(best, run); prev = j; });
+  return { n, best: Math.max(best, n), lu, total: jours.size };
+}
+const rappelHeure = () => { try { return localStorage.getItem('ml_rappel') || ''; } catch (e) { return ''; } };
+function rappelCheck() {
+  try {
+    const h = rappelHeure(); if (!h || !/^\d{1,2}:\d{2}$/.test(h)) return;
+    const now = new Date(), [hh, mm] = h.split(':').map(Number);
+    if (now.getHours() * 60 + now.getMinutes() < hh * 60 + mm) return;
+    if (serieLecture().lu) return;
+    const k = 'ml_rappel_vu_' + jourUTC(); if (localStorage.getItem(k)) return; localStorage.setItem(k, '1');
+    const s = serieLecture(), msg = s.n ? `Lis un peu aujourd’hui pour garder ta série de ${s.n} jour(s) 🔥` : 'Un petit moment de lecture aujourd’hui ? 📖';
+    toast(msg);
+    if ('Notification' in window && Notification.permission === 'granted') new Notification('Dans ma bulle', { body: msg });
+  } catch (e) {}
+}
+setTimeout(rappelCheck, 8000); setInterval(rappelCheck, 5 * 60 * 1000);
+
+/* Les boutons « +10 p. / +50 p. / Terminé » de l'accueil enregistrent désormais une séance */
+if (typeof quickRead === 'function') {
+  const _qr7 = quickRead;
+  quickRead = function () {
+    _qr7();
+    view.querySelectorAll('.hread[data-id]').forEach(el => {
+      if (el.dataset.s7) return; el.dataset.s7 = '1';
+      el.addEventListener('click', e => {
+        const btn = e.target.closest && e.target.closest('[data-q]'); if (!btn) return;
+        const b = state.books.find(x => x.id === el.dataset.id); if (!b) return;
+        const q = btn.dataset.q, reste = b.pages ? Math.max(0, b.pages - (b.page || 0)) : Infinity;
+        const d = q === 'end' ? (b.pages ? reste : 0) : Math.min(+q, reste);
+        if (d > 0 && isFinite(d)) state.sessions.push({ id: uid(), bookId: b.id, date: jourUTC(), pages: d });
+      }, true);
+    });
+  };
+}
+
+if (typeof homeExtras === 'function') {
+  const _hx7b = homeExtras;
+  homeExtras = function () {
+    _hx7b();
+    try {
+      const home = view.querySelector('.home'), box = home && home.querySelector('.hstats'); if (!box) return;
+      const s = serieLecture(), h = rappelHeure();
+      const txt = s.n ? `🔥 ${s.n} jour${s.n > 1 ? 's' : ''} de lecture d’affilée${s.lu ? '' : ' · lis aujourd’hui pour la garder'}${s.best > s.n ? ' · record ' + s.best : ''}` : (s.total ? 'Pas de lecture aujourd’hui · ta série repart à zéro' : 'Enregistre une séance de lecture pour lancer ta série');
+      const anchor = box.nextElementSibling && box.nextElementSibling.tagName === 'P' ? box.nextElementSibling : box;
+      anchor.insertAdjacentHTML('afterend', `<div class="row" id="serie7" style="align-items:center"><span class="mut" style="flex:1">${txt}</span><button class="ghost" id="rap7" style="flex:0;white-space:nowrap" title="Rappel quotidien">🔔 ${h ? h : 'Rappel'}</button></div>`);
+      $('#rap7').onclick = async () => {
+        const v = prompt('Heure du rappel quotidien (ex. 21:00). Laisse vide pour le désactiver.\nLe rappel s’affiche si le site est ouvert à cette heure et que tu n’as pas encore lu.', h || '21:00');
+        if (v === null) return;
+        const t = v.trim();
+        if (t && !/^\d{1,2}:\d{2}$/.test(t)) return toast('Format attendu : 21:00');
+        try { t ? localStorage.setItem('ml_rappel', t) : localStorage.removeItem('ml_rappel'); } catch (e) {}
+        if (t && 'Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) {} }
+        toast(t ? 'Rappel réglé à ' + t : 'Rappel désactivé'); render();
+      };
+    } catch (e) {}
+  };
+}
