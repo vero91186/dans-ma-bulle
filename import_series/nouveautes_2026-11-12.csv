@@ -1,0 +1,73 @@
+type;serie;tome;titre;editeur;date;isbn
+manga;Achève-moi;5;Achève-moi 5;Kurokawa;2026-11-12;
+manga;Backstage Banri;2;Backstage Banri 2;Crunchyroll Kaze;2026-11-12;
+manga;Blood-Crawling Princess;6;Blood-Crawling Princess 6;Kurokawa;2026-11-12;
+manga;Bloom;13;Bloom 13;Nobi Nobi;2026-11-12;
+manga;Bloom;13;Bloom 13 Gourmande;Nobi Nobi;2026-11-12;
+manga;Bloom;1;Bloom 1 Coffret (T01 à T03);Nobi Nobi;2026-11-12;
+manga;Call of the Night;19;Call of the Night 19;Kurokawa;2026-11-12;
+manga;Ceux dont il ne faut pas tomber amoureuse;2;Ceux dont il ne faut pas tomber amoureuse 2;Delcourt / Tonkam;2026-11-12;
+manga;Dead Account;8;Dead Account 8;Kurokawa;2026-11-12;
+manga;En scène !;29;En scène ! 29;Kurokawa;2026-11-12;
+manga;Flying Ben;1;Flying Ben 1;Delcourt / Tonkam;2026-11-12;
+manga;Flying Ben;1;Flying Ben - Édition prestige;Delcourt / Tonkam;2026-11-12;
+manga;Goldorak U - La bible officielle;1;Goldorak U - La bible officielle 1;Kurokawa;2026-11-12;
+manga;Il Divino;2;Il Divino 2;Nobi Nobi;2026-11-12;
+manga;Instinct;3;Instinct 3;Michel Lafon;2026-11-12;
+manga;Instinct;;Instinct Coffret collector;Michel Lafon;2026-11-12;
+manga;L'Atelier des Sorciers;6;L'Atelier des Sorciers 6 Édition Grimoire;Pika;2026-11-12;
+manga;L'Atelier des Sorciers;16;L'Atelier des Sorciers 16;Pika;2026-11-12;
+manga;L'Atelier des Sorciers;16;L'Atelier des Sorciers 16 Collector;Pika;2026-11-12;
+manga;L'Atelier des Sorciers - La magie créatrice;1;L'Atelier des Sorciers - La magie créatrice 1;Pika;2026-11-12;
+manga;Le Temps n'efface jamais le premier amour;1;Le Temps n'efface jamais le premier amour 1;Delcourt / Tonkam;2026-11-12;
+manga;Meteoria;3;Meteoria 3;Kurokawa;2026-11-12;
+manga;Mission in the Apocalypse;5;Mission in the Apocalypse 5;Delcourt / Tonkam;2026-11-12;
+manga;Moi, quand je me réincarne en slime;31;Moi, quand je me réincarne en slime 31;Kurokawa;2026-11-12;
+manga;One Piece - Vivre Rush;;One Piece - Vivre Rush;Glénat;2026-11-12;
+manga;Partners 2.0;12;Partners 2.0 12;Kurokawa;2026-11-12;
+manga;Père Fouettard Corporation;10;Père Fouettard Corporation 10;Kurokawa;2026-11-12;
+manga;Punch Drunk Love;3;Punch Drunk Love 3;Kbooks;2026-11-12;
+manga;Rappa - Furyô Ninjas;2;Rappa - Furyô Ninjas 2;Crunchyroll Kaze;2026-11-12;
+manga;Remède Impérial - L'étrange médecin de la cour;10;Remède Impérial - L'étrange médecin de la cour 10;Kurokawa;2026-11-12;
+manga;Spy x Family;17;Spy x Family 17;Kurokawa;2026-11-12;
+manga;Spy x Family;17;Spy x Family 17 Collector;Kurokawa;2026-11-12;
+manga;Switch Girl !!;1;Switch Girl !! 1 Édition double;Delcourt / Tonkam;2026-11-12;
+manga;Tears on a Withered Flower - Pleure pour cette fleur;2;Tears on a Withered Flower - Pleure pour cette fleur 2;Kbooks;2026-11-12;
+manga;The Hitman's Fave;3;The Hitman's Fave 3;Kurokawa;2026-11-12;
+manga;Tsugai - Daemons of the Shadow Realm;11;Tsugai - Daemons of the Shadow Realm 11;Kurokawa;2026-11-12;
+manga;Vavam Vampire;9;Vavam Vampire 9;Crunchyroll Kaze;2026-11-12;
+manga;X;1;X 1 Nouvelle édition;Pika;2026-11-12;
+manga;xxxHoLic;11;xxxHoLic 11 Nouvelle édition;Pika;2026-11-12;
+manga;Yoridori Bitch;1;Yoridori Bitch 1;Dynamite France;2026-11-12;
+bd;;;Mémoires de Nacre;Delcourt;2026-11-12;
+bd;Lanfeust de Troy;10;Lanfeust de Troy T10 : Le Dragon d'Outretemps;Soleil;2026-11-12;
+bd;;;King Kong;Glénat;2026-11-12;
+comics;Skinbreaker;;Skinbreaker;Delcourt;2026-11-12;9782413094692
+comics;Skinbreaker;;Skinbreaker - Édition NB;Delcourt;2026-11-12;9782413095934
+comics;Alpha Flight : L'intégrale 1986;4;Alpha Flight : L'intégrale 1986 (Tome 4);Panini Comics;2026-11-12;9791070260104
+comics;Blade : L'intégrale 1977-1992;2;Blade : L'intégrale 1977-1992 (Tome 2);Panini Comics;2026-11-12;9791070260579
+comics;;;Deadpool Massacre Marvel : La Trilogie;Panini Comics;2026-11-12;9791039149808
+comics;Generation X : L'intégrale 1997;4;Generation X : L'intégrale 1997 (Tome 4);Panini Comics;2026-11-12;9791070260562
+comics;;;Mugshots;Delcourt;2026-11-12;9782413095910
+comics;Spectacular Spider-Man : L'intégrale 1984;;Spectacular Spider-Man : L'intégrale 1984 - Nouvelle édition;Panini Comics;2026-11-12;9791070260081
+comics;Spider-Man : L'intégrale 1991-1992;63;Spider-Man : L'intégrale 1991-1992 (Tome 63);Panini Comics;2026-11-12;9791070260098
+comics;;;Survie, en eaux profondes;Bliss Comics;2026-11-12;9782375783887
+comics;;;Thanos : La Saga de l'Infini;Panini Comics;2026-11-12;9791039146128
+roman;;;Les Voies d'Anubis;Bragelonne;2026-11-12;
+roman;;;L'Ange de la Nuit : Némésis;Bragelonne;2026-11-12;
+roman;;;To Dance with Death;Bragelonne;2026-11-12;
+roman;;;Les Héros;Bragelonne;2026-11-12;
+roman;;;La Lame des tempêtes;Bragelonne;2026-11-12;
+roman;;;Sagesse des prisons;Bélial';2026-11-12;
+roman;;;La Lance de Valkar;Link Digital Spirit;2026-11-12;
+roman;;;L'Ensoleillé;Le Livre de Poche;2026-11-12;
+roman;;;Dooku - Jedi égaré;Pocket;2026-11-12;
+roman;;;Possessions immatérielles;Pocket;2026-11-12;
+roman;;;Le Crépuscule du temps;Critic;2026-11-12;
+roman;;;Le Vaurien et la Lune;De Saxus;2026-11-12;
+roman;;;Le Dieu des flammes;De Saxus;2026-11-12;
+roman;;;Le Sceau des dieux;Gulf Stream;2026-11-12;
+roman;;;Dance of the Phoenix;Hugo Publishing;2026-11-12;
+roman;;;De neige et d'eau;Mojenn;2026-11-12;
+roman;;;Le Sacrifice du guerrier;Leha;2026-11-12;
+roman;;;La Faim des dieux;Leha;2026-11-12;
