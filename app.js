@@ -288,6 +288,17 @@ async function checkReleases(s) {
 }
 
 /* ---------- Type de livre : manga, BD, comics, roman ---------- */
+/* ---------- Dates : affichées en jour/mois/année (la base garde AAAA-MM-JJ) ---------- */
+const frDate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); if (m) return m[3] + '/' + m[2] + '/' + m[1]; const n = /^(\d{4})-(\d{2})$/.exec(String(d || '')); return n ? n[2] + '/' + n[1] : (d || ''); };
+const isoDate = d => { d = String(d || '').trim(); let m = /^(\d{1,2})[\/.\- ](\d{1,2})[\/.\- ](\d{4})$/.exec(d); if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0'); m = /^(\d{1,2})[\/.\- ](\d{4})$/.exec(d); return m ? m[2] + '-' + m[1].padStart(2, '0') : d; };
+(() => {
+  const RX = /(?<![\d-])(\d{4})-(\d{2})-(\d{2})(?![\d-])/g, SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'SELECT', 'OPTION']);
+  const fix = root => { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; const l = []; while ((n = w.nextNode())) l.push(n);
+    for (const t of l) { const p = t.parentNode; if (!p || SKIP.has(p.nodeName) || !/\d{4}-\d{2}-\d{2}/.test(t.nodeValue)) continue; const v = t.nodeValue.replace(RX, '$3/$2/$1'); if (v !== t.nodeValue) t.nodeValue = v; } };
+  let pend = false; const q = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; fix(document.body); }); };
+  const go = () => { fix(document.body); new MutationObserver(q).observe(document.body, { childList: true, subtree: true, characterData: true }); };
+  if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
+})();
 const KINDS = { manga: 'Manga', bd: 'BD', comics: 'Comics', roman: 'Roman', autre: 'Autre' };
 function guessSubResume(txt) {
   const t = ' ' + String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') + ' ';
@@ -1495,7 +1506,7 @@ function openFiche(id) {
         ${row('Sous-genre', `<select data-f="x.sub">${subOptions(x.sub || '')}</select>`)}
         ${row('Format', inp('x.format', x.format || '', 'Broché, poche, ebook…', 'list="dl-format"') + `<datalist id="dl-format">${FORMATS.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}
         ${row('Édition', ex('edition', 'Collector, nouvelle édition…'))}
-        ${row('Publication', inp('pubdate', b.pubdate, '2025-07-02'))}
+        ${row('Publication', inp('pubdate', frDate(b.pubdate), 'JJ/MM/AAAA'))}
         ${row('Éditeur', inp('publisher', b.publisher))}
         ${row('Pages', inp('pages', b.pages, '', 'type="number" min="0"'))}
         ${row('Prix', ex('price', '15,90'))}
@@ -1523,6 +1534,7 @@ function openFiche(id) {
     if (k.startsWith('x.')) { if (v) b.extra[k.slice(2)] = v; else delete b.extra[k.slice(2)]; }
     else if (k === 'series') { const sr2 = v ? getOrCreateSeries(v) : null; b.seriesId = sr2?.id || null; }
     else if (k === 'tome' || k === 'pages' || k === 'page') b[k] = +v || null;
+    else if (k === 'pubdate') b[k] = isoDate(v);
     else b[k] = v;
     if (k === 'kind' && v && b.seriesId) {   // même genre pour les autres tomes de la série qui n'en ont pas
       const autres = state.books.filter(x => x.id !== b.id && x.seriesId === b.seriesId && !x.kind);
@@ -1685,7 +1697,7 @@ function editBookDialog(b) {
   <div class="row"><div><label>Début</label><input id="f-sd" type="date" value="${b.startDate || ''}"></div><div><label>Fin</label><input id="f-ed" type="date" value="${b.endDate || ''}"></div></div>
   <div class="row"><div><label>ISBN</label><input id="f-isbn" value="${esc(b.isbn || '')}"></div><div><label>Pages</label><input id="f-pg" type="number" value="${b.pages || ''}"></div></div>
   <button type="button" class="ghost" id="f-isbn-find" style="margin-top:6px">🔍 Chercher l’ISBN</button><div id="isbn-res"></div>
-  <div class="row"><div><label>Date de parution</label><input id="f-pd" value="${esc(b.pubdate || '')}" placeholder="2012 ou 2012-10-05"></div><div><label>Éditeur</label><input id="f-pub" value="${esc(b.publisher || '')}"></div></div>
+  <div class="row"><div><label>Date de parution</label><input id="f-pd" value="${esc(frDate(b.pubdate))}" placeholder="2012 ou 05/10/2012"></div><div><label>Éditeur</label><input id="f-pub" value="${esc(b.publisher || '')}"></div></div>
   <label>Résumé</label><textarea id="f-sum" rows="5">${esc(b.summary || '')}</textarea>
   <button type="button" class="ghost" id="f-sum-find" style="margin-top:6px">🔍 Chercher un résumé</button><div id="sum-res"></div>
   <label>Couverture (URL)</label><input id="f-cv" value="${esc(b.cover || '')}">
@@ -1734,7 +1746,7 @@ function editBookDialog(b) {
     const title = tt.value.trim(); if (!title) { toast('Titre requis'); return; }
     const name = $('#f-ser').value.trim(); let sr = null;
     if (name) sr = getOrCreateSeries(name);
-    const o = { ...b, title, authors: $('#f-auth').value.trim(), seriesId: sr?.id || null, tome: +tm.value || null, status: $('#f-st').value, rating: +$('#f-rt').value || null, startDate: $('#f-sd').value, endDate: $('#f-ed').value, isbn: $('#f-isbn').value.trim(), pages: +$('#f-pg').value || null, cover: $('#f-cv').value.trim(), page: +$('#f-page').value || null, loan: $('#f-loan').value.trim(), tags: $('#f-tags').value.trim(), review: $('#f-rv').value.trim(), pubdate: $('#f-pd').value.trim(), publisher: $('#f-pub').value.trim(), summary: $('#f-sum').value.trim(), kind: $('#f-kind').value };
+    const o = { ...b, title, authors: $('#f-auth').value.trim(), seriesId: sr?.id || null, tome: +tm.value || null, status: $('#f-st').value, rating: +$('#f-rt').value || null, startDate: $('#f-sd').value, endDate: $('#f-ed').value, isbn: $('#f-isbn').value.trim(), pages: +$('#f-pg').value || null, cover: $('#f-cv').value.trim(), page: +$('#f-page').value || null, loan: $('#f-loan').value.trim(), tags: $('#f-tags').value.trim(), review: $('#f-rv').value.trim(), pubdate: isoDate($('#f-pd').value), publisher: $('#f-pub').value.trim(), summary: $('#f-sum').value.trim(), kind: $('#f-kind').value };
     { const ex = Object.assign({}, b.extra || {}), sg = $('#f-sub').value; if (sg) ex.sub = sg; else delete ex.sub; o.extra = ex; }
     o.title = mangaTitle(o);
     if (isNew) { const d = findDuplicate(o); if (d && !confirm(`« ${d.title} » existe déjà. Ajouter quand même ?`)) return; o.id = uid(); o.addedAt = new Date().toISOString(); state.books.push(o); }
