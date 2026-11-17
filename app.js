@@ -297,7 +297,24 @@ function detectKinds() {
 
 /* ---------- Vues ---------- */
 let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date().getFullYear();
+/* Rattrapage : une lecture faite dans le lecteur avant que le nombre de pages soit connu n'avait pas mis à jour « page » ni les séances.
+   On déduit la page depuis la position enregistrée (extra.rd.p) et on crée la séance manquante. Idempotent. */
+function rattraperPages() {
+  let ch = false; const avec = new Set((state.sessions || []).map(x => x.bookId));
+  for (const b of state.books) {
+    const p = b.extra && b.extra.rd && b.extra.rd.p;
+    if (!(p > 0) || !(b.pages > 0)) continue;
+    const pg = Math.min(b.pages, Math.round(p * b.pages));
+    if (pg > (b.page || 0)) {
+      if (!avec.has(b.id)) { state.sessions.push({ id: uid(), bookId: b.id, date: b.extra.rd.d || new Date().toISOString().slice(0, 10), pages: pg - (b.page || 0) }); avec.add(b.id); }
+      b.page = pg; ch = true;
+    }
+  }
+  if (ch) save();
+}
+
 function render() {
+  try { rattraperPages(); } catch (e) {}
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   ({ classify: vClassify, home: vHome, library: vLibrary, tracking: vTracking, series: vSeries, releases: vReleases, settings: vSettings, stats: vStats, check: vCheck, biblio: vBiblio, dups: vDups, shop: vShop, almost: vAlmost, pick: vPick, wrap: vWrap, health: vHealth, plus: vPlus, wall: vWall, pile: vPile, stale: vStale, fiches: vFiches, prix: vPrix, have: vHave, reco: vReco, export: vExport, affiche: vAffiche, auteurs: vAuteurs, isbn: vIsbn, compare: vCompare, sauv: vSauv, homecfg: vHomeCfg, badges: vBadges, ambiance: vAmbiance, hasard: vHasard, etiq: vEtiq, types: vTypes, achats: vAchats, suite: vSuite, editions: vEditions, histo: vHistorique, semaine: vSemaine })[tab]();
   if (tab === 'home' && typeof homeExtras === 'function') homeExtras();
