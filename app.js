@@ -229,7 +229,7 @@ function gbToBook(v, isbn) {
   return {
     isbn: isbn || (ids.find(i => i.type === 'ISBN_13') || ids[0])?.identifier || '',
     title: v.title + (v.subtitle ? ' — ' + v.subtitle : ''), authors: (v.authors || []).join(', '),
-    cover: (v.imageLinks?.thumbnail || '').replace('http://', 'https://'), pages: v.pageCount || '', date: v.publishedDate || '', publisher: v.publisher || '', summary: (v.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+    categories: (v.categories || []).join(' / '), cover: (v.imageLinks?.thumbnail || '').replace('http://', 'https://'), pages: v.pageCount || '', date: v.publishedDate || '', publisher: v.publisher || '', summary: (v.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
   };
 }
 async function searchBooks(q) {
@@ -289,6 +289,20 @@ async function checkReleases(s) {
 
 /* ---------- Type de livre : manga, BD, comics, roman ---------- */
 const KINDS = { manga: 'Manga', bd: 'BD', comics: 'Comics', roman: 'Roman', autre: 'Autre' };
+/* Sous-genre (en plus du type) : stocké dans extra.sub, écrit dans Calibre comme étiquette */
+const SUBGENRES = { fantasy: 'Fantasy', sf: 'Science-fiction', policier: 'Policier / Thriller', romance: 'Romance', historique: 'Historique', classique: 'Classique', jeunesse: 'Jeunesse', essai: 'Essai / Document' };
+function guessSub(txt) {
+  const t = ' ' + String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') + ' ';
+  if (/fantasy|fantastique|paranormal/.test(t)) return 'fantasy';
+  if (/science.fiction|\bsf\b|dystop|cyberpunk/.test(t)) return 'sf';
+  if (/thriller|suspense|mystery|detective|policier|crime|noir/.test(t)) return 'policier';
+  if (/romance|love stor|sentimental/.test(t)) return 'romance';
+  if (/juvenile|young adult|jeunesse|children|enfant/.test(t)) return 'jeunesse';
+  if (/historical|roman historique|fiction.*histor/.test(t)) return 'historique';
+  if (/classique|classics?\b/.test(t)) return 'classique';
+  if (/biograph|essai|essay|histoire de|history|self.help|science & nature|document/.test(t)) return 'essai';
+  return '';
+}
 const PUB_MANGA = /\b(kana|ki oon|pika|kurokawa|kaze|ototo|doki doki|tonkam|akata|meian|mangetsu|nobi nobi|vega|taifu|crunchyroll|noeve|isan|glenat manga|soleil manga|panini manga|delcourt tonkam|shonen|shojo|seinen)\b/;
 const PUB_BD = /\b(dargaud|dupuis|lombard|casterman|delcourt|soleil|bamboo|vents d ouest|fluide glacial|futuropolis|dupuis|drakoo|rue de sevres|sarbacane)\b/;
 const PUB_COMICS = /\b(urban comics|panini comics|marvel|dc comics|image comics|dark horse|delcourt comics|hi comics|vestron)\b/;
@@ -362,7 +376,7 @@ function serieCover(s) {
 }
 function cover(b) { const c = coverOf(b); return `<div class="cv" style="${c ? `background-image:url('${esc(c)}')` : ''}">${c ? '' : esc(b.title)}</div>`; }
 
-let sortBy = 'serie', kindF = 'all';
+let sortBy = 'serie', kindF = 'all', subF = 'all';
 let layout = 'series'; try { layout = localStorage.getItem('ml_layout') || 'series'; } catch (e) {}
 const GROUPS = { serie: 'Série', auteur: 'Auteur', editeur: 'Éditeur', type: 'Type', annee: 'Année de parution', statut: 'Statut' };
 let groupBy = 'serie'; try { groupBy = localStorage.getItem('ml_group') || 'serie'; } catch (e) {}
@@ -381,7 +395,7 @@ const SYN = new Map(); SYN_GROUPS.forEach(g => g.forEach(w => { const n = norm(w
 const stemW = w => w.length > 4 ? w.replace(/(s|x)$/, '') : w;
 const kwMatch = (k, q) => { if (!q) return true; if (k.includes(q)) return true; return q.split(' ').filter(Boolean).every(w => { const s = stemW(w); return k.includes(w) || k.includes(s) || (SYN.get(w) || SYN.get(s) || []).some(x => k.includes(x)); }); };
 
-const nActive = () => (filter !== 'all') + (kindF !== 'all') + Object.values(flt).filter(Boolean).length + !!authorF + !!pubF;
+const nActive = () => (filter !== 'all') + (kindF !== 'all') + (subF !== 'all') + Object.values(flt).filter(Boolean).length + !!authorF + !!pubF;
 function vLibrary() {
   const dups = dupKeys(), yr = state.goal.year, q = norm(query);
   const sm = new Map(state.series.map(s => [s.id, s.name])), nsm = new Map();
@@ -396,7 +410,7 @@ function vLibrary() {
     lecture: (a, b) => (b.endDate || '').localeCompare(a.endDate || ''),
     note: (a, b) => (b.rating || 0) - (a.rating || 0)
   }[layout === 'series' ? 'serie' : sortBy];
-  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!authorF || norm(b.authors).includes(norm(authorF)) || norm(authorsText(b)).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.oneshot || isOne(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.fav || b.fav) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || kwMatch(skey(b) + ' ' + nsn(b.seriesId), q))).sort(cmp);
+  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (subF === 'all' || (subF === 'none' ? !(b.extra || {}).sub : (b.extra || {}).sub === subF)) && (!authorF || norm(b.authors).includes(norm(authorF)) || norm(authorsText(b)).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.oneshot || isOne(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.fav || b.fav) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || kwMatch(skey(b) + ' ' + nsn(b.seriesId), q))).sort(cmp);
   const pct = Math.min(100, Math.round(readY / (state.goal.target || 1) * 100));
   const shown = list.slice(0, limit);
   const groups = [], gidx = new Map();
@@ -431,6 +445,7 @@ function vLibrary() {
       <button class="ghost ${selMode ? 'on' : ''}" id="selb" style="flex:0" title="Sélection multiple">☑</button><button class="ghost ${layout === 'series' ? 'on' : ''}" data-l="series" style="flex:0" title="Par groupes">▤</button><button class="ghost ${layout === 'grid' ? 'on' : ''}" data-l="grid" style="flex:0" title="Grille">▦</button><button class="ghost ${layout === 'table' ? 'on' : ''}" data-l="table" style="flex:0" title="Tableau">☰</button></div>
     ${filterOpen ? `<div class="card" id="fp"><div class="mut">Statut</div><div class="filters">${[['all', 'Tous'], ['toread', 'À lire'], ['reading', 'En cours'], ['read', 'Lus'], ['wish', 'Souhaits']].map(([k, l]) => `<button class="ghost ${filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
       <div class="mut">Type</div><div class="filters">${[['all', 'Tous types'], ...Object.entries(KINDS), ['none', 'Sans type']].map(([k, l]) => `<button class="ghost ${kindF === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
+      <div class="mut">Sous-genre</div><div class="filters">${[['all', 'Tous'], ...Object.entries(SUBGENRES), ['none', 'Sans sous-genre']].map(([k, l]) => `<button class="ghost ${subF === k ? 'on' : ''}" data-sg="${k}">${l}</button>`).join('')}</div>
       <div class="row"><div><label>Auteur</label><input id="f-au" list="dl-au" value="${esc(authorF)}" placeholder="Nom de l’auteur"><datalist id="dl-au">${topValues(b => authorsDisp(b), 2500).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>
         <div><label>Éditeur</label><input id="f-pu" list="dl-pu" value="${esc(pubF)}" placeholder="Nom de l’éditeur"><datalist id="dl-pu">${topValues(b => [b.publisher], 800).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div></div>
       <div class="mut" style="margin-top:8px">Autres</div><div class="filters">${Object.entries(FLT).map(([k, l]) => `<button class="ghost ${flt[k] ? 'on' : ''}" data-x="${k}">${l}</button>`).join('')}</div>
@@ -451,11 +466,12 @@ function vLibrary() {
   const af = $('#f-au'), pf = $('#f-pu');
   if (af) { af.oninput = () => { authorF = af.value; limit = 120; clearTimeout(af.t); af.t = setTimeout(() => { vLibrary(); const n = $('#f-au'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 350); }; }
   if (pf) { pf.oninput = () => { pubF = pf.value; limit = 120; clearTimeout(pf.t); pf.t = setTimeout(() => { vLibrary(); const n = $('#f-pu'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 350); }; }
-  if ($('#fclr')) $('#fclr').onclick = () => { authorF = ''; pubF = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); limit = 120; vLibrary(); };
+  if ($('#fclr')) $('#fclr').onclick = () => { authorF = ''; pubF = ''; filter = 'all'; kindF = 'all'; subF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); limit = 120; vLibrary(); };
   if ($('#so')) $('#so').onchange = e => { sortBy = e.target.value; vLibrary(); };
   view.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { setLayout(b.dataset.l); limit = 120; vLibrary(); });
   view.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter = b.dataset.f; limit = 120; vLibrary(); });
   view.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kindF = b.dataset.k; limit = 120; vLibrary(); });
+  view.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { subF = b.dataset.sg; limit = 120; vLibrary(); });
   if (layout === 'series') {
     const sb = $('#sb');
     if (sb) sb.onclick = e => {
@@ -905,6 +921,7 @@ async function enrichAll(el) {
     const b = todo[i], p = $('#enp'); if (p) p.textContent = ` ${i + 1}/${todo.length}`;
     const r = await lookupISBN(b.isbn);
     if (r) {
+      if (r.categories) cats += ' ' + r.categories;
       if (!b.cover && r.cover) b.cover = r.cover; if (!b.authors && r.authors) b.authors = r.authors;
       if (!b.pages && r.pages) b.pages = +r.pages; if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (!b.summary && r.summary) b.summary = r.summary;
       if (/^ISBN /.test(b.title) && r.title) b.title = r.title; n++;
@@ -1023,7 +1040,7 @@ async function infosByTitle(b) {
     const v = it.volumeInfo || {}, t = norm((v.title || '') + ' ' + (v.subtitle || ''));
     if (!t.includes(nb) || (tomeRe && !tomeRe.test(t)) || (special.test(t) && !special.test(nb))) continue;
     const ids = (v.industryIdentifiers || []).filter(i => /ISBN/.test(i.type)).map(i => isbnNorm(i.identifier)).filter(isbn13ok);
-    return { isbn: ids.find(x => /^(9782|97910)/.test(x)) || '', cover: (v.imageLinks?.thumbnail || '').replace('http://', 'https://').replace('&edge=curl', ''),
+    return { categories: (v.categories || []).join(' / '), isbn: ids.find(x => /^(9782|97910)/.test(x)) || '', cover: (v.imageLinks?.thumbnail || '').replace('http://', 'https://').replace('&edge=curl', ''),
       summary: (v.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), pages: v.pageCount || 0, publisher: v.publisher || '', date: (v.publishedDate || '').slice(0, 10), authors: (v.authors || []).join(', ') };
   }
   return await bnfByTitle(b, base);   // Google n'a rien de fiable pour ce tome (fréquent pour les mangas) : on interroge la BnF
@@ -1063,7 +1080,7 @@ function mangaTitle(b) {
 /* ---------- Compléter à la carte : un livre, une série, une sélection ---------- */
 async function fillBook(b) {
   if (/anilist\.co/.test(b.cover || '')) b.cover = '';   // image de série (souvent le tome 1) : on cherche la vraie couverture de ce tome
-  const snap = () => JSON.stringify([b.cover, b.authors, b.pages, b.publisher, b.pubdate, b.summary, b.kind, b.title]), before = snap();
+  const snap = () => JSON.stringify([b.cover, b.authors, b.pages, b.publisher, b.pubdate, b.summary, b.kind, b.title, (b.extra || {}).sub]), before = snap(); let cats = '';
   if (b.isbn) {
     const r = await lookupISBN(b.isbn);
     if (r) {
@@ -1077,6 +1094,7 @@ async function fillBook(b) {
     try {
       const r = await infosByTitle(b);
       if (r) {
+        if (r.categories) cats += ' ' + r.categories;
         if (!b.cover && r.cover) b.cover = r.cover; if (!b.summary && r.summary) b.summary = r.summary; if (!b.pages && r.pages) b.pages = +r.pages;
         if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (!b.authors && r.authors) b.authors = r.authors;
         if (!b.isbn && r.isbn && !state.books.some(x => x.id !== b.id && isbnNorm(x.isbn) === r.isbn)) b.isbn = r.isbn;
@@ -1089,6 +1107,7 @@ async function fillBook(b) {
   if (!b.summary) { try { const sr = seriesById(b.seriesId), base = sr ? sr.name : b.title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim(); const w = base ? await wikiSummary(base) : null; if (w) b.summary = w; } catch (e) {} }
   if (!b.kind && /^(pika|ki-?oon|crunchyroll|akata|kana|mangetsu|kurokawa|kaz[ée]|meian|doki-?doki|tonkam|taifu|nobi ?nobi|noeve|omak[ée]|isan)/i.test(b.publisher || '')) b.kind = 'manga';
   b.title = mangaTitle(b);
+  if (!(b.extra || {}).sub && b.kind !== 'manga') { const g = guessSub(cats + ' ' + (b.tags || '')); if (g) b.extra = Object.assign({}, b.extra || {}, { sub: g }); }
   b.enrichedAt = Date.now(); b.covTried = Date.now();
   return snap() !== before;
 }
@@ -1385,6 +1404,7 @@ function openFiche(id) {
         <div id="f-sumbox" hidden><textarea data-f="summary" rows="6" placeholder="Résumé">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button><div id="sum-res"></div></div>
         ${row('Titre', inp('title', b.title))}
         ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
+        ${row('Sous-genre', `<select data-f="x.sub"><option value="">—</option>${Object.entries(SUBGENRES).map(([k, l]) => `<option value="${k}" ${(x.sub || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
         ${row('Format', inp('x.format', x.format || '', 'Broché, poche, ebook…', 'list="dl-format"') + `<datalist id="dl-format">${FORMATS.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}
         ${row('Édition', ex('edition', 'Collector, nouvelle édition…'))}
         ${row('Publication', inp('pubdate', b.pubdate, '2025-07-02'))}
@@ -1568,6 +1588,7 @@ function editBookDialog(b) {
   ${dup ? `<div class="alert">⚠ Déjà dans ta bibliothèque : « ${esc(dup.title)} ».</div>` : ''}
   <label>Titre</label><input id="f-title" value="${esc(b.title)}">
   <label>Type</label><select id="f-kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+  <label>Sous-genre</label><select id="f-sub"><option value="">—</option>${Object.entries(SUBGENRES).map(([k, l]) => `<option value="${k}" ${((b.extra || {}).sub || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
   <label>Auteur(s)</label><input id="f-auth" value="${esc(b.authors)}">
   <div class="row"><div><label>Série</label><input id="f-ser" list="sl" value="${esc(s?.name || '')}"><datalist id="sl">${state.series.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist></div><div style="flex:.5"><label>Tome n°</label><input id="f-tome" type="number" min="1" value="${b.tome || ''}"></div></div>
   <div class="row"><div><label>Statut</label><select id="f-st">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${b.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><input id="f-rt" type="hidden" value="${b.rating || ''}"></div>
@@ -1624,6 +1645,7 @@ function editBookDialog(b) {
     const name = $('#f-ser').value.trim(); let sr = null;
     if (name) sr = getOrCreateSeries(name);
     const o = { ...b, title, authors: $('#f-auth').value.trim(), seriesId: sr?.id || null, tome: +tm.value || null, status: $('#f-st').value, rating: +$('#f-rt').value || null, startDate: $('#f-sd').value, endDate: $('#f-ed').value, isbn: $('#f-isbn').value.trim(), pages: +$('#f-pg').value || null, cover: $('#f-cv').value.trim(), page: +$('#f-page').value || null, loan: $('#f-loan').value.trim(), tags: $('#f-tags').value.trim(), review: $('#f-rv').value.trim(), pubdate: $('#f-pd').value.trim(), publisher: $('#f-pub').value.trim(), summary: $('#f-sum').value.trim(), kind: $('#f-kind').value };
+    { const ex = Object.assign({}, b.extra || {}), sg = $('#f-sub').value; if (sg) ex.sub = sg; else delete ex.sub; o.extra = ex; }
     o.title = mangaTitle(o);
     if (isNew) { const d = findDuplicate(o); if (d && !confirm(`« ${d.title} » existe déjà. Ajouter quand même ?`)) return; o.id = uid(); o.addedAt = new Date().toISOString(); state.books.push(o); }
     else state.books[state.books.findIndex(x => x.id === o.id)] = o;

@@ -679,6 +679,8 @@ if MODE_VC in ('apercu', 'ecrire'):
   try:
     import datetime as _d2, subprocess
     LABEL_GENRE = {'manga': 'Manga', 'bd': 'BD', 'comics': 'Comics', 'roman': 'Roman', 'autre': 'Autre'}
+    LABEL_SUB = {'fantasy': 'Fantasy', 'sf': 'Science-fiction', 'policier': 'Policier / Thriller', 'romance': 'Romance', 'historique': 'Historique', 'classique': 'Classique', 'jeunesse': 'Jeunesse', 'essai': 'Essai / Document'}
+    NORM_SUB = {norm(v) for v in LABEL_SUB.values()}
     noms_s = {x['id']: x['name'] for x in lire('ml_series', 'id,name')}
     site = {b['calibre_id']: b for b in lire('ml_books', 'id,calibre_id,title,authors,series_id,tome,kind,cover,extra') if b.get('calibre_id')}
     def liste_auteurs(t): return [a.strip() for a in re.split(r',|;| & ', t or '') if a.strip()]
@@ -696,9 +698,11 @@ if MODE_VC in ('apercu', 'ecrire'):
         if sn:
             if sn != (c['series'] or ''): d['series'] = sn
             if b.get('tome') and b['tome'] != c['tome']: d['tome'] = int(b['tome'])
-        g = b.get('kind')
-        if g in LABEL_GENRE and [norm(x) for x in genres_tags(c['tl'])] != [norm(LABEL_GENRE[g])]:
-            d['tags'] = [x for x in c['tl'] if not GENRES_TAG.get(norm(x))] + [LABEL_GENRE[g]]
+        g = b.get('kind'); sg = (b.get('extra') or {}).get('sub')
+        voulu = ([LABEL_GENRE[g]] if g in LABEL_GENRE else genres_tags(c['tl'])) + ([LABEL_SUB[sg]] if sg in LABEL_SUB else [x for x in c['tl'] if norm(x) in NORM_SUB])
+        actuel = genres_tags(c['tl']) + [x for x in c['tl'] if norm(x) in NORM_SUB]
+        if (g in LABEL_GENRE or sg in LABEL_SUB) and sorted(norm(x) for x in voulu) != sorted(norm(x) for x in actuel):
+            d['tags'] = [x for x in c['tl'] if not GENRES_TAG.get(norm(x)) and norm(x) not in NORM_SUB] + voulu
         cv = (b.get('cover') or '').strip()
         if cv and (b.get('extra') or {}).get('calcov') != cv and ((b.get('extra') or {}).get('src') or {}).get('cover') != 'Calibre': d['cover'] = cv
         if d: chg.append((c, b, d))
