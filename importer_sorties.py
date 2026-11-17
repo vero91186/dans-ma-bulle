@@ -120,6 +120,7 @@ _limite = (_dtm.date.today() - _dtm.timedelta(days=21)).isoformat()
 news = {j: v for j, v in news.items() if j >= _limite}
 stats['news'] = news
 fichiers = [f for f in sorted(glob.glob(os.path.join(DIR_IMP, '*.csv'))) if not os.path.basename(f).lower().startswith('nouveautes')]
+manganews_importe = any('manganews' in os.path.basename(f).lower() for f in fichiers)   # relevé du planning Manga-News déposé aujourd'hui
 if fichiers:
     try:
         series_full = lire('ml_series', 'id,name,total,found,pub_status'); col_statut = True
@@ -202,8 +203,9 @@ except SystemExit as e:
 # ---------- Enregistrement des nouveautés dans le rapport de synchro (lu par l'accueil du site) ----------
 try:
     info = dict((_prev[0].get('sync_info') or {})) if _prev else {}
-    if stats.get('news') != (info.get('news') or {}):
+    if stats.get('news') != (info.get('news') or {}) or manganews_importe:
         info['news'] = stats['news']
+        if manganews_importe: info['manganews_at'] = _auj   # date du dernier relevé Manga-News (rappel sur l'accueil du site)
         call('POST', '/rest/v1/ml_settings?on_conflict=user_id', [{'user_id': auth['user']['id'], 'sync_info': info}], token=tok,
              extra={'Prefer': 'resolution=merge-duplicates,return=minimal'})
         print('Nouveautés enregistrées pour le site.')
