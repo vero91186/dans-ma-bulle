@@ -299,24 +299,45 @@ function guessSubResume(txt) {
 }
 /* Sous-genre (en plus du type) : stocké dans extra.sub, écrit dans Calibre comme étiquette */
 const SUBGENRES = { fantasy: 'Fantasy', sf: 'Science-fiction', policier: 'Policier / Thriller', romance: 'Romance', historique: 'Historique', classique: 'Classique', jeunesse: 'Jeunesse', essai: 'Essai / Document',
-  horreur: 'Horreur', aventure: 'Aventure', humour: 'Humour', contemporain: 'Littérature contemporaine', biographie: 'Biographie / Témoignage', poesie: 'Poésie / Théâtre', devperso: 'Développement personnel' };
+  horreur: 'Horreur', aventure: 'Aventure', humour: 'Humour', contemporain: 'Littérature contemporaine', biographie: 'Biographie / Témoignage', poesie: 'Poésie / Théâtre', devperso: 'Développement personnel',
+  erotique: 'Érotique', espionnage: 'Espionnage', guerre: 'Guerre / Militaire', western: 'Western', mythologie: 'Mythologie / Contes', nouvelles: 'Nouvelles / Recueil', ya: 'Young adult', graphique: 'Roman graphique', lightnovel: 'Light novel', histoire: 'Histoire', sciences: 'Sciences', religion: 'Religion / Spiritualité', voyage: 'Voyage', art: 'Art', cuisine: 'Cuisine', politique: 'Politique / Société' };
 function guessSub(txt) {
   const t = ' ' + String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') + ' ';
-  if (/horreur|horror|epouvante|gore/.test(t)) return 'horreur';
-  if (/fantasy|fantastique|paranormal/.test(t)) return 'fantasy';
-  if (/science.fiction|\bsf\b|dystop|cyberpunk/.test(t)) return 'sf';
-  if (/thriller|suspense|mystery|detective|policier|crime|noir/.test(t)) return 'policier';
-  if (/romance|love stor|sentimental|romans? d amour|dark romance/.test(t.replace(/'/g, ' '))) return 'romance';
-  if (/juvenile|young adult|jeunesse|children|enfant/.test(t)) return 'jeunesse';
-  if (/historical|romans? historiques?|fiction.*histor/.test(t)) return 'historique';
-  if (/classique|classics?\b/.test(t)) return 'classique';
-  if (/humour|humor|satire|comic fiction/.test(t)) return 'humour';
-  if (/contemporain|contemporary|litterature generale|general fiction/.test(t)) return 'contemporain';
-  if (/poesie|poetry|poeme|theatre|\bplays?\b/.test(t)) return 'poesie';
-  if (/developpement personnel|self.help|psychologie|bien.etre/.test(t)) return 'devperso';
-  if (/biograph|autobiograph|memoires|temoignage|memoir/.test(t)) return 'biographie';
-  if (/aventure|adventure|survival/.test(t)) return 'aventure';
-  if (/essai|essay|histoire de|history|science & nature|document/.test(t)) return 'essai';
+  const tt = t.replace(/'/g, ' ');
+  const R = [
+    ['horreur', /horreur|horror|epouvante|gore/],
+    ['erotique', /erotic|erotique|bdsm/],
+    ['fantasy', /fantasy|fantastique|paranormal/],
+    ['sf', /science.fiction|\bsf\b|dystop|cyberpunk/],
+    ['espionnage', /espionnage|\bspy\b|espion/],
+    ['policier', /thriller|suspense|mystery|detective|policier|crime|noir/],
+    ['romance', /romance|love stor|sentimental|romans? d amour|dark romance/],
+    ['ya', /young adult|\bya\b/],
+    ['jeunesse', /juvenile|jeunesse|children|enfant/],
+    ['historique', /historical|romans? historiques?|fiction.*histor/],
+    ['guerre', /\bwar\b|guerre|military|militaire/],
+    ['classique', /classique|classics?\b/],
+    ['western', /western|far west/],
+    ['mythologie', /mythologi|mythology|fairy tale|legende/],
+    ['humour', /humour|humor|satire|comic fiction/],
+    ['contemporain', /contemporain|contemporary|litterature generale|general fiction/],
+    ['poesie', /poesie|poetry|poeme|theatre|\bplays?\b/],
+    ['devperso', /developpement personnel|self.help|psychologie|bien.etre/],
+    ['biographie', /biograph|autobiograph|memoires|temoignage|memoir/],
+    ['aventure', /aventure|adventure|survival/],
+    ['nouvelles', /nouvelles|short stories|recueil|anthology/],
+    ['graphique', /graphic novel|roman graphique/],
+    ['lightnovel', /light novel/],
+    ['religion', /religion|spiritualit|theolog|\bbible\b/],
+    ['sciences', /science & nature|sciences?\b|physique|biologie|astronomie|vulgarisation/],
+    ['voyage', /travel|recit de voyage|carnet de voyage/],
+    ['art', /beaux.arts|\bart\b|peinture|photograph|architecture/],
+    ['cuisine', /cuisine|cooking|recette|gastronom/],
+    ['politique', /politi|sociolog|economi/],
+    ['histoire', /\bhistory\b|histoire de|histoire du|histoire des/],
+    ['essai', /essai|essay|document/]
+  ];
+  for (const [k, re] of R) if (re.test(tt)) return k;
   return '';
 }
 const PUB_MANGA = /\b(kana|ki oon|pika|kurokawa|kaze|ototo|doki doki|tonkam|akata|meian|mangetsu|nobi nobi|vega|taifu|crunchyroll|noeve|isan|glenat manga|soleil manga|panini manga|delcourt tonkam|shonen|shojo|seinen)\b/;

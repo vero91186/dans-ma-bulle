@@ -280,13 +280,38 @@ if cfg.get('internet', True) and os.environ.get('SOUSGENRE', '1') != '0':
         MAX_SG = int(os.environ.get('MAX_SOUSGENRE', '600') or 600)
         def deviner_sub(txt):
             t = ' ' + norm(txt) + ' '
-            for sub, motifs in (('horreur', ('horreur', 'horror', 'epouvante', ' gore ')), ('fantasy', ('fantasy', 'fantastique', 'paranormal')), ('sf', ('science fiction', ' sf ', 'dystop', 'cyberpunk')),
-                                ('policier', ('thriller', 'suspense', 'mystery', 'detective', 'policier', 'crime', ' noir ')), ('romance', ('romance', 'love stor', 'sentimental', 'roman d amour', 'romans d amour')),
-                                ('jeunesse', ('juvenile', 'young adult', 'jeunesse', 'children', 'enfant')), ('historique', ('historical', 'roman historique', 'romans historiques')),
-                                ('classique', ('classique', 'classics', ' classic ')), ('humour', ('humour', 'humor', 'satire', 'comic fiction')), ('contemporain', ('contemporain', 'contemporary', 'litterature generale', 'general fiction')),
-                                ('poesie', ('poesie', 'poetry', 'poeme', 'theatre', ' play ', ' plays ')), ('devperso', ('developpement personnel', 'self help', 'psychologie', 'bien etre')),
-                                ('biographie', ('biograph', 'autobiograph', 'memoires', 'temoignage', 'memoir')), ('aventure', ('aventure', 'adventure', 'survival')),
-                                ('essai', ('essai', 'essay', 'histoire de', 'history', 'science nature', 'document'))):
+            for sub, motifs in (
+                    ('horreur', ('horreur', 'horror', 'epouvante', ' gore ')),
+                    ('erotique', ('erotic', 'erotique', 'bdsm')),
+                    ('fantasy', ('fantasy', 'fantastique', 'paranormal')),
+                    ('sf', ('science fiction', ' sf ', 'dystop', 'cyberpunk')),
+                    ('espionnage', ('espionnage', ' spy ', 'espion')),
+                    ('policier', ('thriller', 'suspense', 'mystery', 'detective', 'policier', 'crime', ' noir ')),
+                    ('romance', ('romance', 'love stor', 'sentimental', 'roman d amour', 'romans d amour')),
+                    ('ya', ('young adult', ' ya ')),
+                    ('jeunesse', ('juvenile', 'jeunesse', 'children', 'enfant')),
+                    ('historique', ('historical', 'roman historique', 'romans historiques')),
+                    ('guerre', (' war ', 'guerre', 'military', 'militaire')),
+                    ('classique', ('classique', 'classics', ' classic ')),
+                    ('western', ('western', 'far west')),
+                    ('mythologie', ('mythologi', 'mythology', 'fairy tale', 'legende')),
+                    ('humour', ('humour', 'humor', 'satire', 'comic fiction')),
+                    ('contemporain', ('contemporain', 'contemporary', 'litterature generale', 'general fiction')),
+                    ('poesie', ('poesie', 'poetry', 'poeme', 'theatre', ' play ', ' plays ')),
+                    ('devperso', ('developpement personnel', 'self help', 'psychologie', 'bien etre')),
+                    ('biographie', ('biograph', 'autobiograph', 'memoires', 'temoignage', 'memoir')),
+                    ('aventure', ('aventure', 'adventure', 'survival')),
+                    ('nouvelles', ('nouvelles', 'short stories', 'recueil', 'anthology')),
+                    ('graphique', ('graphic novel', 'roman graphique')),
+                    ('lightnovel', ('light novel',)),
+                    ('religion', ('religion', 'spiritualit', 'theolog', ' bible ')),
+                    ('sciences', ('science nature', 'science ', 'sciences', 'physique', 'biologie', 'astronomie', 'vulgarisation')),
+                    ('voyage', ('travel', 'recit de voyage', 'carnet de voyage')),
+                    ('art', ('beaux arts', ' art ', 'peinture', 'photograph', 'architecture')),
+                    ('cuisine', ('cuisine', 'cooking', 'recette', 'gastronom')),
+                    ('politique', ('politi', 'sociolog', 'economi')),
+                    ('histoire', (' history ', 'histoire de', 'histoire du', 'histoire des')),
+                    ('essai', ('essai', 'essay', 'document'))):
                 if any(m in t for m in motifs): return sub
             return ''
         INDICES = {'policier': r'enquete|meurtre|assassin|detective|commissaire|tueur|crime|cadavre|police|disparition|suspect', 'fantasy': r'magie|magique|sorcier|sorciere|dragon|royaume|elfe|prophetie|epee|demon|vampire|sortil',

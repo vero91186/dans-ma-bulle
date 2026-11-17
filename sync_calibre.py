@@ -677,7 +677,8 @@ if MODE_VC in ('apercu', 'ecrire'):
     import datetime as _d2, subprocess
     LABEL_GENRE = {'manga': 'Manga', 'bd': 'BD', 'comics': 'Comics', 'roman': 'Roman', 'autre': 'Autre'}
     LABEL_SUB = {'fantasy': 'Fantasy', 'sf': 'Science-fiction', 'policier': 'Policier / Thriller', 'romance': 'Romance', 'historique': 'Historique', 'classique': 'Classique', 'jeunesse': 'Jeunesse', 'essai': 'Essai / Document',
-                 'horreur': 'Horreur', 'aventure': 'Aventure', 'humour': 'Humour', 'contemporain': 'Littérature contemporaine', 'biographie': 'Biographie / Témoignage', 'poesie': 'Poésie / Théâtre', 'devperso': 'Développement personnel'}
+                 'horreur': 'Horreur', 'aventure': 'Aventure', 'humour': 'Humour', 'contemporain': 'Littérature contemporaine', 'biographie': 'Biographie / Témoignage', 'poesie': 'Poésie / Théâtre', 'devperso': 'Développement personnel',
+                 'erotique': 'Érotique', 'espionnage': 'Espionnage', 'guerre': 'Guerre / Militaire', 'western': 'Western', 'mythologie': 'Mythologie / Contes', 'nouvelles': 'Nouvelles / Recueil', 'ya': 'Young adult', 'graphique': 'Roman graphique', 'lightnovel': 'Light novel', 'histoire': 'Histoire', 'sciences': 'Sciences', 'religion': 'Religion / Spiritualité', 'voyage': 'Voyage', 'art': 'Art', 'cuisine': 'Cuisine', 'politique': 'Politique / Société'}
     NORM_SUB = {norm(v) for v in LABEL_SUB.values()}
     noms_s = {x['id']: x['name'] for x in lire('ml_series', 'id,name')}
     site = {b['calibre_id']: b for b in lire('ml_books', 'id,calibre_id,title,authors,series_id,tome,kind,cover,extra') if b.get('calibre_id')}
