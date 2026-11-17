@@ -365,3 +365,11 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 .cv,.cv2,.fcover,.pkcv,.wcv{background-repeat:no-repeat}
 @media(forced-colors:active){.badge,.tn,.chip{border:1px solid CanvasText}}
+
+/* état de synchro Calibre / fiche complète */
+.sm{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-size:.72rem;font-weight:700;color:#fff;background:var(--mut)}
+.sm.ok{background:var(--ok)}.sm.part{background:#e0912f}.sm.site{background:#6b7490}
+.book>.sm,.t2>.sm{position:absolute;top:6px;right:6px;z-index:2;box-shadow:0 0 0 2px #0006}
+.badge.dup{right:30px}
+.synleg{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:.8rem;margin:6px 0;color:var(--mut)}
+.synleg b{color:inherit;margin-right:6px}
