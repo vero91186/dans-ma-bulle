@@ -368,26 +368,22 @@ def envoyer(table, rows, taille=400, upsert=False):
     for i in range(0, len(rows), taille):
         call('POST', '/rest/v1/' + table + suffixe, rows[i:i + taille], token=tok, extra=extra)
         print('  …', min(i + taille, len(rows)), '/', len(rows))
-# Livres supprimés de Calibre : on les MARQUE (jamais supprimés). Garde-fou : on ne marque rien si Calibre paraît vide ou amputé (lecteur Y: déconnecté, base abîmée).
+# Livres supprimés de Calibre : supprimés aussi du site (fiche + séances de lecture). Garde-fous : rien si Calibre paraît vide ou amputé (lecteur Y: déconnecté, base abîmée) ; 200 suppressions maximum par synchro.
 ids_calibre = {c['cid'] for c in calibre}
 reliees = [b for b in en_ligne if b.get('calibre_id')]
-disparus = [b for b in reliees if b['calibre_id'] not in ids_calibre and not (b.get('extra') or {}).get('removed')]
+disparus = [b for b in reliees if b['calibre_id'] not in ids_calibre]
 retires, supprimes = [], []
+MAX_SUPPR = 200
 if disparus:
     if len(ids_calibre) >= 0.9 * len(reliees):
-        try: sessions_lues = {x['book_id'] for x in lire('ml_sessions', 'book_id')}
-        except SystemExit: sessions_lues = set()
-        def vierge(b):  # fiche sans rien de personnel : aucune lecture, note, avis, favori, prêt
-            return (b.get('status') or 'toread') == 'toread' and not (b.get('rating') or b.get('review') or b.get('start_date') or b.get('end_date') or b.get('page') or b.get('fav') or b.get('loan')) and b['id'] not in sessions_lues
-        supprimes = [b for b in disparus if vierge(b)]
-        retires = [{'id': b['id'], 'extra': dict(b.get('extra') or {}, removed=True)} for b in disparus if not vierge(b)]
-        if supprimes:
-            print('%d fiche(s) supprimées de Calibre et sans lecture ni note : supprimées aussi du site.' % len(supprimes))
-            for i in range(0, len(supprimes), 50):
-                ids = ','.join(b['id'] for b in supprimes[i:i + 50])
-                call('DELETE', '/rest/v1/ml_books?id=in.(%s)' % ids, token=tok, extra={'Prefer': 'return=minimal'})
+        supprimes = disparus[:MAX_SUPPR]
+        print('%d fiche(s) supprimées de Calibre : supprimées aussi du site.%s' % (len(supprimes), (' Il en reste %d, elles partiront à la prochaine synchro.' % (len(disparus) - MAX_SUPPR)) if len(disparus) > MAX_SUPPR else ''))
+        for i in range(0, len(supprimes), 50):
+            ids = ','.join(b['id'] for b in supprimes[i:i + 50])
+            call('DELETE', '/rest/v1/ml_sessions?book_id=in.(%s)' % ids, token=tok, extra={'Prefer': 'return=minimal'})
+            call('DELETE', '/rest/v1/ml_books?id=in.(%s)' % ids, token=tok, extra={'Prefer': 'return=minimal'})
     else:
-        print('ATTENTION : %d fiches ne sont plus dans Calibre mais la base Calibre semble incomplète (%d livres pour %d reliés) : rien n’est marqué.' % (len(disparus), len(ids_calibre), len(reliees)))
+        print('ATTENTION : %d fiches ne sont plus dans Calibre mais la base Calibre semble incomplète (%d livres pour %d reliés) : rien n’est supprimé.' % (len(disparus), len(ids_calibre), len(reliees)))
 for r in nouveaux:
     k = {n: 'Calibre' for n in ('publisher', 'pubdate') if r.get(n)}
     if k: r['extra'] = avec_src(r['extra'], **k)
@@ -401,7 +397,7 @@ envoyer('ml_books', nouveaux)
 envoyer('ml_books', maj, upsert=True)
 envoyer('ml_books', retires, upsert=True)
 stats.update(calibre=len(calibre), nouveaux=len(nouveaux), maj=len(maj), retires=len(retires), supprimes=len(supprimes))
-print('%d nouveau(x) livre(s), %d fiche(s) mise(s) à jour, %d nouvelle(s) série(s), %d livre(s) retiré(s) de Calibre (marqués).' % (len(nouveaux), len(maj), len(nouvelles_series), len(retires)))
+print('%d nouveau(x) livre(s), %d fiche(s) mise(s) à jour, %d nouvelle(s) série(s), %d livre(s) supprimé(s) du site car retiré(s) de Calibre.' % (len(nouveaux), len(maj), len(nouvelles_series), len(supprimes)))
 
 # ---------- Importation / mise à jour des séries depuis les fichiers CSV du dossier import_series ----------
 # Nouveautés du jour : fichiers nouveautes_*.csv (cherchés chaque jour par Claude) -> conservés 3 semaines dans le rapport de synchro, lus par le site
