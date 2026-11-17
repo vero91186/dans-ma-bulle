@@ -314,6 +314,13 @@ def serie_id(nom):
     return par_serie[n]
 
 nouvelles_series, nouveaux, maj = [], [], []
+nom_serie = {x['id']: x['name'] for x in series_en_ligne}
+def titre_manga(titre, kind, sid, tome):
+    """Mangas : titre toujours « Nom de la série T01 »."""
+    nom = nom_serie.get(sid) or next((x['name'] for x in nouvelles_series if x['id'] == sid), None)
+    if kind != 'manga' or not nom or not tome: return titre
+    try: return '%s T%02d' % (nom.strip(), int(tome))
+    except (TypeError, ValueError): return titre
 for c in calibre:
     b = reliee(c)
     tags_new = tags_avec_formats(c['tl'], c['fm'])
@@ -340,6 +347,7 @@ for c in calibre:
              'pages': b.get('pages') or pages_du_livre(c),
              'kind': genre_depuis_tags(c['tl']) or b.get('kind'),   # étiquette Calibre si elle existe, sinon le genre choisi sur le site
              'extra': {k: v for k, v in dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'}), **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})).items() if k != 'removed'}}
+    ligne['title'] = titre_manga(ligne['title'], ligne['kind'], ligne['series_id'], ligne['tome'])
     if c['publisher'] and not b.get('publisher'): ligne['extra'] = avec_src(ligne['extra'], publisher='Calibre')
     if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'isbn', 'pubdate', 'rating', 'tags', 'kind', 'extra', 'pages')):
         maj.append(ligne)
