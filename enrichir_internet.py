@@ -273,6 +273,64 @@ if cfg.get('internet', True) and os.environ.get('WIKIPEDIA', '1') != '0':
         print('Wikipédia : arrêt (%s)' % str(e)[:160])
 
 
+# ---------- Séries de BD / comics : statut (en cours / terminée) et nombre d'albums via Wikipédia + Wikidata (AniList ne couvre que les mangas) ----------
+if cfg.get('internet', True) and os.environ.get('WIKIPEDIA', '1') != '0' and 'wp_get' in globals():
+    try:
+        sbd = {s_['id']: s_ for s_ in lire('ml_series', 'id,name,total,pub_status')}
+        ids_bd = {b['series_id'] for b in lire('ml_books', 'series_id,kind') if b.get('kind') in ('bd', 'comics') and b.get('series_id')}
+        cibles_bd = [sbd[i] for i in ids_bd if i in sbd and not (sbd[i].get('pub_status') or '').strip()]
+        print('BD : %d série(s) sans statut à chercher sur Wikipédia / Wikidata.' % len(cibles_bd))
+        def wd_get(qid):
+            u = 'https://www.wikidata.org/w/api.php?format=json&action=wbgetentities&props=claims&ids=' + qid
+            with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=30) as r: return json.loads(r.read().decode('utf-8'))
+        def statut_bd(nom):
+            nn = norm(nom)
+            if len(nn) < 3: return None
+            o = wp_get({'action': 'query', 'generator': 'search', 'gsrsearch': nom + ' bande dessinée', 'gsrlimit': 4, 'prop': 'pageprops|description', 'ppprop': 'wikibase_item', 'gsrnamespace': 0})
+            for p in sorted((o.get('query') or {}).get('pages', {}).values(), key=lambda p: p.get('index', 99)):
+                titre = re.sub(r'\s*\([^)]*\)\s*$', '', p.get('title', ''))
+                if norm(titre) != nn and not norm(titre).startswith(nn + ' '): continue
+                if not re.search(r'bande dessin|comics|s[ée]rie (de )?(bd|b\.d)|album|roman graphique', (p.get('description') or '') + ' ' + p.get('title', ''), re.I): continue
+                total, fin = None, False
+                qid = (p.get('pageprops') or {}).get('wikibase_item')
+                if qid:
+                    try:
+                        cl = ((wd_get(qid).get('entities') or {}).get(qid) or {}).get('claims') or {}
+                        for c in cl.get('P2437', []):
+                            try: total = int(float(c['mainsnak']['datavalue']['value']['amount']))
+                            except Exception: pass
+                        fin = bool(cl.get('P582'))
+                    except Exception: pass
+                try:
+                    x = wp_get({'action': 'parse', 'pageid': p['pageid'], 'prop': 'wikitext', 'section': 0})
+                    w = ((x.get('parse') or {}).get('wikitext') or {}).get('*', '')
+                except ErreurWP: raise
+                except Exception: w = ''
+                if total is None:
+                    m = re.search(r'\|\s*(?:nombre\s+d.?albums|nombre\s+de\s+tomes|nb\.?\s*albums|albums|tomes|volumes)\s*=\s*(\d+)', w, re.I)
+                    if m: total = int(m.group(1))
+                if not fin and re.search(r'\|\s*(?:fin|date\s+de\s+fin)\s*=\s*[^\n|]*\d{4}', w, re.I): fin = True
+                if not fin and re.search(r'\|\s*statut\s*=\s*[^\n|]*(termin|achev|fini)', w, re.I): fin = True
+                en_cours = bool(re.search(r'\|\s*(?:fin|date\s+de\s+fin)\s*=\s*(?:en\s+cours|\s*(?:\||\n))|\|\s*statut\s*=\s*[^\n|]*en\s+cours', w, re.I))
+                if fin: return {'pub_status': 'finished', 'total': total}
+                if en_cours: return {'pub_status': 'ongoing'}
+                return {}
+            return None
+        lot_bd, ok_bd, err_bd = [], 0, 0
+        for s_ in cibles_bd[:100]:
+            try: r = statut_bd(s_['name'])
+            except ErreurWP: err_bd += 1; continue
+            except Exception: err_bd += 1; continue
+            _tw.sleep(0.5)
+            if r and r.get('pub_status'):
+                row = {'id': s_['id'], 'name': s_['name'], 'pub_status': r['pub_status'], 'total': s_.get('total') or r.get('total')}   # mêmes colonnes pour toutes les lignes
+                lot_bd.append(row); ok_bd += 1
+        if lot_bd: envoyer('ml_series', lot_bd, upsert=True)
+        print('BD : %d série(s) mise(s) à jour (statut%s), %d erreur(s).' % (ok_bd, ' et nombre d\'albums si connu', err_bd))
+    except SystemExit as e:
+        print('BD : arrêt (%s)' % str(e)[:160])
+
+
 # ---------- Sous-genre des romans : Google Books (catégories), BnF (sujets, sans quota), puis résumé ----------
 if cfg.get('internet', True) and os.environ.get('SOUSGENRE', '1') != '0':
     try:
