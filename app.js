@@ -968,6 +968,24 @@ async function coversByTitleAll(el) {
   save(); el.textContent = `${n} couverture(s) trouvée(s)${enrichStop ? ' (interrompu)' : ''}.`;
 }
 
+/* Infos d'un livre trouvées par son titre (série + tome + auteur), quand l'ISBN manque ou ne donne rien */
+async function infosByTitle(b) {
+  const sr = seriesById(b.seriesId), base = sr ? sr.name : b.title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim();
+  if (!base) return null;
+  const nb = norm(base), tomeRe = b.tome ? new RegExp('(^| )(t|tome|vol|volume|no|n)?0*' + b.tome + '( |$)') : null;
+  const q = `intitle:"${base}"` + (b.tome ? ` ${b.tome}` : '') + (b.authors ? ` inauthor:"${b.authors.split(/[,&]/)[0].trim()}"` : '');
+  let j; try { j = await gbFetch('https://www.googleapis.com/books/v1/volumes?maxResults=10&printType=books&langRestrict=fr&q=' + encodeURIComponent(q)); }
+  catch (e) { if (e.message === 'limite') { lastLimited = true; return null; } throw e; }
+  const special = /coffret|int[ée]grale|collector|artbook|light novel|hors s[ée]rie/;
+  for (const it of j.items || []) {
+    const v = it.volumeInfo || {}, t = norm((v.title || '') + ' ' + (v.subtitle || ''));
+    if (!t.includes(nb) || (tomeRe && !tomeRe.test(t)) || (special.test(t) && !special.test(nb))) continue;
+    const ids = (v.industryIdentifiers || []).filter(i => /ISBN/.test(i.type)).map(i => isbnNorm(i.identifier)).filter(isbn13ok);
+    return { isbn: ids.find(x => /^(9782|97910)/.test(x)) || '', cover: (v.imageLinks?.thumbnail || '').replace('http://', 'https://').replace('&edge=curl', ''),
+      summary: (v.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), pages: v.pageCount || 0, publisher: v.publisher || '', date: (v.publishedDate || '').slice(0, 10), authors: (v.authors || []).join(', ') };
+  }
+  return null;
+}
 /* ---------- Compléter à la carte : un livre, une série, une sélection ---------- */
 async function fillBook(b) {
   const snap = () => JSON.stringify([b.cover, b.authors, b.pages, b.publisher, b.pubdate, b.summary]), before = snap();
@@ -980,6 +998,16 @@ async function fillBook(b) {
     }
   }
   lastLimited = false;
+  if (b.title && (!b.isbn || !b.summary || !b.pages || !b.publisher || !b.pubdate)) {   // complète aussi par le titre (sans ISBN, ou ISBN qui n'a pas tout donné)
+    try {
+      const r = await infosByTitle(b);
+      if (r) {
+        if (!b.cover && r.cover) b.cover = r.cover; if (!b.summary && r.summary) b.summary = r.summary; if (!b.pages && r.pages) b.pages = +r.pages;
+        if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (!b.authors && r.authors) b.authors = r.authors;
+        if (!b.isbn && r.isbn && !state.books.some(x => x.id !== b.id && isbnNorm(x.isbn) === r.isbn)) b.isbn = r.isbn;
+      }
+    } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; }
+  }
   if (!b.cover) { try { const c = await coverByTitle(b); if (c) b.cover = c; } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; } }
   b.enrichedAt = Date.now(); b.covTried = Date.now();
   return snap() !== before;
@@ -1271,7 +1299,7 @@ function openFiche(id) {
       <label>Page actuelle</label>${inp('page', b.page, '', 'type="number" min="0"')}
     </div>
     <div class="fright">
-      <div class="fcard"><div class="fch">ⓘ INFORMATIONS <span class="fa"><button class="ghost" id="f-sync" title="Compléter via ISBN">⟳</button><button class="ghost" id="f-sum">Résumé ›</button></span></div>
+      <div class="fcard"><div class="fch">ⓘ INFORMATIONS <span class="fa"><button class="ghost" id="f-sync" title="Compléter via l’ISBN ou le titre">⟳</button><button class="ghost" id="f-sum">Résumé ›</button></span></div>
         ${provenance(b)}
         <label class="valrow"><input type="checkbox" id="f-one" ${isOne(b) ? 'checked' : ''}> <b>📕 One-shot</b> <span class="mut">Volume unique : pas de série ni de tome à classer.</span></label>
         <div id="f-sumbox" hidden><textarea data-f="summary" rows="6" placeholder="Résumé">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button><div id="sum-res"></div></div>
