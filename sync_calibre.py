@@ -676,7 +676,8 @@ if MODE_VC in ('apercu', 'ecrire'):
   try:
     import datetime as _d2, subprocess
     LABEL_GENRE = {'manga': 'Manga', 'bd': 'BD', 'comics': 'Comics', 'roman': 'Roman', 'autre': 'Autre'}
-    LABEL_SUB = {'fantasy': 'Fantasy', 'sf': 'Science-fiction', 'policier': 'Policier / Thriller', 'romance': 'Romance', 'historique': 'Historique', 'classique': 'Classique', 'jeunesse': 'Jeunesse', 'essai': 'Essai / Document'}
+    LABEL_SUB = {'fantasy': 'Fantasy', 'sf': 'Science-fiction', 'policier': 'Policier / Thriller', 'romance': 'Romance', 'historique': 'Historique', 'classique': 'Classique', 'jeunesse': 'Jeunesse', 'essai': 'Essai / Document',
+                 'horreur': 'Horreur', 'aventure': 'Aventure', 'humour': 'Humour', 'contemporain': 'Littérature contemporaine', 'biographie': 'Biographie / Témoignage', 'poesie': 'Poésie / Théâtre', 'devperso': 'Développement personnel'}
     NORM_SUB = {norm(v) for v in LABEL_SUB.values()}
     noms_s = {x['id']: x['name'] for x in lire('ml_series', 'id,name')}
     site = {b['calibre_id']: b for b in lire('ml_books', 'id,calibre_id,title,authors,series_id,tome,kind,cover,extra') if b.get('calibre_id')}

@@ -280,10 +280,13 @@ if cfg.get('internet', True) and os.environ.get('SOUSGENRE', '1') != '0':
         MAX_SG = int(os.environ.get('MAX_SOUSGENRE', '600') or 600)
         def deviner_sub(txt):
             t = ' ' + norm(txt) + ' '
-            for sub, motifs in (('fantasy', ('fantasy', 'fantastique', 'paranormal')), ('sf', ('science fiction', ' sf ', 'dystop', 'cyberpunk')),
+            for sub, motifs in (('horreur', ('horreur', 'horror', 'epouvante', ' gore ')), ('fantasy', ('fantasy', 'fantastique', 'paranormal')), ('sf', ('science fiction', ' sf ', 'dystop', 'cyberpunk')),
                                 ('policier', ('thriller', 'suspense', 'mystery', 'detective', 'policier', 'crime', ' noir ')), ('romance', ('romance', 'love stor', 'sentimental', 'roman d amour', 'romans d amour')),
                                 ('jeunesse', ('juvenile', 'young adult', 'jeunesse', 'children', 'enfant')), ('historique', ('historical', 'roman historique', 'romans historiques')),
-                                ('classique', ('classique', 'classics', ' classic ')), ('essai', ('biograph', 'essai', 'essay', 'histoire de', 'history', 'self help', 'science nature', 'document'))):
+                                ('classique', ('classique', 'classics', ' classic ')), ('humour', ('humour', 'humor', 'satire', 'comic fiction')), ('contemporain', ('contemporain', 'contemporary', 'litterature generale', 'general fiction')),
+                                ('poesie', ('poesie', 'poetry', 'poeme', 'theatre', ' play ', ' plays ')), ('devperso', ('developpement personnel', 'self help', 'psychologie', 'bien etre')),
+                                ('biographie', ('biograph', 'autobiograph', 'memoires', 'temoignage', 'memoir')), ('aventure', ('aventure', 'adventure', 'survival')),
+                                ('essai', ('essai', 'essay', 'histoire de', 'history', 'science nature', 'document'))):
                 if any(m in t for m in motifs): return sub
             return ''
         INDICES = {'policier': r'enquete|meurtre|assassin|detective|commissaire|tueur|crime|cadavre|police|disparition|suspect', 'fantasy': r'magie|magique|sorcier|sorciere|dragon|royaume|elfe|prophetie|epee|demon|vampire|sortil',

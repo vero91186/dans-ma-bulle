@@ -298,9 +298,11 @@ function guessSubResume(txt) {
   return best;   // seulement s'il y a au moins 2 indices
 }
 /* Sous-genre (en plus du type) : stocké dans extra.sub, écrit dans Calibre comme étiquette */
-const SUBGENRES = { fantasy: 'Fantasy', sf: 'Science-fiction', policier: 'Policier / Thriller', romance: 'Romance', historique: 'Historique', classique: 'Classique', jeunesse: 'Jeunesse', essai: 'Essai / Document' };
+const SUBGENRES = { fantasy: 'Fantasy', sf: 'Science-fiction', policier: 'Policier / Thriller', romance: 'Romance', historique: 'Historique', classique: 'Classique', jeunesse: 'Jeunesse', essai: 'Essai / Document',
+  horreur: 'Horreur', aventure: 'Aventure', humour: 'Humour', contemporain: 'Littérature contemporaine', biographie: 'Biographie / Témoignage', poesie: 'Poésie / Théâtre', devperso: 'Développement personnel' };
 function guessSub(txt) {
   const t = ' ' + String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') + ' ';
+  if (/horreur|horror|epouvante|gore/.test(t)) return 'horreur';
   if (/fantasy|fantastique|paranormal/.test(t)) return 'fantasy';
   if (/science.fiction|\bsf\b|dystop|cyberpunk/.test(t)) return 'sf';
   if (/thriller|suspense|mystery|detective|policier|crime|noir/.test(t)) return 'policier';
@@ -308,7 +310,13 @@ function guessSub(txt) {
   if (/juvenile|young adult|jeunesse|children|enfant/.test(t)) return 'jeunesse';
   if (/historical|romans? historiques?|fiction.*histor/.test(t)) return 'historique';
   if (/classique|classics?\b/.test(t)) return 'classique';
-  if (/biograph|essai|essay|histoire de|history|self.help|science & nature|document/.test(t)) return 'essai';
+  if (/humour|humor|satire|comic fiction/.test(t)) return 'humour';
+  if (/contemporain|contemporary|litterature generale|general fiction/.test(t)) return 'contemporain';
+  if (/poesie|poetry|poeme|theatre|\bplays?\b/.test(t)) return 'poesie';
+  if (/developpement personnel|self.help|psychologie|bien.etre/.test(t)) return 'devperso';
+  if (/biograph|autobiograph|memoires|temoignage|memoir/.test(t)) return 'biographie';
+  if (/aventure|adventure|survival/.test(t)) return 'aventure';
+  if (/essai|essay|histoire de|history|science & nature|document/.test(t)) return 'essai';
   return '';
 }
 const PUB_MANGA = /\b(kana|ki oon|pika|kurokawa|kaze|ototo|doki doki|tonkam|akata|meian|mangetsu|nobi nobi|vega|taifu|crunchyroll|noeve|isan|glenat manga|soleil manga|panini manga|delcourt tonkam|shonen|shojo|seinen)\b/;
