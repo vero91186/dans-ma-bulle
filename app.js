@@ -968,6 +968,27 @@ async function coversByTitleAll(el) {
   save(); el.textContent = `${n} couverture(s) trouvée(s)${enrichStop ? ' (interrompu)' : ''}.`;
 }
 
+/* BnF (catalogue de la Bibliothèque nationale) : ISBN, éditeur, date, pages d'un tome par son titre ; sans quota, marche bien pour les mangas */
+async function bnfByTitle(b, base) {
+  const nb = norm(base), tomeRe = b.tome ? new RegExp('(^| )(t|tome|vol|volume|no|n)?0*' + b.tome + '( |$)') : null, special = /coffret|int[ée]grale|collector|artbook|light novel|hors s[ée]rie/;
+  const a1 = b.authors ? b.authors.split(/[,&]/)[0].trim().split(/\s+/).pop() : '';
+  const essais = [a1 ? { aut: a1 } : null, {}].filter(Boolean);
+  for (const e of essais) {
+    try {
+      const q = `bib.title all "${(base + (b.tome ? ' ' + b.tome : '')).replace(/"/g, '')}"` + (e.aut ? ` and bib.author all "${e.aut.replace(/"/g, '')}"` : '');
+      const x = new DOMParser().parseFromString(await (await fetch(`https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=dublincore&maximumRecords=20&query=${encodeURIComponent(q)}`)).text(), 'text/xml'), DC = 'http://purl.org/dc/elements/1.1/';
+      for (const rec of x.getElementsByTagNameNS('http://www.loc.gov/zing/srw/', 'recordData')) {
+        const g = n => [...rec.getElementsByTagNameNS(DC, n)].map(e2 => e2.textContent.trim()), titre = (g('title')[0] || '').replace(/\s*\/.*$/, ''), t = norm(titre);
+        if (!t.includes(nb) || (tomeRe && !tomeRe.test(t)) || (special.test(t) && !special.test(nb))) continue;
+        const isbn = g('identifier').map(i => isbnNorm(i.replace(/^ISBN\s*/i, ''))).find(i => isbn13ok(i) && /^(9782|97910)/.test(i)) || '';
+        const pg = (g('format')[0] || '').match(/(\d+)\]?\s*p\./);
+        if (!isbn) continue;
+        return { isbn, publisher: (g('publisher')[0] || '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\s*[,;].*$/, ''), date: (g('date')[0] || '').slice(0, 4), pages: pg ? +pg[1] : 0 };
+      }
+    } catch (ex) {}
+  }
+  return null;
+}
 /* Infos d'un livre trouvées par son titre (série + tome + auteur), quand l'ISBN manque ou ne donne rien */
 async function infosByTitle(b) {
   const sr = seriesById(b.seriesId), base = sr ? sr.name : b.title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim();
@@ -975,7 +996,7 @@ async function infosByTitle(b) {
   const nb = norm(base), tomeRe = b.tome ? new RegExp('(^| )(t|tome|vol|volume|no|n)?0*' + b.tome + '( |$)') : null;
   const q = `intitle:"${base}"` + (b.tome ? ` ${b.tome}` : '') + (b.authors ? ` inauthor:"${b.authors.split(/[,&]/)[0].trim()}"` : '');
   let j; try { j = await gbFetch('https://www.googleapis.com/books/v1/volumes?maxResults=10&printType=books&langRestrict=fr&q=' + encodeURIComponent(q)); }
-  catch (e) { if (e.message === 'limite') { lastLimited = true; return null; } throw e; }
+  catch (e) { if (e.message === 'limite') { lastLimited = true; return await bnfByTitle(b, base); } throw e; }
   const special = /coffret|int[ée]grale|collector|artbook|light novel|hors s[ée]rie/;
   for (const it of j.items || []) {
     const v = it.volumeInfo || {}, t = norm((v.title || '') + ' ' + (v.subtitle || ''));
@@ -984,7 +1005,7 @@ async function infosByTitle(b) {
     return { isbn: ids.find(x => /^(9782|97910)/.test(x)) || '', cover: (v.imageLinks?.thumbnail || '').replace('http://', 'https://').replace('&edge=curl', ''),
       summary: (v.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), pages: v.pageCount || 0, publisher: v.publisher || '', date: (v.publishedDate || '').slice(0, 10), authors: (v.authors || []).join(', ') };
   }
-  return null;
+  return await bnfByTitle(b, base);   // Google n'a rien de fiable pour ce tome (fréquent pour les mangas) : on interroge la BnF
 }
 /* ---------- Compléter à la carte : un livre, une série, une sélection ---------- */
 async function fillBook(b) {
@@ -1008,6 +1029,7 @@ async function fillBook(b) {
       }
     } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; }
   }
+  if (b.isbn && !b.cover) { try { const r = await lookupISBN(b.isbn); if (r) { if (r.cover) b.cover = r.cover; if (!b.summary && r.summary) b.summary = r.summary; } } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; } }
   if (!b.cover) { try { const c = await coverByTitle(b); if (c) b.cover = c; } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; } }
   b.enrichedAt = Date.now(); b.covTried = Date.now();
   return snap() !== before;
