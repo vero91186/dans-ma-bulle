@@ -1054,7 +1054,8 @@ async function infosByTitle(b) {
   return await bnfByTitle(b, base);   // Google n'a rien de fiable pour ce tome (fréquent pour les mangas) : on interroge la BnF
 }
 /* Résumé d'une série par Wikipédia en français (synopsis) : Google n'a presque rien pour les mangas français */
-const wikiCache = new Map();
+const wikiCache = new Map(), wikiKind = new Map();
+const kindFromDesc = d => { d = String(d || '').toLowerCase(); return /manga|manhwa|manhua|webtoon|light novel/.test(d) ? 'manga' : /comics/.test(d) ? 'comics' : /bande dessin/.test(d) ? 'bd' : /roman/.test(d) ? 'roman' : ''; };
 async function wikiSummary(nom) {
   const nn = norm(nom); if (nn.length < 3) return null;
   if (wikiCache.has(nn)) return wikiCache.get(nn);
@@ -1068,6 +1069,7 @@ async function wikiSummary(nom) {
       const titre = norm((p.title || '').replace(/\s*\([^)]*\)\s*$/, ''));
       if (titre !== nn && !titre.startsWith(nn + ' ')) continue;
       if (!OK.test((p.description || '') + ' ' + (p.title || ''))) continue;
+      { const kd = kindFromDesc((p.description || '') + ' ' + (p.title || '')); if (kd) wikiKind.set(nn, kd); }
       let x; try { x = await api({ action: 'query', prop: 'extracts', explaintext: 1, exsectionformat: 'wiki', pageids: p.pageid }); } catch (e) { continue; }
       const txt = x.query?.pages?.[p.pageid]?.extract || '';
       const m = txt.match(/==\s*(Synopsis|Résumé|Histoire|Intrigue|Trame|Présentation)[^=\n]*==\s*([\s\S]*?)(?=\n==[^=])/i);
@@ -1114,12 +1116,19 @@ async function fillBook(b) {
   if (!b.cover) { try { const c = await coverByTitle(b); if (c) b.cover = c; } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; } }
   if (!b.summary) { try { const sr = seriesById(b.seriesId), base = sr ? sr.name : b.title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim(); const w = base ? await wikiSummary(base) : null; if (w) b.summary = w; } catch (e) {} }
   if (!b.kind && /^(pika|ki-?oon|crunchyroll|akata|kana|mangetsu|kurokawa|kaz[ée]|meian|doki-?doki|tonkam|taifu|nobi ?nobi|noeve|omak[ée]|isan)/i.test(b.publisher || '')) b.kind = 'manga';
-  b.title = mangaTitle(b);
+  if (!b.kind) {   // genre : étiquettes, catégories Google/BnF, éditeur, puis type de page Wikipédia
+    let k = guessKind(Object.assign({}, b, { tags: (b.tags || '') + ' ' + cats }), false);
+    if (!k && b.isbn && !cats.trim()) { try { const bn = await bnfLookup(b.isbn); if (bn && bn.categories) { cats += ' ' + bn.categories; k = guessKind(Object.assign({}, b, { tags: (b.tags || '') + ' ' + cats }), false); } } catch (e) {} }
+    if (!k) { try { const sr = seriesById(b.seriesId), base = sr ? sr.name : b.title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim(); if (base) { await wikiSummary(base); k = wikiKind.get(norm(base)) || ''; } } catch (e) {} }
+    if (!k) k = guessKind(b, true);   // dernier recours : cbz/cbr = BD par défaut, modifiable
+    if (k) b.kind = k;
+  }
   if (!(b.extra || {}).sub && b.kind !== 'manga') {
     if (b.isbn && !cats.trim()) { try { const bn = await bnfLookup(b.isbn); if (bn && bn.categories) cats += ' ' + bn.categories; } catch (e) {} }
     const g = guessSub(cats + ' ' + (b.tags || '')) || guessSubResume((b.summary || '') + ' ' + (b.title || ''));
     if (g) b.extra = Object.assign({}, b.extra || {}, { sub: g });
   }
+  b.title = mangaTitle(b);
   b.enrichedAt = Date.now(); b.covTried = Date.now();
   return snap() !== before;
 }
