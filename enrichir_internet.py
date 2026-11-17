@@ -269,3 +269,44 @@ if cfg.get('internet', True) and os.environ.get('WIKIPEDIA', '1') != '0':
         print('Wikipédia : %d série(s) cherchée(s), %d résumé(s) trouvé(s), %d erreur(s) réseau (réessayées au prochain passage)%s.' % (traites, trouves, erreurs_wp, (' : ' + ', '.join(wp_erreurs)) if wp_erreurs else ''))
     except SystemExit as e:
         print('Wikipédia : arrêt (%s)' % str(e)[:160])
+
+
+# ---------- Sous-genre des romans : catégories de Google Books (fantasy, policier, SF…) ----------
+if cfg.get('internet', True) and os.environ.get('SOUSGENRE', '1') != '0' and not gdown[0]:
+    try:
+        import time as _tw
+        MAX_SG = int(os.environ.get('MAX_SOUSGENRE', '300') or 300)
+        def deviner_sub(txt):
+            t = ' ' + norm(txt) + ' '
+            for sub, motifs in (('fantasy', ('fantasy', 'fantastique', 'paranormal')), ('sf', ('science fiction', ' sf ', 'dystop', 'cyberpunk')),
+                                ('policier', ('thriller', 'suspense', 'mystery', 'detective', 'policier', 'crime', ' noir ')), ('romance', ('romance', 'love stor', 'sentimental')),
+                                ('jeunesse', ('juvenile', 'young adult', 'jeunesse', 'children', 'enfant')), ('historique', ('historical', 'roman historique')),
+                                ('classique', ('classique', 'classics', ' classic ')), ('essai', ('biograph', 'essai', 'essay', 'histoire de', 'history', 'self help', 'science nature', 'document'))):
+                if any(m in t for m in motifs): return sub
+            return ''
+        auj = _dtm.date.today(); limite_sg = (auj - _dtm.timedelta(days=60)).isoformat()
+        etat_sg = lire('ml_books', 'id,title,authors,isbn,kind,tags,extra')
+        cibles = [b for b in etat_sg if b.get('kind') == 'roman' and not (b.get('extra') or {}).get('sub') and (b.get('extra') or {}).get('subtry', '') < limite_sg][:MAX_SG]
+        lot, trouves, traites, erreurs = [], 0, 0, 0
+        for b in cibles:
+            isbn = re.sub(r'[^0-9Xx]', '', b.get('isbn') or '')
+            if isbn: q = 'isbn:' + isbn
+            else:
+                if not b.get('title'): continue
+                q = 'intitle:"%s"' % b['title'].replace('"', '') + (' inauthor:"%s"' % b['authors'].split(',')[0].strip().replace('"', '') if b.get('authors') else '')
+            j = web('https://www.googleapis.com/books/v1/volumes?maxResults=3&q=%s%s' % (urllib.parse.quote(q), '&key=' + GKEY if GKEY else ''))
+            if j is None or 'error' in j:
+                erreurs += 1
+                if erreurs >= 8: print('Sous-genre : Google limité, arrêt (reprise au prochain passage).'); break
+                continue
+            erreurs = 0
+            cats = ' '.join(' / '.join((it.get('volumeInfo') or {}).get('categories') or []) for it in (j.get('items') or [])[:2] if not isbn and norm(b['title']) in norm((it.get('volumeInfo') or {}).get('title')) or isbn)
+            g = deviner_sub(cats + ' ' + (b.get('tags') or ''))
+            e = dict(b.get('extra') or {}, subtry=auj.isoformat())
+            if g: e['sub'] = g; trouves += 1
+            lot.append({'id': b['id'], 'extra': e}); traites += 1
+            _tw.sleep(0.25)
+        if lot: envoyer('ml_books', lot, upsert=True)
+        print('Sous-genre des romans : %d roman(s) cherché(s), %d sous-genre(s) trouvé(s).' % (traites, trouves))
+    except SystemExit as e:
+        print('Sous-genre : arrêt (%s)' % str(e)[:160])

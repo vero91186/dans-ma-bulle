@@ -135,11 +135,12 @@ def genre_depuis_tags(tags_list):
         g = GENRES_TAG.get(norm(t))
         if g: return g
     return None
+EXT_FORMATS = {'cbz', 'cbr', 'cb7', 'epub', 'pdf', 'mobi', 'azw3', 'azw', 'txt', 'docx', 'doc', 'fb2', 'lit', 'rar', 'zip', 'original_epub'}
 def tags_avec_formats(tags_list, fmts):
-    t = list(tags_list)
-    for f in sorted(set(fmts)):
-        if f not in [x.lower() for x in t]: t.append(f)
+    """Étiquettes SANS les extensions de fichiers (le format est gardé à part dans extra.fmt)."""
+    t = [x for x in tags_list if x.strip().lower() not in EXT_FORMATS]
     return ', '.join(t) or None
+def fmt_txt(fmts): return ','.join(sorted(set(f.lower() for f in fmts))) or None
 
 # ---------- Dossiers d'échange pour les séries : export_series (sortie) et import_series (entrée) ----------
 import csv, glob, datetime as _dtm
@@ -336,7 +337,7 @@ for c in calibre:
     if b is None:
         nouveaux.append({'id': uid(), 'calibre_id': c['cid'], 'title': c['title'], 'authors': c['authors'], 'series_id': serie_id(c['series']),
                          'tome': c['tome'], 'isbn': c['isbn'] or None, 'status': 'toread', 'rating': c['rating'], 'publisher': c['publisher'],
-                         'pubdate': c['pubdate'], 'extra': dict({'format': 'Ebook'}, **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})), 'tags': tags_new, 'pages': pages_du_livre(c), 'kind': genre_depuis_tags(c['tl'])})
+                         'pubdate': c['pubdate'], 'extra': dict({'format': 'Ebook'}, **({'fmt': fmt_txt(c['fm'])} if c['fm'] else {}), **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})), 'tags': tags_new, 'pages': pages_du_livre(c), 'kind': genre_depuis_tags(c['tl'])})
         continue
     # Livre déjà sur le site : Calibre ne décide plus que du titre et des auteurs (plus le type et les étiquettes de format).
     # Tout le reste (série, tome, éditeur, ISBN, date, note, pages, couverture, résumé) est celui du site, complété par Internet ;
@@ -355,7 +356,7 @@ for c in calibre:
              'tags': tags_avec_formats(c['tl'], c['fm']),
              'pages': b.get('pages') or pages_du_livre(c),
              'kind': b.get('kind') or genre_depuis_tags(c['tl']),   # le genre choisi sur le site fait foi ; l'étiquette Calibre ne sert que si le site n'en a pas
-             'extra': {k: v for k, v in dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'}), **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})).items() if k != 'removed'}}
+             'extra': {k: v for k, v in dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'}), **({'fmt': fmt_txt(c['fm'])} if c['fm'] else {}), **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})).items() if k != 'removed'}}
     ligne['title'] = titre_manga(ligne['title'], ligne['kind'], ligne['series_id'], ligne['tome'])
     if c['publisher'] and not b.get('publisher'): ligne['extra'] = avec_src(ligne['extra'], publisher='Calibre')
     if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'isbn', 'pubdate', 'rating', 'tags', 'kind', 'extra', 'pages')):

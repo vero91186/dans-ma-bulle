@@ -307,7 +307,7 @@ const PUB_MANGA = /\b(kana|ki oon|pika|kurokawa|kaze|ototo|doki doki|tonkam|akat
 const PUB_BD = /\b(dargaud|dupuis|lombard|casterman|delcourt|soleil|bamboo|vents d ouest|fluide glacial|futuropolis|dupuis|drakoo|rue de sevres|sarbacane)\b/;
 const PUB_COMICS = /\b(urban comics|panini comics|marvel|dc comics|image comics|dark horse|delcourt comics|hi comics|vestron)\b/;
 function guessKind(b, fallback) {
-  const t = ' ' + norm(b.tags) + ' ', p = norm(b.publisher), sr = seriesById(b.seriesId);
+  const t = ' ' + norm((b.tags || '') + ' ' + ((b.extra || {}).fmt || '')) + ' ', p = norm(b.publisher), sr = seriesById(b.seriesId);
   if (/ (manga|mangas|shonen|shojo|seinen|josei|webtoon|manhwa|manhua|light novel) /.test(t)) return /light novel/.test(t) ? 'roman' : 'manga';
   if (/ (comics|comic|marvel|dc comics|superheros?) /.test(t)) return 'comics';
   if (/ (bd|bande dessinee|bandes dessinees|franco belge|album|humour bd|graphic novel) /.test(t)) return 'bd';
