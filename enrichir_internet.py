@@ -56,6 +56,7 @@ if cfg.get('internet', True):
     import time, xml.etree.ElementTree as ET, datetime
     MAX = int(cfg.get('max_internet_par_passage', 2000)); GKEY = str(cfg.get('google_books_key', '') or '')
     gdown = [False]
+    gbudget = [int(os.environ.get('MAX_GOOGLE', '600') or 600)]  # requêtes Google max par passage : le reste du quota quotidien (1000) sert aux ⟳ de la journée
     if GKEY:
         import time as _t
         test_url = 'https://www.googleapis.com/books/v1/volumes?q=isbn:9782070612758&key=' + GKEY
@@ -100,7 +101,8 @@ if cfg.get('internet', True):
     def par_isbn(isbn):
         r = {}; S = r.setdefault('_s', {})
         def put(k, v, n): r[k] = v; S[k] = n
-        if not gdown[0]:
+        if not gdown[0] and gbudget[0] > 0:
+            gbudget[0] -= 1
             j = web('https://www.googleapis.com/books/v1/volumes?q=isbn:%s%s' % (isbn, '&key=' + GKEY if GKEY else ''))
             if j and j.get('error'):
                 gdown[0] = True
@@ -307,7 +309,9 @@ if cfg.get('internet', True) and os.environ.get('SOUSGENRE', '1') != '0':
         lot, trouves, traites, erreurs, google_ok = [], 0, 0, 0, not gdown[0]
         for b in cibles:
             isbn = re.sub(r'[^0-9Xx]', '', b.get('isbn') or ''); cats = ''
+            if google_ok and gbudget[0] <= 0: google_ok = False
             if google_ok:
+                gbudget[0] -= 1
                 if isbn: q = 'isbn:' + isbn
                 elif b.get('title'): q = 'intitle:"%s"' % b['title'].replace('"', '') + (' inauthor:"%s"' % b['authors'].split(',')[0].strip().replace('"', '') if b.get('authors') else '')
                 else: q = ''
