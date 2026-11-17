@@ -1,6 +1,7 @@
-# Synchronise la bibliothèque Calibre -> « Dans ma bulle » (en ligne, Supabase).
-# Ajoute uniquement les NOUVEAUX livres (jamais de suppression ni de modification de tes fiches).
-# Lecture seule sur une COPIE de metadata.db : Calibre peut rester ouvert.
+# Synchronise « Dans ma bulle » (en ligne, Supabase) <-> Calibre.
+# SENS UNIQUE pour les fiches : le SITE fait foi. Calibre ne fournit que les NOUVEAUX livres (titre, auteurs, série, genre, couverture de départ).
+# Ensuite, titre / auteurs / série / tome / genre (étiquette) / couverture sont ÉCRITS du site VERS Calibre (réglage « vers_calibre » : apercu ou ecrire).
+# La lecture de Calibre se fait sur une COPIE de metadata.db ; l'écriture vers Calibre exige que Calibre soit FERMÉ et fait une sauvegarde avant.
 # Lancement : double-clic sur lancer_sync_calibre.bat (ou : calibre-debug -e sync_calibre.py)
 import json, os, re, shutil, sqlite3, sys, tempfile, unicodedata, uuid
 import urllib.request, urllib.error, urllib.parse
@@ -338,14 +339,14 @@ for c in calibre:
     else:   # le site n'a pas de série pour ce livre : on reprend celle de Calibre, s'il y en a une
         nouvelle_serie = serie_id(c['series']) if c['series'] else None
         nouveau_tome = c['tome'] if c['series'] else None
-    ligne = {'id': b['id'], 'calibre_id': c['cid'], 'title': c['title'], 'authors': c['authors'],
+    ligne = {'id': b['id'], 'calibre_id': c['cid'], 'title': b.get('title') or c['title'], 'authors': b.get('authors') or c['authors'],
              'series_id': nouvelle_serie,
              'tome': nouveau_tome,
              'publisher': b.get('publisher') or c['publisher'],
              'isbn': b.get('isbn') or c['isbn'], 'pubdate': b.get('pubdate') or c['pubdate'], 'rating': b.get('rating') or c['rating'],
              'tags': tags_avec_formats(c['tl'], c['fm']),
              'pages': b.get('pages') or pages_du_livre(c),
-             'kind': genre_depuis_tags(c['tl']) or b.get('kind'),   # étiquette Calibre si elle existe, sinon le genre choisi sur le site
+             'kind': b.get('kind') or genre_depuis_tags(c['tl']),   # le genre choisi sur le site fait foi ; l'étiquette Calibre ne sert que si le site n'en a pas
              'extra': {k: v for k, v in dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'}), **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})).items() if k != 'removed'}}
     ligne['title'] = titre_manga(ligne['title'], ligne['kind'], ligne['series_id'], ligne['tome'])
     if c['publisher'] and not b.get('publisher'): ligne['extra'] = avec_src(ligne['extra'], publisher='Calibre')
@@ -467,7 +468,7 @@ for b in etat:
     c = par_cid_calibre.get(b.get('calibre_id'))
     if c:
         t = propre(c['comment'])
-        if len(t) >= 20 and t != (b.get('summary') or '').strip(): a_resumer.append({'id': b['id'], 'summary': t, 'extra': avec_src(b.get('extra'), summary='Calibre')})
+        if len(t) >= 20 and not (b.get('summary') or '').strip(): a_resumer.append({'id': b['id'], 'summary': t, 'extra': avec_src(b.get('extra'), summary='Calibre')})
 envoyer('ml_books', a_resumer, upsert=True)
 stats['resumes'] = len(a_resumer)
 print('%d résumé(s) repris de Calibre (nouveaux ou modifiés).' % len(a_resumer))
@@ -661,6 +662,95 @@ if cfg.get('internet', True):
     print('Internet : %d fiche(s) traitée(s), %d information(s) ajoutée(s).%s' % (fait, gagnes, ' Google Books était limité : ajoute google_books_key dans sync_config.json.' if gdown[0] else ''))
     if n_cibles > MAX: print('Il en reste %d à chercher : relance la synchro pour continuer (ou monte max_internet_par_passage).' % (n_cibles - MAX))
     else: print('Rien d’autre à chercher pour le moment (les fiches déjà cherchées ne sont revérifiées qu’après %d jour(s) : réglage delai_internet_jours)' % DELAI + '.')
+
+
+# ---------- Site -> Calibre : titre, auteurs, série, tome, genre (étiquette) et couverture ----------
+# « apercu » (par défaut) : écrit seulement rapport_vers_calibre.txt, ne touche pas à Calibre. « ecrire » : modifie vraiment la bibliothèque.
+MODE_VC = str(cfg.get('vers_calibre', 'apercu')).lower()
+if MODE_VC in ('apercu', 'ecrire'):
+  try:
+    import datetime as _d2, subprocess
+    LABEL_GENRE = {'manga': 'Manga', 'bd': 'BD', 'comics': 'Comics', 'roman': 'Roman', 'autre': 'Autre'}
+    noms_s = {x['id']: x['name'] for x in lire('ml_series', 'id,name')}
+    site = {b['calibre_id']: b for b in lire('ml_books', 'id,calibre_id,title,authors,series_id,tome,kind,cover,extra') if b.get('calibre_id')}
+    def liste_auteurs(t): return [a.strip() for a in re.split(r',|;| & ', t or '') if a.strip()]
+    def genres_tags(tl): return [t for t in tl if GENRES_TAG.get(norm(t))]
+    chg = []
+    for c in calibre:
+        b = site.get(c['cid'])
+        if not b: continue
+        d = {}
+        t = (b.get('title') or '').strip()
+        if t and t != c['title']: d['title'] = t
+        a = liste_auteurs(b.get('authors'))
+        if a and a != liste_auteurs(c['authors']): d['authors'] = a
+        sn = noms_s.get(b.get('series_id'))
+        if sn:
+            if sn != (c['series'] or ''): d['series'] = sn
+            if b.get('tome') and b['tome'] != c['tome']: d['tome'] = int(b['tome'])
+        g = b.get('kind')
+        if g in LABEL_GENRE and [norm(x) for x in genres_tags(c['tl'])] != [norm(LABEL_GENRE[g])]:
+            d['tags'] = [x for x in c['tl'] if not GENRES_TAG.get(norm(x))] + [LABEL_GENRE[g]]
+        cv = (b.get('cover') or '').strip()
+        if cv and (b.get('extra') or {}).get('calcov') != cv and ((b.get('extra') or {}).get('src') or {}).get('cover') != 'Calibre': d['cover'] = cv
+        if d: chg.append((c, b, d))
+    cap = int(cfg.get('max_ecritures_calibre', 300) or 300)
+    nb_titre = sum(1 for _, _, d in chg if 'title' in d)
+    rap = ['Mode : %s | %d livre(s) à mettre à jour dans Calibre (plafond %d par passage) | titres : %d' % (MODE_VC, len(chg), cap, nb_titre), '']
+    for c, b, d in chg[:2000]:
+        rap.append('#%s %s' % (c['cid'], c['title']) + ''.join('\n    %s : %s' % (k, ('(nouvelle couverture)' if k == 'cover' else v)) for k, v in d.items()))
+    open(os.path.join(HERE, 'rapport_vers_calibre.txt'), 'w', encoding='utf-8').write('\n'.join(rap))
+    print('Vers Calibre : %d livre(s) à mettre à jour (détail dans rapport_vers_calibre.txt).' % len(chg))
+    stats['vers_calibre'] = len(chg)
+    if MODE_VC == 'ecrire' and chg:
+        ouvert = False
+        try:
+            if os.name == 'nt': ouvert = 'calibre.exe' in subprocess.run(['tasklist', '/FI', 'IMAGENAME eq calibre.exe'], capture_output=True, text=True).stdout.lower()
+        except Exception: pass
+        if ouvert:
+            print('Calibre est OUVERT : ferme-le pour que les modifications soient écrites (rien n’a été modifié).')
+        else:
+            horo = _d2.datetime.now().strftime('%Y%m%d_%H%M')
+            sauv = os.path.join(os.path.dirname(src), 'metadata_avant_synchro_%s.db' % horo)
+            shutil.copy2(src, sauv)
+            vieux = sorted(f for f in os.listdir(os.path.dirname(src)) if f.startswith('metadata_avant_synchro_'))[:-5]
+            for f in vieux:
+                try: os.remove(os.path.join(os.path.dirname(src), f))
+                except OSError: pass
+            print('Sauvegarde de metadata.db :', sauv)
+            from calibre.library import db as _caldb
+            ldb = _caldb(os.path.dirname(src)); api = ldb.new_api
+            faits, echecs, covers_ok = 0, 0, {}
+            try:
+                for c, b, d in chg[:cap]:
+                    try:
+                        i = c['cid']
+                        if 'title' in d: api.set_field('title', {i: d['title']})
+                        if 'authors' in d: api.set_field('authors', {i: d['authors']})
+                        if 'series' in d: api.set_field('series', {i: d['series']})
+                        if 'tome' in d or 'series' in d:
+                            if d.get('tome') or b.get('tome'): api.set_field('series_index', {i: float(d.get('tome') or b['tome'])})
+                        if 'tags' in d: api.set_field('tags', {i: d['tags']})
+                        if 'cover' in d:
+                            try:
+                                rq = urllib.request.Request(d['cover'], headers={'User-Agent': 'Mozilla/5.0 DansMaBulle'})
+                                data = urllib.request.urlopen(rq, timeout=30).read()
+                                if len(data) > 2000 and data[:3] in (b'\xff\xd8\xff', b'\x89PN', b'GIF', b'RIF'):
+                                    api.set_cover({i: data}); covers_ok[b['id']] = (d['cover'], b.get('extra'))
+                            except Exception as e: print('  couverture non écrite pour #%s : %s' % (i, str(e)[:80]))
+                        faits += 1
+                    except Exception as e:
+                        echecs += 1; print('  échec #%s : %s' % (c['cid'], str(e)[:120]))
+            finally:
+                try: ldb.close()
+                except Exception: pass
+            if covers_ok:   # mémorise la couverture déjà envoyée à Calibre, pour ne pas la renvoyer à chaque synchro
+                envoyer('ml_books', [{'id': k, 'extra': dict(ex or {}, calcov=u)} for k, (u, ex) in covers_ok.items()], upsert=True)
+            print('Vers Calibre : %d livre(s) écrit(s), %d échec(s)%s. Rouvre Calibre pour les voir.' % (faits, echecs, ' ; il en reste %d (relance)' % (len(chg) - cap) if len(chg) > cap else ''))
+            stats['vers_calibre_ecrits'] = faits
+  except SystemExit: raise
+  except Exception as e:
+    print('Écriture vers Calibre impossible :', str(e)[:200])
 
 # ---------- Export des séries vers export_series/series.csv (à m'envoyer pour chercher les dates de sortie) ----------
 try:
