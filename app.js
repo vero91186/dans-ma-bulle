@@ -325,6 +325,7 @@ const SUBGROUPS = [
   ['Non-fiction', ['essai','histoire','biographie','sciences','nature','philosophie','religion','psychologie','devperso','sante','politique','droit','economie','informatique','sport','art','voyage','education']],
   ['Pratique et autres', ['cuisine','jardinage','pratique','livrejeu','activites','dico','graphique','lightnovel']]
 ];
+SUBGROUPS.forEach(g => g[1].sort((x, y) => (SUBGENRES[x] || x).localeCompare(SUBGENRES[y] || y, 'fr')));   // ordre alphabétique dans chaque famille
 const subOptions = cur => '<option value="">—</option>' + SUBGROUPS.map(([g, ks]) => `<optgroup label="${g}">${ks.filter(k => SUBGENRES[k]).map(k => `<option value="${k}" ${cur === k ? 'selected' : ''}>${SUBGENRES[k]}</option>`).join('')}</optgroup>`).join('');
 function guessSub(txt) {
   const t = ' ' + String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') + ' ';
