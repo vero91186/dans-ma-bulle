@@ -322,24 +322,25 @@ for c in calibre:
                          'tome': c['tome'], 'isbn': c['isbn'] or None, 'status': 'toread', 'rating': c['rating'], 'publisher': c['publisher'],
                          'pubdate': c['pubdate'], 'extra': dict({'format': 'Ebook'}, **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})), 'tags': tags_new, 'pages': pages_du_livre(c), 'kind': genre_depuis_tags(c['tl'])})
         continue
-    # Calibre l'emporte sur tout ce qu'il renseigne (titre, auteurs, série, tome, éditeur, ISBN, date, note, étiquettes, résumé, couverture) ; une valeur vide dans Calibre ne vide pas le site
+    # Livre déjà sur le site : Calibre ne décide plus que du titre et des auteurs (plus le type et les étiquettes de format).
+    # Tout le reste (série, tome, éditeur, ISBN, date, note, pages, couverture, résumé) est celui du site, complété par Internet ;
+    # une valeur de Calibre ne sert qu'à remplir un champ resté vide sur le site.
     # Lignes de mise à jour : toujours les MÊMES colonnes (sinon l'envoi par lot mettrait des vides)
-    anciens = [x.strip() for x in (b.get('tags') or '').split(',') if x.strip()]
-    # Série et tome : Calibre fait foi, y compris quand la série est retirée (livre redevenu sans série = one-shot)
-    nouvelle_serie = serie_id(c['series']) if c['series'] else None
-    if not c['series']: nouveau_tome = None
-    elif c['tome']: nouveau_tome = c['tome']
-    else: nouveau_tome = b.get('tome') if nouvelle_serie == b.get('series_id') else None   # tome non entier dans Calibre : on garde celui du site seulement si la série n'a pas changé
+    if b.get('series_id'):
+        nouvelle_serie, nouveau_tome = b.get('series_id'), b.get('tome')
+    else:   # le site n'a pas de série pour ce livre : on reprend celle de Calibre, s'il y en a une
+        nouvelle_serie = serie_id(c['series']) if c['series'] else None
+        nouveau_tome = c['tome'] if c['series'] else None
     ligne = {'id': b['id'], 'calibre_id': c['cid'], 'title': c['title'], 'authors': c['authors'],
              'series_id': nouvelle_serie,
              'tome': nouveau_tome,
-             'publisher': c['publisher'] or b.get('publisher'),
-             'isbn': c['isbn'] or b.get('isbn'), 'pubdate': c['pubdate'] or b.get('pubdate'), 'rating': c['rating'] or b.get('rating'),
+             'publisher': b.get('publisher') or c['publisher'],
+             'isbn': b.get('isbn') or c['isbn'], 'pubdate': b.get('pubdate') or c['pubdate'], 'rating': b.get('rating') or c['rating'],
              'tags': tags_avec_formats(c['tl'], c['fm']),
              'pages': b.get('pages') or pages_du_livre(c),
              'kind': genre_depuis_tags(c['tl']),
              'extra': {k: v for k, v in dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'}), **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})).items() if k != 'removed'}}
-    if c['publisher']: ligne['extra'] = avec_src(ligne['extra'], publisher='Calibre')
+    if c['publisher'] and not b.get('publisher'): ligne['extra'] = avec_src(ligne['extra'], publisher='Calibre')
     if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'isbn', 'pubdate', 'rating', 'tags', 'kind', 'extra', 'pages')):
         maj.append(ligne)
 

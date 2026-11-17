@@ -52,7 +52,7 @@ Supabase → Authentication → Providers → Google (identifiants OAuth Google 
 
 Veille Calibre : au premier lancement, le script crée aussi une tâche Windows « Dans ma bulle - veille Calibre » (chaque minute, via `veille_calibre.ps1`). Dès que `metadata.db` change (et reste stable 20 s), la synchro se lance dans une fenêtre réduite. Pour l'arrêter : `schtasks /Delete /TN "Dans ma bulle - veille Calibre" /F`, et mettre `"veille": false` dans `sync_config.json`.
 
-Depuis la v2, la synchro relie chaque fiche à son numéro Calibre : Calibre fait foi pour titre, auteurs, série, tome et éditeur ; le site garde statut, notes, dates, avis et prêts.
+Depuis la v3, la synchro relie chaque fiche à son numéro Calibre : Calibre ne fait foi que pour le titre et les auteurs (et le type) ; tout le reste (série, tome, éditeur, ISBN, date, note, pages, couverture, résumé, statut, avis, prêts) est celui du site, complété par Internet. Pour un livre nouveau, la série et le tome de Calibre servent de départ.
 Avant la première exécution, lancer dans SQL Editor : `alter table ml_books add column if not exists calibre_id int;`
 
 ## Lecteur pour tablette (EPUB, CBZ, PDF)
