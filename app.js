@@ -156,7 +156,7 @@ function getOrCreateSeries(name) {
 const imgOk = u => new Promise(res => { const i = new Image(); i.onload = () => res(i.naturalWidth > 1); i.onerror = () => res(false); i.src = u; });
 /* Google Books : quota gratuit partagé, souvent épuisé. Clé personnelle facultative (config.js : GOOGLE_BOOKS_KEY). */
 let gbDownUntil = 0;
-function gbKey() { let k = ''; try { k = localStorage.getItem('ml_gbkey') || ''; } catch (e) {} return (k || (window.MESLIVRES_CONFIG || {}).GOOGLE_BOOKS_KEY || '').trim(); }
+function gbKey() { let k = ''; try { k = localStorage.getItem('ml_gbkey') || ''; } catch (e) {} return (k || (typeof state !== 'undefined' && state.goal && state.goal.gbkey) || (window.MESLIVRES_CONFIG || {}).GOOGLE_BOOKS_KEY || '').trim(); }
 async function gbFetch(url) {
   if (Date.now() < gbDownUntil) throw new Error('limite');
   const k = gbKey();
@@ -769,11 +769,11 @@ function vSettings() {
   $('#gy').onchange = e => { state.goal.year = +e.target.value; save(); };
   $('#gt').onchange = e => { state.goal.target = +e.target.value; save(); };
   bindAccount();
-  try { $('#gbk').value = localStorage.getItem('ml_gbkey') || ''; } catch (e) {}
-  $('#gbk').onchange = e => { try { localStorage.setItem('ml_gbkey', e.target.value.trim()); } catch (_) {} gbDownUntil = 0; toast(e.target.value.trim() ? 'Clé enregistrée' : 'Clé retirée'); };
+  try { $('#gbk').value = localStorage.getItem('ml_gbkey') || (state.goal && state.goal.gbkey) || ''; } catch (e) {}
+  $('#gbk').onchange = e => { try { localStorage.setItem('ml_gbkey', e.target.value.trim()); } catch (_) {} state.goal = Object.assign({}, state.goal, { gbkey: e.target.value.trim() }); save(); gbDownUntil = 0; toast(e.target.value.trim() ? 'Clé enregistrée' : 'Clé retirée'); };
   $('#gbk-t').onclick = async () => {
     const out = $('#gbk-r'), k = $('#gbk').value.trim(); if (!k) { out.textContent = 'Colle d’abord ta clé.'; return; }
-    try { localStorage.setItem('ml_gbkey', k); } catch (_) {} gbDownUntil = 0; out.textContent = 'Test…';
+    try { localStorage.setItem('ml_gbkey', k); } catch (_) {} state.goal = Object.assign({}, state.goal, { gbkey: k }); save(); gbDownUntil = 0; out.textContent = 'Test…';
     try {
       const r = await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=1&q=isbn:9782205074345&key=' + encodeURIComponent(k)), j = await r.json().catch(() => ({}));
       out.textContent = r.ok && !j.error ? '✔ Clé acceptée par Google : elle est utilisée.' : '✖ Refusée (HTTP ' + r.status + ') : ' + ((j.error && j.error.message) || 'vérifie la clé et ses restrictions (référents web : dans-ma-bulle-lime.vercel.app).');
@@ -1553,6 +1553,8 @@ async function ficheCandidates(t, st) {
     const j = await (await fetch(u)).json();
     (j.docs || []).filter(d => d.cover_i && norm(d.title || '').includes(nb)).slice(0, 6).forEach(d => add({ src: 'Open Library', label: d.title, cover: `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg`, summary: '' }));
   } catch (ex) {}
+  st('Wikipédia…');
+  try { const w = await wikiSummary(t.base); if (w) add({ src: 'Wikipédia (série)', label: t.base, cover: '', summary: w }); } catch (ex) {}
   st('AniList…');
   try {
     const q = 'query($s:String){Page(perPage:4){media(search:$s,type:MANGA){title{romaji} coverImage{large}}}}';
