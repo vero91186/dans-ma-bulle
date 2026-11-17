@@ -26,7 +26,7 @@
 
   /* ---------- Formats disponibles dans la fiche (Calibre les ajoute aux étiquettes) ---------- */
   function formatsLisibles(b) {
-    const t = String((b && b.tags) || '').toLowerCase().split(/\s*[,;]\s*/);
+    const t = (String((b && b.tags) || '') + ',' + String((b && b.extra && b.extra.fmt) || '')).toLowerCase().split(/\s*[,;]\s*/);   // le format est dans extra.fmt (plus dans les étiquettes)
     const f = LISIBLES.filter(x => t.includes(x));
     const manga = b && (b.kind === 'manga' || b.kind === 'bd' || b.kind === 'comics');
     const ordre = manga ? ['cbz', 'cbr', 'pdf', 'epub'] : ['epub', 'pdf', 'cbz', 'cbr'];
