@@ -313,7 +313,7 @@ function guessSubResume(txt) {
     economie: /entreprises?|economi|investissement|finance|gestion/g,
     politique: /gouvernement|election|democratie|politique|societe/g };
   const sc = Object.entries(SC).map(([k, re]) => [k, (t.match(re) || []).length]).sort((a, b) => b[1] - a[1]);
-  return sc[0][1] >= 2 && sc[0][1] > (sc[1] ? sc[1][1] : 0) ? sc[0][0] : '';   // au moins 2 indices ET strictement plus que le suivant
+  return sc[0][1] >= 5 && sc[0][1] - (sc[1] ? sc[1][1] : 0) >= 3 ? sc[0][0] : '';   // très prudent : 5 indices au moins et 3 de plus que le suivant, sinon on laisse vide
 }
 /* Sous-genre (en plus du type) : stocké dans extra.sub, écrit dans Calibre comme étiquette */
 const SUBGENRES = { fantasy: 'Fantasy', sf: 'Science-fiction', policier: 'Policier / Thriller', romance: 'Romance', historique: 'Historique', classique: 'Classique', jeunesse: 'Jeunesse', essai: 'Essai / Document',
