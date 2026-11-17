@@ -181,7 +181,7 @@ async function bnfLookup(isbn) {
     const authors = [...new Set(g('creator').map(bnfName))].slice(0, 3).join(', ');
     const pub = (g('publisher')[0] || '').replace(/\s*\([^)]*\)\s*$/, '');
     const pages = (g('format')[0] || '').match(/(\d+)\s*p\./);
-    return { title: title.replace(/\s*\/.*$/, ''), authors, publisher: pub, date: g('date')[0] || '', pages: pages ? +pages[1] : '' };
+    return { title: title.replace(/\s*\/.*$/, ''), authors, publisher: pub, date: g('date')[0] || '', pages: pages ? +pages[1] : '', categories: [...g('subject'), ...g('type')].join(' / ') };
   } catch (e) { return null; }
 }
 /* Couverture par ISBN, sans quota : Amazon (ISBN-10), Google (image directe, 128x170 = « pas de couverture »), Open Library */
@@ -218,7 +218,7 @@ async function lookupISBN(isbn) {
   } catch (e) {}
   if (/^(978|979)?2/.test(isbn) || !r) {
     const b = await bnfLookup(isbn);
-    if (b) r = Object.assign({ isbn, cover: '' }, r || {}, { title: b.title || r?.title, authors: b.authors || r?.authors, publisher: b.publisher || r?.publisher, date: b.date || r?.date, pages: b.pages || r?.pages });
+    if (b) r = Object.assign({ isbn, cover: '' }, r || {}, { title: b.title || r?.title, authors: b.authors || r?.authors, publisher: b.publisher || r?.publisher, date: b.date || r?.date, pages: b.pages || r?.pages, categories: [r?.categories, b.categories].filter(Boolean).join(' / ') });
   }
   if (r && !r.cover) { const u = await coverByISBN(isbn); if (u) r.cover = u; }
   if (r && !r.summary) { const t = await summaryByISBN(isbn); if (t) r.summary = t; }
@@ -289,6 +289,14 @@ async function checkReleases(s) {
 
 /* ---------- Type de livre : manga, BD, comics, roman ---------- */
 const KINDS = { manga: 'Manga', bd: 'BD', comics: 'Comics', roman: 'Roman', autre: 'Autre' };
+function guessSubResume(txt) {
+  const t = ' ' + String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') + ' ';
+  const SC = { policier: /enquete|meurtre|assassin|detective|commissaire|tueur|crime|cadavre|police|disparition|suspect/g, fantasy: /magie|magique|sorcier|sorciere|dragon|royaume|elfe|prophetie|epee|demon|vampire|loup-garou|fae\b|sortil/g,
+    sf: /vaisseau|galaxie|planete|robot|intelligence artificielle|futur lointain|extraterrestre|cyber|androide|colonie spatiale/g, romance: /amour|desir|passion|seduction|sexe|couple|coeur|amants?|attirance|romance/g,
+    historique: /xviie|xviiie|xixe|moyen age|seconde guerre|premiere guerre|\b1[0-9]{3}\b|royaume de france|revolution francaise/g, jeunesse: /collegien|lycee|adolescent|ado\b|ecole de magie/g };
+  let best = '', n = 1; for (const [k, re] of Object.entries(SC)) { const c = (t.match(re) || []).length; if (c > n) { n = c; best = k; } }
+  return best;   // seulement s'il y a au moins 2 indices
+}
 /* Sous-genre (en plus du type) : stocké dans extra.sub, écrit dans Calibre comme étiquette */
 const SUBGENRES = { fantasy: 'Fantasy', sf: 'Science-fiction', policier: 'Policier / Thriller', romance: 'Romance', historique: 'Historique', classique: 'Classique', jeunesse: 'Jeunesse', essai: 'Essai / Document' };
 function guessSub(txt) {
@@ -296,9 +304,9 @@ function guessSub(txt) {
   if (/fantasy|fantastique|paranormal/.test(t)) return 'fantasy';
   if (/science.fiction|\bsf\b|dystop|cyberpunk/.test(t)) return 'sf';
   if (/thriller|suspense|mystery|detective|policier|crime|noir/.test(t)) return 'policier';
-  if (/romance|love stor|sentimental/.test(t)) return 'romance';
+  if (/romance|love stor|sentimental|romans? d amour|dark romance/.test(t.replace(/'/g, ' '))) return 'romance';
   if (/juvenile|young adult|jeunesse|children|enfant/.test(t)) return 'jeunesse';
-  if (/historical|roman historique|fiction.*histor/.test(t)) return 'historique';
+  if (/historical|romans? historiques?|fiction.*histor/.test(t)) return 'historique';
   if (/classique|classics?\b/.test(t)) return 'classique';
   if (/biograph|essai|essay|histoire de|history|self.help|science & nature|document/.test(t)) return 'essai';
   return '';
@@ -1021,7 +1029,7 @@ async function bnfByTitle(b, base) {
         const isbn = g('identifier').map(i => isbnNorm(i.replace(/^ISBN\s*/i, ''))).find(i => isbn13ok(i) && /^(9782|97910)/.test(i)) || '';
         const pg = (g('format')[0] || '').match(/(\d+)\]?\s*p\./);
         if (!isbn) continue;
-        return { isbn, publisher: (g('publisher')[0] || '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\s*[,;].*$/, ''), date: (g('date')[0] || '').slice(0, 4), pages: pg ? +pg[1] : 0 };
+        return { isbn, categories: [...g('subject'), ...g('type')].join(' / '), publisher: (g('publisher')[0] || '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\s*[,;].*$/, ''), date: (g('date')[0] || '').slice(0, 4), pages: pg ? +pg[1] : 0 };
       }
     } catch (ex) {}
   }
@@ -1107,7 +1115,11 @@ async function fillBook(b) {
   if (!b.summary) { try { const sr = seriesById(b.seriesId), base = sr ? sr.name : b.title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim(); const w = base ? await wikiSummary(base) : null; if (w) b.summary = w; } catch (e) {} }
   if (!b.kind && /^(pika|ki-?oon|crunchyroll|akata|kana|mangetsu|kurokawa|kaz[ée]|meian|doki-?doki|tonkam|taifu|nobi ?nobi|noeve|omak[ée]|isan)/i.test(b.publisher || '')) b.kind = 'manga';
   b.title = mangaTitle(b);
-  if (!(b.extra || {}).sub && b.kind !== 'manga') { const g = guessSub(cats + ' ' + (b.tags || '')); if (g) b.extra = Object.assign({}, b.extra || {}, { sub: g }); }
+  if (!(b.extra || {}).sub && b.kind !== 'manga') {
+    if (b.isbn && !cats.trim()) { try { const bn = await bnfLookup(b.isbn); if (bn && bn.categories) cats += ' ' + bn.categories; } catch (e) {} }
+    const g = guessSub(cats + ' ' + (b.tags || '')) || guessSubResume((b.summary || '') + ' ' + (b.title || ''));
+    if (g) b.extra = Object.assign({}, b.extra || {}, { sub: g });
+  }
   b.enrichedAt = Date.now(); b.covTried = Date.now();
   return snap() !== before;
 }
