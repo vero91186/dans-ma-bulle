@@ -136,9 +136,10 @@ def genre_depuis_tags(tags_list):
         if g: return g
     return None
 EXT_FORMATS = {'cbz', 'cbr', 'cb7', 'epub', 'pdf', 'mobi', 'azw3', 'azw', 'txt', 'docx', 'doc', 'fb2', 'lit', 'rar', 'zip', 'original_epub'}
+ANCIENNES_ETIQ = {'a traiter', 'inexistant'}   # anciennes étiquettes de travail : retirées du site et de Calibre
 def tags_avec_formats(tags_list, fmts):
-    """Étiquettes SANS les extensions de fichiers (le format est gardé à part dans extra.fmt)."""
-    t = [x for x in tags_list if x.strip().lower() not in EXT_FORMATS]
+    """Étiquettes SANS les extensions de fichiers (le format est gardé à part dans extra.fmt) ni les anciennes étiquettes de travail."""
+    t = [x for x in tags_list if x.strip().lower() not in EXT_FORMATS and norm(x) not in ANCIENNES_ETIQ]
     return ', '.join(t) or None
 def fmt_txt(fmts): return ','.join(sorted(set(f.lower() for f in fmts))) or None
 
@@ -701,8 +702,11 @@ if MODE_VC in ('apercu', 'ecrire'):
         g = b.get('kind'); sg = (b.get('extra') or {}).get('sub')
         voulu = ([LABEL_GENRE[g]] if g in LABEL_GENRE else genres_tags(c['tl'])) + ([LABEL_SUB[sg]] if sg in LABEL_SUB else [x for x in c['tl'] if norm(x) in NORM_SUB])
         actuel = genres_tags(c['tl']) + [x for x in c['tl'] if norm(x) in NORM_SUB]
+        base = [x for x in c['tl'] if norm(x) not in ANCIENNES_ETIQ]
         if (g in LABEL_GENRE or sg in LABEL_SUB) and sorted(norm(x) for x in voulu) != sorted(norm(x) for x in actuel):
-            d['tags'] = [x for x in c['tl'] if not GENRES_TAG.get(norm(x)) and norm(x) not in NORM_SUB] + voulu
+            d['tags'] = [x for x in base if not GENRES_TAG.get(norm(x)) and norm(x) not in NORM_SUB] + voulu
+        elif len(base) != len(c['tl']):
+            d['tags'] = base
         cv = (b.get('cover') or '').strip()
         if cv and (b.get('extra') or {}).get('calcov') != cv and ((b.get('extra') or {}).get('src') or {}).get('cover') != 'Calibre': d['cover'] = cv
         if d: chg.append((c, b, d))
