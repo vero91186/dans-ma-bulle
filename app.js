@@ -184,6 +184,27 @@ async function bnfLookup(isbn) {
     return { title: title.replace(/\s*\/.*$/, ''), authors, publisher: pub, date: g('date')[0] || '', pages: pages ? +pages[1] : '' };
   } catch (e) { return null; }
 }
+/* Couverture par ISBN, sans quota : Amazon (ISBN-10), Google (image directe, 128x170 = « pas de couverture »), Open Library */
+const imgSize = u => new Promise(res => { const i = new Image(), t = setTimeout(() => res(null), 8000); i.onload = () => { clearTimeout(t); res([i.naturalWidth, i.naturalHeight]); }; i.onerror = () => { clearTimeout(t); res(null); }; i.src = u; });
+function isbn10of(i13) { i13 = String(i13 || '').replace(/[^0-9]/g, ''); if (!/^978\d{10}$/.test(i13)) return ''; const d = i13.slice(3, 12); let s = 0; for (let k = 0; k < 9; k++) s += (10 - k) * +d[k]; const c = (11 - s % 11) % 11; return d + (c === 10 ? 'X' : c); }
+async function coverByISBN(isbn) {
+  isbn = String(isbn || '').replace(/[^0-9Xx]/g, ''); if (!isbn) return '';
+  const a = isbn10of(isbn);
+  if (a) { const u = `https://m.media-amazon.com/images/P/${a}.01.LZZZZZZZ.jpg`, z = await imgSize(u); if (z && z[0] > 50) return u; }
+  { const u = `https://books.google.com/books/content?vid=ISBN:${isbn}&printsec=frontcover&img=1&zoom=1`, z = await imgSize(u); if (z && z[0] > 1 && !(z[0] === 128 && z[1] === 170)) return u; }
+  { const u = `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`; if (await imgOk(u)) return u; }
+  return '';
+}
+/* Résumé par ISBN (Open Library : édition puis œuvre), sans quota */
+async function summaryByISBN(isbn) {
+  isbn = String(isbn || '').replace(/[^0-9Xx]/g, ''); if (!isbn) return '';
+  const txt = d => (typeof d === 'string' ? d : d && d.value) || '';
+  try {
+    const e = await (await fetch(`https://openlibrary.org/isbn/${isbn}.json`)).json();
+    let t = txt(e.description); if (!t && e.works && e.works[0]) { const w = await (await fetch(`https://openlibrary.org${e.works[0].key}.json`)).json(); t = txt(w.description); }
+    return t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  } catch (x) { return ''; }
+}
 async function lookupISBN(isbn) {
   isbn = isbn.replace(/[^0-9Xx]/g, '');
   let r = null;
@@ -199,7 +220,8 @@ async function lookupISBN(isbn) {
     const b = await bnfLookup(isbn);
     if (b) r = Object.assign({ isbn, cover: '' }, r || {}, { title: b.title || r?.title, authors: b.authors || r?.authors, publisher: b.publisher || r?.publisher, date: b.date || r?.date, pages: b.pages || r?.pages });
   }
-  if (r && !r.cover) { const u = `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`; if (await imgOk(u)) r.cover = u; }
+  if (r && !r.cover) { const u = await coverByISBN(isbn); if (u) r.cover = u; }
+  if (r && !r.summary) { const t = await summaryByISBN(isbn); if (t) r.summary = t; }
   return r;
 }
 function gbToBook(v, isbn) {
@@ -1055,7 +1077,8 @@ async function fillBook(b) {
       }
     } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; }
   }
-  if (b.isbn && !b.cover) { try { const r = await lookupISBN(b.isbn); if (r) { if (r.cover) b.cover = r.cover; if (!b.summary && r.summary) b.summary = r.summary; } } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; } }
+  if (b.isbn && !b.cover) { try { const u = await coverByISBN(b.isbn); if (u) b.cover = u; } catch (e) {} }
+  if (b.isbn && !b.summary) { try { const t = await summaryByISBN(b.isbn); if (t) b.summary = t; } catch (e) {} }
   if (!b.cover) { try { const c = await coverByTitle(b); if (c) b.cover = c; } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; } }
   if (!b.summary) { try { const sr = seriesById(b.seriesId), base = sr ? sr.name : b.title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim(); const w = base ? await wikiSummary(base) : null; if (w) b.summary = w; } catch (e) {} }
   b.enrichedAt = Date.now(); b.covTried = Date.now();
