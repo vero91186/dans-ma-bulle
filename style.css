@@ -373,3 +373,10 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 .badge.dup{right:30px}
 .synleg{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:.8rem;margin:6px 0;color:var(--mut)}
 .synleg b{color:inherit;margin-right:6px}
+
+/* Listes déroulantes lisibles : fond et texte suivent le thème (sinon texte clair sur fond blanc en thème sombre) */
+:root{color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark}}
+:root[data-theme=dark]{color-scheme:dark}
+select option,select optgroup,datalist option{background-color:var(--card);color:var(--ink)}
+select:focus,input:focus,textarea:focus{outline:2px solid var(--pri);outline-offset:1px}
