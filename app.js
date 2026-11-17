@@ -1057,7 +1057,8 @@ async function wikiSummary(nom) {
 }
 /* ---------- Compléter à la carte : un livre, une série, une sélection ---------- */
 async function fillBook(b) {
-  const snap = () => JSON.stringify([b.cover, b.authors, b.pages, b.publisher, b.pubdate, b.summary]), before = snap();
+  if (/anilist\.co/.test(b.cover || '')) b.cover = '';   // image de série (souvent le tome 1) : on cherche la vraie couverture de ce tome
+  const snap = () => JSON.stringify([b.cover, b.authors, b.pages, b.publisher, b.pubdate, b.summary, b.kind]), before = snap();
   if (b.isbn) {
     const r = await lookupISBN(b.isbn);
     if (r) {
@@ -1081,6 +1082,7 @@ async function fillBook(b) {
   if (b.isbn && !b.summary) { try { const t = await summaryByISBN(b.isbn); if (t) b.summary = t; } catch (e) {} }
   if (!b.cover) { try { const c = await coverByTitle(b); if (c) b.cover = c; } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; } }
   if (!b.summary) { try { const sr = seriesById(b.seriesId), base = sr ? sr.name : b.title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim(); const w = base ? await wikiSummary(base) : null; if (w) b.summary = w; } catch (e) {} }
+  if (!b.kind && /^(pika|ki-?oon|crunchyroll|akata|kana|mangetsu|kurokawa|kaz[ée]|meian|doki-?doki|tonkam|taifu|nobi ?nobi|noeve|omak[ée]|isan)/i.test(b.publisher || '')) b.kind = 'manga';
   b.enrichedAt = Date.now(); b.covTried = Date.now();
   return snap() !== before;
 }
