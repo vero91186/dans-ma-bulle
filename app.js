@@ -302,6 +302,12 @@ const SUBGENRES = { fantasy: 'Fantasy', sf: 'Science-fiction', policier: 'Polici
   horreur: 'Horreur', aventure: 'Aventure', humour: 'Humour', contemporain: 'Littérature contemporaine', biographie: 'Biographie / Témoignage', poesie: 'Poésie / Théâtre', devperso: 'Développement personnel',
   erotique: 'Érotique', espionnage: 'Espionnage', guerre: 'Guerre / Militaire', western: 'Western', mythologie: 'Mythologie / Contes', nouvelles: 'Nouvelles / Recueil', ya: 'Young adult', graphique: 'Roman graphique', lightnovel: 'Light novel', histoire: 'Histoire', sciences: 'Sciences', religion: 'Religion / Spiritualité', voyage: 'Voyage', art: 'Art', cuisine: 'Cuisine', politique: 'Politique / Société',
   chicklit: 'Chick lit / Feel good', policierhisto: 'Policier historique', postapo: 'Post-apocalyptique', steampunk: 'Steampunk', superheros: 'Super-héros', uchronie: 'Uchronie', saga: 'Saga familiale', epistolaire: 'Roman épistolaire', terroir: 'Roman régional / Terroir', psychologie: 'Psychologie', sante: 'Santé / Médecine', philosophie: 'Philosophie', droit: 'Droit / Fiscalité', economie: 'Économie / Gestion', informatique: 'Informatique', sport: 'Sport', nature: 'Nature / Animaux', jardinage: 'Jardinage / Loisirs créatifs', education: 'Éducation / Pédagogie', livrejeu: 'Livre-jeu', activites: 'Livre d’activités', dico: 'Dictionnaire / Encyclopédie', pratique: 'Livre pratique' };
+const SUBGROUPS = [
+  ['Fiction', ['fantasy','sf','postapo','steampunk','superheros','uchronie','horreur','policier','policierhisto','espionnage','romance','chicklit','erotique','historique','saga','guerre','western','aventure','mythologie','humour','contemporain','terroir','classique','epistolaire','nouvelles','poesie','ya','jeunesse']],
+  ['Non-fiction', ['essai','histoire','biographie','sciences','nature','philosophie','religion','psychologie','devperso','sante','politique','droit','economie','informatique','sport','art','voyage','education']],
+  ['Pratique et autres', ['cuisine','jardinage','pratique','livrejeu','activites','dico','graphique','lightnovel']]
+];
+const subOptions = cur => '<option value="">—</option>' + SUBGROUPS.map(([g, ks]) => `<optgroup label="${g}">${ks.filter(k => SUBGENRES[k]).map(k => `<option value="${k}" ${cur === k ? 'selected' : ''}>${SUBGENRES[k]}</option>`).join('')}</optgroup>`).join('');
 function guessSub(txt) {
   const t = ' ' + String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') + ' ';
   const tt = t.replace(/'/g, ' ');
@@ -506,7 +512,8 @@ function vLibrary() {
       <button class="ghost ${selMode ? 'on' : ''}" id="selb" style="flex:0" title="Sélection multiple">☑</button><button class="ghost ${layout === 'series' ? 'on' : ''}" data-l="series" style="flex:0" title="Par groupes">▤</button><button class="ghost ${layout === 'grid' ? 'on' : ''}" data-l="grid" style="flex:0" title="Grille">▦</button><button class="ghost ${layout === 'table' ? 'on' : ''}" data-l="table" style="flex:0" title="Tableau">☰</button></div>
     ${filterOpen ? `<div class="card" id="fp"><div class="mut">Statut</div><div class="filters">${[['all', 'Tous'], ['toread', 'À lire'], ['reading', 'En cours'], ['read', 'Lus'], ['wish', 'Souhaits']].map(([k, l]) => `<button class="ghost ${filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
       <div class="mut">Type</div><div class="filters">${[['all', 'Tous types'], ...Object.entries(KINDS), ['none', 'Sans type']].map(([k, l]) => `<button class="ghost ${kindF === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
-      <div class="mut">Sous-genre</div><div class="filters">${[['all', 'Tous'], ...Object.entries(SUBGENRES), ['none', 'Sans sous-genre']].map(([k, l]) => `<button class="ghost ${subF === k ? 'on' : ''}" data-sg="${k}">${l}</button>`).join('')}</div>
+      <div class="mut">Sous-genre</div><div class="filters">${[['all', 'Tous'], ['none', 'Sans sous-genre']].map(([k, l]) => `<button class="ghost ${subF === k ? 'on' : ''}" data-sg="${k}">${l}</button>`).join('')}</div>
+      ${SUBGROUPS.map(([g, ks]) => `<div class="mut">${g}</div><div class="filters">${ks.filter(k => SUBGENRES[k]).map(k => `<button class="ghost ${subF === k ? 'on' : ''}" data-sg="${k}">${SUBGENRES[k]}</button>`).join('')}</div>`).join('')}
       <div class="row"><div><label>Auteur</label><input id="f-au" list="dl-au" value="${esc(authorF)}" placeholder="Nom de l’auteur"><datalist id="dl-au">${topValues(b => authorsDisp(b), 2500).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>
         <div><label>Éditeur</label><input id="f-pu" list="dl-pu" value="${esc(pubF)}" placeholder="Nom de l’éditeur"><datalist id="dl-pu">${topValues(b => [b.publisher], 800).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div></div>
       <div class="mut" style="margin-top:8px">Autres</div><div class="filters">${Object.entries(FLT).map(([k, l]) => `<button class="ghost ${flt[k] ? 'on' : ''}" data-x="${k}">${l}</button>`).join('')}</div>
@@ -1478,7 +1485,7 @@ function openFiche(id) {
         <div id="f-sumbox" hidden><textarea data-f="summary" rows="6" placeholder="Résumé">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button><div id="sum-res"></div></div>
         ${row('Titre', inp('title', b.title))}
         ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
-        ${row('Sous-genre', `<select data-f="x.sub"><option value="">—</option>${Object.entries(SUBGENRES).map(([k, l]) => `<option value="${k}" ${(x.sub || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
+        ${row('Sous-genre', `<select data-f="x.sub">${subOptions(x.sub || '')}</select>`)}
         ${row('Format', inp('x.format', x.format || '', 'Broché, poche, ebook…', 'list="dl-format"') + `<datalist id="dl-format">${FORMATS.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}
         ${row('Édition', ex('edition', 'Collector, nouvelle édition…'))}
         ${row('Publication', inp('pubdate', b.pubdate, '2025-07-02'))}
@@ -1664,7 +1671,7 @@ function editBookDialog(b) {
   ${dup ? `<div class="alert">⚠ Déjà dans ta bibliothèque : « ${esc(dup.title)} ».</div>` : ''}
   <label>Titre</label><input id="f-title" value="${esc(b.title)}">
   <label>Type</label><select id="f-kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-  <label>Sous-genre</label><select id="f-sub"><option value="">—</option>${Object.entries(SUBGENRES).map(([k, l]) => `<option value="${k}" ${((b.extra || {}).sub || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+  <label>Sous-genre</label><select id="f-sub">${subOptions((b.extra || {}).sub || '')}</select>
   <label>Auteur(s)</label><input id="f-auth" value="${esc(b.authors)}">
   <div class="row"><div><label>Série</label><input id="f-ser" list="sl" value="${esc(s?.name || '')}"><datalist id="sl">${state.series.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist></div><div style="flex:.5"><label>Tome n°</label><input id="f-tome" type="number" min="1" value="${b.tome || ''}"></div></div>
   <div class="row"><div><label>Statut</label><select id="f-st">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${b.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><input id="f-rt" type="hidden" value="${b.rating || ''}"></div>
