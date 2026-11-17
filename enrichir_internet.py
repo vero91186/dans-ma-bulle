@@ -292,6 +292,7 @@ if cfg.get('internet', True) and os.environ.get('WIKIPEDIA', '1') != '0' and 'wp
                 if norm(titre) != nn and not norm(titre).startswith(nn + ' '): continue
                 if not re.search(r'bande dessin|comics|s[ée]rie (de )?(bd|b\.d)|album|roman graphique', (p.get('description') or '') + ' ' + p.get('title', ''), re.I): continue
                 total, fin = None, False
+                print('BD diag : page « %s » (%s)' % (p.get('title'), (p.get('description') or '')[:60]), flush=True)
                 qid = (p.get('pageprops') or {}).get('wikibase_item')
                 if qid:
                     try:
@@ -312,6 +313,7 @@ if cfg.get('internet', True) and os.environ.get('WIKIPEDIA', '1') != '0' and 'wp
                 if not fin and re.search(r'\|\s*(?:fin|date\s+de\s+fin)\s*=\s*[^\n|]*\d{4}', w, re.I): fin = True
                 if not fin and re.search(r'\|\s*statut\s*=\s*[^\n|]*(termin|achev|fini)', w, re.I): fin = True
                 en_cours = bool(re.search(r'\|\s*(?:fin|date\s+de\s+fin)\s*=\s*(?:en\s+cours|\s*(?:\||\n))|\|\s*statut\s*=\s*[^\n|]*en\s+cours', w, re.I))
+                print('BD diag : %s -> wikidata=%s total=%s fin=%s' % (nom, qid, total, fin), flush=True)
                 if fin: return {'pub_status': 'finished', 'total': total}
                 if en_cours: return {'pub_status': 'ongoing'}
                 return {}
@@ -322,6 +324,7 @@ if cfg.get('internet', True) and os.environ.get('WIKIPEDIA', '1') != '0' and 'wp
             except ErreurWP: err_bd += 1; continue
             except Exception: err_bd += 1; continue
             _tw.sleep(0.5)
+            if r is None: print('BD diag : %s -> aucune page de BD trouvée' % s_['name'], flush=True)
             if r and r.get('pub_status'):
                 row = {'id': s_['id'], 'name': s_['name'], 'pub_status': r['pub_status'], 'total': s_.get('total') or r.get('total')}   # mêmes colonnes pour toutes les lignes
                 lot_bd.append(row); ok_bd += 1
