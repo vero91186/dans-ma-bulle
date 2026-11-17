@@ -1002,12 +1002,18 @@ async function enrichSeriesFull(s, el) {
   save(); return n;
 }
 
+/* Pages réellement lues : séances enregistrées (lecteur, « Mettre à jour », boutons +10 p.) + pages des livres terminés sans aucune séance (anciens livres) */
+function pagesLues(dateOk, readBooks) {
+  const sess = state.sessions || [], avec = new Set(sess.map(x => x.bookId));
+  return sess.reduce((a, x) => a + (dateOk(x.date || '') ? (+x.pages || 0) : 0), 0) + (readBooks || []).reduce((a, b) => a + (avec.has(b.id) ? 0 : (b.pages || 0)), 0);
+}
+
 /* ---------- Suivi de lecture ---------- */
 function vTracking() {
   const today = new Date().toISOString().slice(0, 10), Y = String(statYear);
   const cur = state.books.filter(b => b.status === 'reading');
   const readY = state.books.filter(b => b.status === 'read' && (b.endDate || '').startsWith(Y));
-  const pagesY = readY.reduce((a, b) => a + (b.pages || 0), 0);
+  const pagesY = pagesLues(d => d.startsWith(Y), readY);
   const secY = state.books.reduce((a, b) => a + Object.entries((b.extra && b.extra.rtd) || {}).reduce((t, [d, v]) => t + (d.startsWith(String(Y)) ? v : 0), 0), 0); // secondes lues dans le lecteur sur l'année
   const rated = readY.filter(b => b.rating), avg = rated.length ? (rated.reduce((a, b) => a + b.rating, 0) / rated.length).toFixed(1) : '–';
   const months = Array(12).fill(0); readY.forEach(b => months[+b.endDate.slice(5, 7) - 1]++);

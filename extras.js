@@ -183,7 +183,7 @@ function vStats() {
     ${pubNone ? `<p class="mut" style="margin-top:8px">${pubNone} livre(s) sans date de parution ne sont pas comptés.</p>` : ''}`;
   view.innerHTML = `<div class="row"><button class="ghost" id="sy-p" style="flex:0">◀</button><h2 style="text-align:center;margin:0">Statistiques ${Y}</h2><button class="ghost" id="sy-n" style="flex:0">▶</button></div>
     <div class="row"><button class="ghost" id="sy-wrap">🎁 Bilan de l’année ${Y}</button></div>
-    <div class="tiles"><div class="tile"><b>${readY.length}</b><span>lus en ${Y}</span></div><div class="tile"><b>${pages.reduce((a, b) => a + b, 0)}</b><span>pages lues</span></div><div class="tile"><b>${books.length}</b><span>livres au total</span></div><div class="tile"><b>${state.series.filter(s => hasBooks(s.id)).length}</b><span>séries</span></div></div>
+    <div class="tiles"><div class="tile"><b>${readY.length}</b><span>lus en ${Y}</span></div><div class="tile"><b>${pagesLues(d => d.startsWith(Y), readY)}</b><span>pages lues</span></div><div class="tile"><b>${books.length}</b><span>livres au total</span></div><div class="tile"><b>${state.series.filter(s => hasBooks(s.id)).length}</b><span>séries</span></div></div>
     <h2>Livres lus par mois</h2><div class="card"><div class="mchart">${months.map((n, i) => `<div class="mc"><span class="mv">${n || ''}</span><div class="mb" style="height:${n / mx * 100}%" title="${MN[i]} : ${n} livre(s), ${pages[i]} p."></div><span class="ml">${MN[i]}</span></div>`).join('')}</div></div>
     <h2>Répartition par genre</h2><div class="card donutrow"><div class="donut" style="background:conic-gradient(${conic || '#8892a6 0 100%'})"><span>${books.length}</span></div><div>${kinds.map(([n, c], i) => `<div><i class="dot" style="background:${COL[i % COL.length]}"></i>${esc(n)} <b>${c}</b> <span class="mut">${Math.round(c / kTot * 100)} %</span></div>`).join('')}</div></div>
     <h2>Auteurs préférés (les plus lus)</h2><div class="card">${bars(topRead, topRead[0]?.[1] || 1)}</div>
@@ -503,7 +503,7 @@ function vPick() {
 let wrapY = new Date().getFullYear();
 function wrapData(Y) {
   const read = state.books.filter(b => b.status === 'read' && !isHidden(b) && (b.endDate || '').startsWith(String(Y)));
-  const pages = read.reduce((a, b) => a + (b.pages || 0), 0), months = Array(12).fill(0); read.forEach(b => { const i = +b.endDate.slice(5, 7) - 1; if (i >= 0) months[i]++; });
+  const pages = pagesLues(d => d.startsWith(String(Y)), read), months = Array(12).fill(0); read.forEach(b => { const i = +b.endDate.slice(5, 7) - 1; if (i >= 0) months[i]++; });
   const cnt = (f) => { const m = new Map(); read.forEach(b => { const v = f(b); if (v) m.set(v, (m.get(v) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1]); };
   const MN = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const bm = months.indexOf(Math.max(...months));

@@ -88,7 +88,7 @@ function weekData() {
   const from = day6(-7), to = day6(7), bs = state.books.filter(b => !isHidden(b));
   const added = bs.filter(b => b.status !== 'wish' && (((b.extra && b.extra.added) || b.addedAt || '').slice(0, 10) >= from)), read = bs.filter(b => b.status === 'read' && (b.endDate || '') >= from);
   const sorties = []; state.series.filter(s => suivie(s) && hasBooks(s.id)).forEach(s => upcoming(s).forEach(f => { if (f.future && f.date.length === 10 && f.date <= to) sorties.push({ s, f }); }));
-  return { added, read, sorties: sorties.sort((a, b) => a.f.date.localeCompare(b.f.date)), pages: read.reduce((a, b) => a + (b.pages || 0), 0), next: nextReads().slice(0, 3) };
+  return { added, read, sorties: sorties.sort((a, b) => a.f.date.localeCompare(b.f.date)), pages: pagesLues(d => d >= from, read), next: nextReads().slice(0, 3) };
 }
 const weekHtml = d => `<div class="tiles"><div class="tile"><b>${d.added.length}</b><span>livres ajoutés</span></div><div class="tile"><b>${d.read.length}</b><span>lus</span></div><div class="tile"><b>${d.pages}</b><span>pages lues</span></div><div class="tile"><b>${d.sorties.length}</b><span>sorties à venir</span></div></div>
   ${d.read.length ? `<h3>Lus cette semaine</h3>${d.read.slice(0, 8).map(b => `<div>✔ ${esc(b.title)}</div>`).join('')}` : ''}
