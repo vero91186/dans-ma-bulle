@@ -2,7 +2,7 @@ name: Compléter les fiches avec Internet
 
 on:
   schedule:
-    - cron: '17 3 * * *'   # chaque nuit
+    - cron: '17 6 * * *'   # chaque nuit, après les tâches Claude de 2 h 41 (romans) et 3 h 17 (BD) heure de Paris, pour ne pas écrire en même temps
   workflow_dispatch:        # lancement manuel possible depuis l'onglet Actions
     inputs:
       delai_jours:
@@ -26,4 +26,5 @@ jobs:
           BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
           GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
           DELAI_JOURS: ${{ inputs.delai_jours || '30' }}
+          SOUSGENRE: '0'   # le classement des sous-genres est fait chaque nuit par la tâche Claude
         run: python enrichir_internet.py
