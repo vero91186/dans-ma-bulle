@@ -338,7 +338,7 @@ for c in calibre:
              'isbn': b.get('isbn') or c['isbn'], 'pubdate': b.get('pubdate') or c['pubdate'], 'rating': b.get('rating') or c['rating'],
              'tags': tags_avec_formats(c['tl'], c['fm']),
              'pages': b.get('pages') or pages_du_livre(c),
-             'kind': genre_depuis_tags(c['tl']),
+             'kind': genre_depuis_tags(c['tl']) or b.get('kind'),   # étiquette Calibre si elle existe, sinon le genre choisi sur le site
              'extra': {k: v for k, v in dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'}), **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})).items() if k != 'removed'}}
     if c['publisher'] and not b.get('publisher'): ligne['extra'] = avec_src(ligne['extra'], publisher='Calibre')
     if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'isbn', 'pubdate', 'rating', 'tags', 'kind', 'extra', 'pages')):

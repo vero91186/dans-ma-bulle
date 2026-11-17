@@ -1007,6 +1007,32 @@ async function infosByTitle(b) {
   }
   return await bnfByTitle(b, base);   // Google n'a rien de fiable pour ce tome (fréquent pour les mangas) : on interroge la BnF
 }
+/* Résumé d'une série par Wikipédia en français (synopsis) : Google n'a presque rien pour les mangas français */
+const wikiCache = new Map();
+async function wikiSummary(nom) {
+  const nn = norm(nom); if (nn.length < 3) return null;
+  if (wikiCache.has(nn)) return wikiCache.get(nn);
+  const api = p => fetch('https://fr.wikipedia.org/w/api.php?format=json&origin=*&' + new URLSearchParams(p)).then(r => r.json());
+  const OK = /manga|bande dessin|comics|manhwa|manhua|webtoon|light novel|roman graphique|album|roman/i;
+  let res = null;
+  for (const suf of [' manga', ' bande dessinée']) {
+    let o; try { o = await api({ action: 'query', generator: 'search', gsrsearch: nom + suf, gsrlimit: 4, prop: 'description', gsrnamespace: 0 }); } catch (e) { continue; }
+    const pages = Object.values(o.query?.pages || {}).sort((a, c) => (a.index || 99) - (c.index || 99));
+    for (const p of pages) {
+      const titre = norm((p.title || '').replace(/\s*\([^)]*\)\s*$/, ''));
+      if (titre !== nn && !titre.startsWith(nn + ' ')) continue;
+      if (!OK.test((p.description || '') + ' ' + (p.title || ''))) continue;
+      let x; try { x = await api({ action: 'query', prop: 'extracts', explaintext: 1, exsectionformat: 'wiki', pageids: p.pageid }); } catch (e) { continue; }
+      const txt = x.query?.pages?.[p.pageid]?.extract || '';
+      const m = txt.match(/==\s*(Synopsis|Résumé|Histoire|Intrigue|Trame|Présentation)[^=\n]*==\s*([\s\S]*?)(?=\n==[^=])/i);
+      const cut = (t, max) => { t = t.replace(/\[\d+\]/g, '').replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim(); if (t.length <= max) return t; const c = t.slice(0, max), k = Math.max(c.lastIndexOf('. '), c.lastIndexOf('! '), c.lastIndexOf('? ')); return k > 300 ? c.slice(0, k + 1) : c.replace(/\s+\S*$/, '') + '…'; };
+      if (m && m[2].trim().length > 120) { res = cut(m[2], 900); break; }
+      const intro = txt.split('\n==')[0].trim(); if (intro.length > 150) { res = cut(intro, 600); break; }
+    }
+    if (res) break;
+  }
+  wikiCache.set(nn, res); return res;
+}
 /* ---------- Compléter à la carte : un livre, une série, une sélection ---------- */
 async function fillBook(b) {
   const snap = () => JSON.stringify([b.cover, b.authors, b.pages, b.publisher, b.pubdate, b.summary]), before = snap();
@@ -1031,6 +1057,7 @@ async function fillBook(b) {
   }
   if (b.isbn && !b.cover) { try { const r = await lookupISBN(b.isbn); if (r) { if (r.cover) b.cover = r.cover; if (!b.summary && r.summary) b.summary = r.summary; } } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; } }
   if (!b.cover) { try { const c = await coverByTitle(b); if (c) b.cover = c; } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; } }
+  if (!b.summary) { try { const sr = seriesById(b.seriesId), base = sr ? sr.name : b.title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim(); const w = base ? await wikiSummary(base) : null; if (w) b.summary = w; } catch (e) {} }
   b.enrichedAt = Date.now(); b.covTried = Date.now();
   return snap() !== before;
 }
@@ -1326,7 +1353,7 @@ function openFiche(id) {
         <label class="valrow"><input type="checkbox" id="f-one" ${isOne(b) ? 'checked' : ''}> <b>📕 One-shot</b> <span class="mut">Volume unique : pas de série ni de tome à classer.</span></label>
         <div id="f-sumbox" hidden><textarea data-f="summary" rows="6" placeholder="Résumé">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button><div id="sum-res"></div></div>
         ${row('Titre', inp('title', b.title))}
-        ${row('Genre', `<select data-f="kind" ${b.calibreId ? 'disabled title="Défini dans Calibre (étiquette Manga, BD, Comics ou Roman)"' : ''}><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
+        ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
         ${row('Format', inp('x.format', x.format || '', 'Broché, poche, ebook…', 'list="dl-format"') + `<datalist id="dl-format">${FORMATS.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}
         ${row('Édition', ex('edition', 'Collector, nouvelle édition…'))}
         ${row('Publication', inp('pubdate', b.pubdate, '2025-07-02'))}
@@ -1358,6 +1385,10 @@ function openFiche(id) {
     else if (k === 'series') { const sr2 = v ? getOrCreateSeries(v) : null; b.seriesId = sr2?.id || null; }
     else if (k === 'tome' || k === 'pages' || k === 'page') b[k] = +v || null;
     else b[k] = v;
+    if (k === 'kind' && v && b.seriesId) {   // même genre pour les autres tomes de la série qui n'en ont pas
+      const autres = state.books.filter(x => x.id !== b.id && x.seriesId === b.seriesId && !x.kind);
+      if (autres.length && confirm(`Appliquer « ${KINDS[v] || v} » aux ${autres.length} autre(s) tome(s) de cette série sans genre ?`)) { autres.forEach(x => { x.kind = v; }); toast(`${autres.length} tome(s) mis à jour`); }
+    }
     save();
     if (['title', 'loan', 'x.borrowedFrom', 'startDate', 'endDate', 'cover', 'series'].includes(k)) { const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; }
   });
@@ -1505,7 +1536,7 @@ function editBookDialog(b) {
   open(`<h2 style="margin-top:0">${isNew ? 'Nouveau livre' : 'Modifier'}</h2>
   ${dup ? `<div class="alert">⚠ Déjà dans ta bibliothèque : « ${esc(dup.title)} ».</div>` : ''}
   <label>Titre</label><input id="f-title" value="${esc(b.title)}">
-  <label>Type</label><select id="f-kind" ${b.calibreId ? 'disabled title="Défini dans Calibre"' : ''}><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+  <label>Type</label><select id="f-kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
   <label>Auteur(s)</label><input id="f-auth" value="${esc(b.authors)}">
   <div class="row"><div><label>Série</label><input id="f-ser" list="sl" value="${esc(s?.name || '')}"><datalist id="sl">${state.series.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist></div><div style="flex:.5"><label>Tome n°</label><input id="f-tome" type="number" min="1" value="${b.tome || ''}"></div></div>
   <div class="row"><div><label>Statut</label><select id="f-st">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${b.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><input id="f-rt" type="hidden" value="${b.rating || ''}"></div>

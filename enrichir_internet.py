@@ -184,3 +184,71 @@ if cfg.get('internet', True):
     print('Internet : %d fiche(s) traitée(s), %d information(s) ajoutée(s).%s' % (fait, gagnes, ' Google Books était limité : ajoute google_books_key dans sync_config.json.' if gdown[0] else ''))
     if n_cibles > MAX: print('Il en reste %d à chercher : relance la synchro pour continuer (ou monte max_internet_par_passage).' % (n_cibles - MAX))
     else: print('Rien d’autre à chercher pour le moment (les fiches déjà cherchées ne sont revérifiées qu’après %d jour(s) : réglage delai_internet_jours)' % DELAI + '.')
+
+
+# ---------- Résumés par série via Wikipédia en français (synopsis) : Google n'a presque rien pour les mangas français ----------
+# Un seul résumé de série est cherché, puis appliqué aux tomes de la série qui n'ont pas de résumé. Source notée « Wikipédia ».
+if cfg.get('internet', True) and os.environ.get('WIKIPEDIA', '1') != '0':
+    import time as _tw
+    MAX_WP = int(os.environ.get('MAX_WIKIPEDIA', '400') or 400)
+    UA = {'User-Agent': 'DansMaBulle/1.0 (bibliotheque personnelle; https://github.com/vero91186/dans-ma-bulle)'}
+    TYPE_OK = re.compile(r'manga|bande dessin|comics|manhwa|manhua|webtoon|light novel|roman graphique|s[ée]rie (de )?(bd|b\.d)|album|s[ée]rie d.?animation|roman', re.I)
+    def wp_get(params):
+        u = 'https://fr.wikipedia.org/w/api.php?format=json&' + urllib.parse.urlencode(params)
+        with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=30) as r:
+            return json.loads(r.read().decode('utf-8'))
+    def nettoyer_synopsis(txt, maxi=900):
+        t = re.sub(r'\[\d+\]', '', txt or ''); t = re.sub(r'\s*\n\s*', ' ', t); t = re.sub(r'\s+', ' ', t).strip()
+        if len(t) <= maxi: return t
+        cut = t[:maxi]; k = max(cut.rfind('. '), cut.rfind('! '), cut.rfind('? '))
+        return (cut[:k + 1] if k > 300 else cut.rsplit(' ', 1)[0] + '…')
+    def resume_wikipedia(nom):
+        nn = norm(nom)
+        if len(nn) < 3: return None
+        for suffixe in (' manga', ' bande dessinée'):
+            try:
+                o = wp_get({'action': 'query', 'generator': 'search', 'gsrsearch': nom + suffixe, 'gsrlimit': 4, 'prop': 'description', 'gsrnamespace': 0})
+            except Exception: continue
+            pages = sorted((o.get('query') or {}).get('pages', {}).values(), key=lambda p: p.get('index', 99))
+            for p in pages:
+                titre = re.sub(r'\s*\([^)]*\)\s*$', '', p.get('title', ''))
+                if norm(titre) != nn and not norm(titre).startswith(nn + ' '): continue          # le titre de la page doit être la série
+                if not TYPE_OK.search((p.get('description') or '') + ' ' + p.get('title', '')): continue   # et c'est bien une œuvre (manga, BD, roman…)
+                try:
+                    x = wp_get({'action': 'query', 'prop': 'extracts', 'explaintext': 1, 'exsectionformat': 'wiki', 'pageids': p['pageid']})
+                    texte = ((x.get('query') or {}).get('pages', {}).get(str(p['pageid'])) or {}).get('extract', '')
+                except Exception: continue
+                m = re.search(r'==\s*(Synopsis|Résumé|Histoire|Intrigue|Trame|Présentation)[^=\n]*==\s*([\s\S]*?)(?=\n==[^=])', texte, re.I)
+                if m and len(m.group(2).strip()) > 120: return nettoyer_synopsis(m.group(2))
+                intro = texte.split('\n==')[0].strip()
+                if len(intro) > 150: return nettoyer_synopsis(intro, 600)
+        return None
+    try:
+        noms = {s['id']: s['name'] for s in lire('ml_series', 'id,name')}
+        livres = lire('ml_books', 'id,series_id,summary,extra')
+        auj = _dtm.date.today(); limite = (auj - _dtm.timedelta(days=60)).isoformat()
+        par_serie_wp = {}
+        for b in livres:
+            if (b.get('summary') or '').strip() or (b.get('extra') or {}).get('removed') or not b.get('series_id') or b['series_id'] not in noms: continue
+            par_serie_wp.setdefault(b['series_id'], []).append(b)
+        # séries dont aucun tome n'a été cherché sur Wikipédia depuis 60 jours
+        a_chercher = [sid for sid, bl in par_serie_wp.items() if all((b.get('extra') or {}).get('wp', '') < limite for b in bl)]
+        print('Wikipédia : %d série(s) sans résumé à chercher (jusqu’à %d ce passage).' % (len(a_chercher), MAX_WP))
+        a_chercher = a_chercher[:MAX_WP]
+        def chercher_wp(sid):
+            r = resume_wikipedia(noms[sid]); _tw.sleep(0.4); return sid, r
+        lot, trouves, traites = [], 0, 0
+        with concurrent.futures.ThreadPoolExecutor(3) as ex:
+            for sid, texte in ex.map(chercher_wp, a_chercher):
+                traites += 1
+                for b in par_serie_wp[sid]:
+                    e = dict(b.get('extra') or {}, wp=auj.isoformat())
+                    l = {'id': b['id'], 'extra': e}
+                    if texte: l['summary'] = texte; l['extra'] = avec_src(e, summary='Wikipédia')
+                    lot.append(l)
+                trouves += 1 if texte else 0
+                if len(lot) >= 200: envoyer('ml_books', [dict(x, **({} if 'summary' in x else {'summary': ''})) for x in lot], upsert=True); lot = []
+        if lot: envoyer('ml_books', [dict(x, **({} if 'summary' in x else {'summary': ''})) for x in lot], upsert=True)
+        print('Wikipédia : %d série(s) cherchée(s), %d résumé(s) trouvé(s).' % (traites, trouves))
+    except SystemExit as e:
+        print('Wikipédia : arrêt (%s)' % str(e)[:160])
