@@ -319,18 +319,6 @@ function detectKinds() {
 
 /* ---------- Vues ---------- */
 let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date().getFullYear();
-/* État de gestion d'un livre : relié à Calibre ? fiche complète ? ok = tout est là ; part = relié mais incomplet ; site = pas relié à Calibre */
-function fichManque(b) {
-  const m = []; if (!coverOf(b)) m.push('couverture'); if (!b.authors) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!b.summary) m.push('résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.isbn) m.push('ISBN'); if (!b.kind) m.push('type');
-  return m;
-}
-function syncEtat(b) { if (!b.calibreId) return { k: 'site', t: 'Pas relié à Calibre (fiche créée sur le site)', c: '✎' }; const m = fichManque(b); return m.length ? { k: 'part', t: 'Relié à Calibre, fiche incomplète : manque ' + m.join(', '), c: '!' } : { k: 'ok', t: 'Relié à Calibre, fiche complète', c: '✓' }; }
-const syncMark = b => { const e = syncEtat(b); return `<span class="sm ${e.k}" title="${esc(e.t)}" aria-label="${esc(e.t)}">${e.c}</span>`; };
-function syncLegend(list) {
-  const n = { ok: 0, part: 0, site: 0 }; list.forEach(b => n[syncEtat(b).k]++);
-  return `<div class="synleg"><span class="sm ok">✓</span> Calibre + complet <b>${n.ok}</b><span class="sm part">!</span> Calibre, incomplet <b>${n.part}</b><span class="sm site">✎</span> Site seulement <b>${n.site}</b></div>`;
-}
-
 /* Rattrapage : une lecture faite dans le lecteur avant que le nombre de pages soit connu n'avait pas mis à jour « page » ni les séances.
    On déduit la page depuis la position enregistrée (extra.rd.p) et on crée la séance manquante. Idempotent. */
 function rattraperPages() {
@@ -416,16 +404,15 @@ function vLibrary() {
   if (groupBy !== 'serie') groups.sort((a, b) => (/^Sans /.test(a.name) - /^Sans /.test(b.name)) || (groupBy === 'annee' ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name, 'fr')));
   let shownGroups = [], cnt = 0;
   for (const g of groups) { if (cnt >= limit) break; shownGroups.push(g); cnt += g.books.length; }
-  const tile = b => `<div class="t2" data-id="${b.id}">${syncMark(b)}<div class="cv2" data-open style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}">${coverOf(b) ? '' : esc(b.title)}</div>${b.tome ? `<span class="tn">T${b.tome}</span>` : isOne(b) ? '<span class="tn os">One-shot</span>' : ''}${dups.has(b.id) ? '<span class="tn dp">doublon</span>' : ''}<button class="stb ${b.status}" data-act="read" title="Marquer lu / non lu">${b.status === 'read' ? 'Lu' : '−'}</button><div class="tr"><button class="fv ${b.fav ? 'on' : ''}" data-act="fav" title="Favori">♥</button></div></div>`;
+  const tile = b => `<div class="t2" data-id="${b.id}"><div class="cv2" data-open style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}">${coverOf(b) ? '' : esc(b.title)}</div>${b.tome ? `<span class="tn">T${b.tome}</span>` : isOne(b) ? '<span class="tn os">One-shot</span>' : ''}${dups.has(b.id) ? '<span class="tn dp">doublon</span>' : ''}<button class="stb ${b.status}" data-act="read" title="Marquer lu / non lu">${b.status === 'read' ? 'Lu' : '−'}</button><div class="tr"><button class="fv ${b.fav ? 'on' : ''}" data-act="fav" title="Favori">♥</button></div></div>`;
   const seriesBody = `<div id="sb">${shownGroups.map(g => `<section class="grp" data-grp="${g.letter}"><h3>${esc(g.name)}</h3><div class="gb">${g.books.map(tile).join('')}</div></section>`).join('')}</div>
     <div id="az">${[...new Set(groups.map(g => g.letter))].map(l => `<a href="#" data-az="${l}">${l}</a>`).join('')}</div>`;
   const shownCount = layout === 'series' ? cnt : limit;
   const body = layout === 'series' ? seriesBody : layout === 'table'
     ? `<table class="tbl"><thead><tr><th></th><th>Titre</th><th>Auteur</th><th>Série</th><th>T.</th><th>Statut</th></tr></thead><tbody>${shown.map(b => `<tr data-id="${b.id}"><td>${coverOf(b) ? `<img class="mini" src="${esc(coverOf(b))}" alt="" loading="lazy">` : ''}</td><td>${esc(b.title)}${b.pubdate ? ` <span class="mut">(${esc(b.pubdate.slice(0, 4))})</span>` : ''}${b.kind ? ` <span class="chip">${KINDS[b.kind] || ''}</span>` : ''}${dups.has(b.id) ? ' <span class="chip miss">doublon</span>' : ''}</td><td>${esc(authorsText(b))}</td><td>${esc(sname(b.seriesId))}</td><td>${b.tome || ''}</td><td>${STATUS[b.status] || ''}</td></tr>`).join('')}</tbody></table>`
-    : `<div class="grid">${shown.map(b => `<div class="book" data-id="${b.id}">${b.tome ? `<span class="badge ${b.status === 'read' ? 'read' : ''}">T${b.tome}</span>` : ''}${dups.has(b.id) ? '<span class="badge dup">doublon</span>' : ''}${syncMark(b)}${cover(b)}<div class="t">${esc(b.title)}${b.seriesId ? `<div class="mut">${esc(sname(b.seriesId))}</div>` : ''}</div></div>`).join('')}</div>`;
+    : `<div class="grid">${shown.map(b => `<div class="book" data-id="${b.id}">${b.tome ? `<span class="badge ${b.status === 'read' ? 'read' : ''}">T${b.tome}</span>` : ''}${dups.has(b.id) ? '<span class="badge dup">doublon</span>' : ''}${cover(b)}<div class="t">${esc(b.title)}${b.seriesId ? `<div class="mut">${esc(sname(b.seriesId))}</div>` : ''}</div></div>`).join('')}</div>`;
   view.innerHTML = `
     <div class="card"><b>Objectif ${yr}</b> : ${readY} / ${state.goal.target} livres lus<div class="bar"><i style="width:${pct}%"></i></div></div>
-    ${syncLegend(state.books.filter(b => b.status !== 'wish' && !isHidden(b)))}
     ${dups.size ? `<div class="alert">⚠ ${dups.size} livres en doublon. <a href="#" id="gotodup"><b>Les comparer et trancher →</b></a></div>` : ''}
     <div class="row"><button class="ghost ${filterOpen ? 'on' : ''}" id="fbtn" style="flex:0;white-space:nowrap">⚲ Filtrer${nActive() ? ' (' + nActive() + ')' : ''}</button>
       <input id="q" placeholder="Rechercher une série, un titre, un auteur…" value="${esc(query)}" style="flex:3">
@@ -1395,7 +1382,7 @@ function openFiche(id) {
         ${row('ISBN', inp('isbn', b.isbn) + '<button type="button" class="ghost" id="f-isbn-find" title="Chercher l’ISBN">🔍</button>')}
         <div id="isbn-res"></div>
         ${row('Étiquettes', inp('tags', b.tags))}
-        <div class="mut" style="text-align:center;font-size:.75rem;margin-top:6px">${syncMark(b)} ${esc(syncEtat(b).t)}<br>Sources : Calibre, BnF, Google Books, Open Library${b.calibreId ? ` · <b>Numéro Calibre : ${b.calibreId}</b> (dans Calibre, cherche <code>id:${b.calibreId}</code>)` : ' · pas encore relié à Calibre'}</div>
+        <div class="mut" style="text-align:center;font-size:.75rem;margin-top:6px">Sources : BnF, Google Books, Open Library, Wikipédia${b.calibreId ? ` · Numéro Calibre : ${b.calibreId}` : ''}</div>
       </div>
       <div class="fcard"><div class="fch">👤 AUTEUR <span class="fa"><button class="ghost" id="f-bib" title="Tout ce qu'il a écrit : cocher ce que tu as, wishlist pour le reste">📚 Bibliographie</button><button class="ghost" id="f-books">Voir ses livres ›</button></span></div>
         ${row('Auteur(s)', inp('authors', b.authors))}
