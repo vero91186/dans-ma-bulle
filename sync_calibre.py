@@ -12,6 +12,14 @@ cfg_path = os.path.join(HERE, 'sync_config.json')
 if not os.path.isfile(cfg_path):
     sys.exit('sync_config.json introuvable dans ' + HERE + ' (copie sync_config.exemple.json et remplis-le).')
 cfg = json.load(open(cfg_path, encoding='utf-8-sig'))
+# Réglages sans mot de passe, modifiables depuis GitHub (fichier sync_options.json du dépôt, servi par le site) : ils passent avant ceux de sync_config.json
+try:
+    _opt = json.loads(urllib.request.urlopen(urllib.request.Request('https://dans-ma-bulle-lime.vercel.app/sync_options.json', headers={'Cache-Control': 'no-cache'}), timeout=15).read().decode('utf-8-sig'))
+    for _k in ('vers_calibre', 'max_ecritures_calibre', 'couvertures', 'internet'):
+        if _k in _opt: cfg[_k] = _opt[_k]
+    print('Réglages lus depuis GitHub : vers_calibre =', cfg.get('vers_calibre', 'apercu'))
+except Exception as _e:
+    print('Réglages en ligne indisponibles, ceux de sync_config.json sont utilisés.')
 URL = cfg['supabase_url'].rstrip('/'); KEY = cfg['anon_key']
 src = cfg.get('calibre_metadata', r'Y:\metadata.db')
 if os.path.isdir(src):
