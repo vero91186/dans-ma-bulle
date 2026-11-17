@@ -348,11 +348,9 @@ if cfg.get('internet', True) and os.environ.get('SOUSGENRE', '1') != '0':
                    'economie': r'entreprises?|economi|investissement|finance|gestion',
                    'politique': r'gouvernement|election|democratie|politique|societe'}
         def deviner_resume(txt):
-            t = ' ' + norm(txt) + ' '; best, n = '', 1
-            for k, rx in INDICES.items():
-                c = len(re.findall(rx, t))
-                if c > n: best, n = k, c
-            return best
+            t = ' ' + norm(txt) + ' '
+            sc = sorted(((len(re.findall(rx, t)), k) for k, rx in INDICES.items()), reverse=True)
+            return sc[0][1] if sc[0][0] >= 2 and sc[0][0] > (sc[1][0] if len(sc) > 1 else 0) else ''   # au moins 2 indices ET strictement plus que le suivant
         def sujets_bnf(isbn):
             try:
                 u = 'https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=dublincore&maximumRecords=1&query=' + urllib.parse.quote('bib.isbn any "%s"' % isbn)
