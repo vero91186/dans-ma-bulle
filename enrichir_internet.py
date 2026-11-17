@@ -339,7 +339,14 @@ if cfg.get('internet', True) and os.environ.get('SOUSGENRE', '1') != '0':
             return ''
         INDICES = {'policier': r'enquete|meurtre|assassin|detective|commissaire|tueur|crime|cadavre|police|disparition|suspect', 'fantasy': r'magie|magique|sorcier|sorciere|dragon|royaume|elfe|prophetie|epee|demon|vampire|sortil',
                    'sf': r'vaisseau|galaxie|planete|robot|intelligence artificielle|extraterrestre|cyber|androide', 'romance': r'amour|desir|passion|seduction|sexe|couple|coeur|amants?|attirance|romance',
-                   'historique': r'xviie|xviiie|xixe|moyen age|seconde guerre|premiere guerre|revolution francaise', 'jeunesse': r'collegien|lycee|adolescent|ecole de magie'}
+                   'historique': r'xviie|xviiie|xixe|moyen age|seconde guerre|premiere guerre|revolution francaise', 'jeunesse': r'collegien|lycee|adolescent|ecole de magie',
+                   'biographie': r"biograph|autobiograph|memoires|temoignage|souvenirs d|portrait de|la vie d[e' ]|destin de|ce livre raconte",
+                   'histoire': r"monarchie|regne|dynastie|empire|republique|historien|siecle|l'histoire|l histoire",
+                   'sciences': r'scientifique|chercheurs?|decouverte|physique|biologie|cerveau|evolution|climat|especes?',
+                   'cuisine': r'recettes?|cuisine|ingredients|gastronom',
+                   'sante': r'maladie|medecin|therapie|symptome|patients?|sante',
+                   'economie': r'entreprises?|economi|investissement|finance|gestion',
+                   'politique': r'gouvernement|election|democratie|politique|societe'}
         def deviner_resume(txt):
             t = ' ' + norm(txt) + ' '; best, n = '', 1
             for k, rx in INDICES.items():

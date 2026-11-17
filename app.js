@@ -293,7 +293,14 @@ function guessSubResume(txt) {
   const t = ' ' + String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') + ' ';
   const SC = { policier: /enquete|meurtre|assassin|detective|commissaire|tueur|crime|cadavre|police|disparition|suspect/g, fantasy: /magie|magique|sorcier|sorciere|dragon|royaume|elfe|prophetie|epee|demon|vampire|loup-garou|fae\b|sortil/g,
     sf: /vaisseau|galaxie|planete|robot|intelligence artificielle|futur lointain|extraterrestre|cyber|androide|colonie spatiale/g, romance: /amour|desir|passion|seduction|sexe|couple|coeur|amants?|attirance|romance/g,
-    historique: /xviie|xviiie|xixe|moyen age|seconde guerre|premiere guerre|\b1[0-9]{3}\b|royaume de france|revolution francaise/g, jeunesse: /collegien|lycee|adolescent|ado\b|ecole de magie/g };
+    historique: /xviie|xviiie|xixe|moyen age|seconde guerre|premiere guerre|\b1[0-9]{3}\b|royaume de france|revolution francaise/g, jeunesse: /collegien|lycee|adolescent|ado\b|ecole de magie/g,
+    biographie: /biograph|autobiograph|memoires|temoignage|souvenirs d|portrait de|la vie d[e' ]|destin de|ce livre raconte/g,
+    histoire: /monarchie|regne|dynastie|empire|republique|historien|siecle|l'histoire|l histoire/g,
+    sciences: /scientifique|chercheurs?|decouverte|physique|biologie|cerveau|evolution|climat|especes?/g,
+    cuisine: /recettes?|cuisine|ingredients|gastronom/g,
+    sante: /maladie|medecin|therapie|symptome|patients?|sante/g,
+    economie: /entreprises?|economi|investissement|finance|gestion/g,
+    politique: /gouvernement|election|democratie|politique|societe/g };
   let best = '', n = 1; for (const [k, re] of Object.entries(SC)) { const c = (t.match(re) || []).length; if (c > n) { n = c; best = k; } }
   return best;   // seulement s'il y a au moins 2 indices
 }
