@@ -271,41 +271,63 @@ if cfg.get('internet', True) and os.environ.get('WIKIPEDIA', '1') != '0':
         print('Wikipédia : arrêt (%s)' % str(e)[:160])
 
 
-# ---------- Sous-genre des romans : catégories de Google Books (fantasy, policier, SF…) ----------
-if cfg.get('internet', True) and os.environ.get('SOUSGENRE', '1') != '0' and not gdown[0]:
+# ---------- Sous-genre des romans : Google Books (catégories), BnF (sujets, sans quota), puis résumé ----------
+if cfg.get('internet', True) and os.environ.get('SOUSGENRE', '1') != '0':
     try:
-        import time as _tw
-        MAX_SG = int(os.environ.get('MAX_SOUSGENRE', '300') or 300)
+        import time as _tw, xml.etree.ElementTree as _ET
+        MAX_SG = int(os.environ.get('MAX_SOUSGENRE', '600') or 600)
         def deviner_sub(txt):
             t = ' ' + norm(txt) + ' '
             for sub, motifs in (('fantasy', ('fantasy', 'fantastique', 'paranormal')), ('sf', ('science fiction', ' sf ', 'dystop', 'cyberpunk')),
-                                ('policier', ('thriller', 'suspense', 'mystery', 'detective', 'policier', 'crime', ' noir ')), ('romance', ('romance', 'love stor', 'sentimental')),
-                                ('jeunesse', ('juvenile', 'young adult', 'jeunesse', 'children', 'enfant')), ('historique', ('historical', 'roman historique')),
+                                ('policier', ('thriller', 'suspense', 'mystery', 'detective', 'policier', 'crime', ' noir ')), ('romance', ('romance', 'love stor', 'sentimental', 'roman d amour', 'romans d amour')),
+                                ('jeunesse', ('juvenile', 'young adult', 'jeunesse', 'children', 'enfant')), ('historique', ('historical', 'roman historique', 'romans historiques')),
                                 ('classique', ('classique', 'classics', ' classic ')), ('essai', ('biograph', 'essai', 'essay', 'histoire de', 'history', 'self help', 'science nature', 'document'))):
                 if any(m in t for m in motifs): return sub
             return ''
+        INDICES = {'policier': r'enquete|meurtre|assassin|detective|commissaire|tueur|crime|cadavre|police|disparition|suspect', 'fantasy': r'magie|magique|sorcier|sorciere|dragon|royaume|elfe|prophetie|epee|demon|vampire|sortil',
+                   'sf': r'vaisseau|galaxie|planete|robot|intelligence artificielle|extraterrestre|cyber|androide', 'romance': r'amour|desir|passion|seduction|sexe|couple|coeur|amants?|attirance|romance',
+                   'historique': r'xviie|xviiie|xixe|moyen age|seconde guerre|premiere guerre|revolution francaise', 'jeunesse': r'collegien|lycee|adolescent|ecole de magie'}
+        def deviner_resume(txt):
+            t = ' ' + norm(txt) + ' '; best, n = '', 1
+            for k, rx in INDICES.items():
+                c = len(re.findall(rx, t))
+                if c > n: best, n = k, c
+            return best
+        def sujets_bnf(isbn):
+            try:
+                u = 'https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=dublincore&maximumRecords=1&query=' + urllib.parse.quote('bib.isbn any "%s"' % isbn)
+                x = web(u, brut=True)
+                if not x: return ''
+                racine = _ET.fromstring(x); DC = '{http://purl.org/dc/elements/1.1/}'
+                return ' / '.join((e.text or '').strip() for e in racine.iter() if e.tag in (DC + 'subject', DC + 'type') and e.text)
+            except Exception: return ''
         auj = _dtm.date.today(); limite_sg = (auj - _dtm.timedelta(days=60)).isoformat()
-        etat_sg = lire('ml_books', 'id,title,authors,isbn,kind,tags,extra')
+        etat_sg = lire('ml_books', 'id,title,authors,isbn,kind,tags,summary,extra')
         cibles = [b for b in etat_sg if b.get('kind') == 'roman' and not (b.get('extra') or {}).get('sub') and (b.get('extra') or {}).get('subtry', '') < limite_sg][:MAX_SG]
-        lot, trouves, traites, erreurs = [], 0, 0, 0
+        lot, trouves, traites, erreurs, google_ok = [], 0, 0, 0, not gdown[0]
         for b in cibles:
-            isbn = re.sub(r'[^0-9Xx]', '', b.get('isbn') or '')
-            if isbn: q = 'isbn:' + isbn
-            else:
-                if not b.get('title'): continue
-                q = 'intitle:"%s"' % b['title'].replace('"', '') + (' inauthor:"%s"' % b['authors'].split(',')[0].strip().replace('"', '') if b.get('authors') else '')
-            j = web('https://www.googleapis.com/books/v1/volumes?maxResults=3&q=%s%s' % (urllib.parse.quote(q), '&key=' + GKEY if GKEY else ''))
-            if j is None or 'error' in j:
-                erreurs += 1
-                if erreurs >= 8: print('Sous-genre : Google limité, arrêt (reprise au prochain passage).'); break
-                continue
-            erreurs = 0
-            cats = ' '.join(' / '.join((it.get('volumeInfo') or {}).get('categories') or []) for it in (j.get('items') or [])[:2] if not isbn and norm(b['title']) in norm((it.get('volumeInfo') or {}).get('title')) or isbn)
+            isbn = re.sub(r'[^0-9Xx]', '', b.get('isbn') or ''); cats = ''
+            if google_ok:
+                if isbn: q = 'isbn:' + isbn
+                elif b.get('title'): q = 'intitle:"%s"' % b['title'].replace('"', '') + (' inauthor:"%s"' % b['authors'].split(',')[0].strip().replace('"', '') if b.get('authors') else '')
+                else: q = ''
+                if q:
+                    j = web('https://www.googleapis.com/books/v1/volumes?maxResults=3&q=%s%s' % (urllib.parse.quote(q), '&key=' + GKEY if GKEY else ''))
+                    if j is None or 'error' in j:
+                        erreurs += 1
+                        if erreurs >= 8: google_ok = False; print('Sous-genre : Google limité, on continue avec la BnF et les résumés.')
+                    else:
+                        erreurs = 0
+                        cats = ' '.join(' / '.join((it.get('volumeInfo') or {}).get('categories') or []) for it in (j.get('items') or [])[:2] if isbn or norm(b['title']) in norm((it.get('volumeInfo') or {}).get('title')))
+                    _tw.sleep(0.25)
             g = deviner_sub(cats + ' ' + (b.get('tags') or ''))
+            if not g and isbn:
+                g = deviner_sub(sujets_bnf(isbn)); _tw.sleep(0.3)
+            if not g: g = deviner_resume((b.get('summary') or '') + ' ' + (b.get('title') or ''))
             e = dict(b.get('extra') or {}, subtry=auj.isoformat())
             if g: e['sub'] = g; trouves += 1
             lot.append({'id': b['id'], 'extra': e}); traites += 1
-            _tw.sleep(0.25)
+            if len(lot) >= 200: envoyer('ml_books', lot, upsert=True); lot = []
         if lot: envoyer('ml_books', lot, upsert=True)
         print('Sous-genre des romans : %d roman(s) cherché(s), %d sous-genre(s) trouvé(s).' % (traites, trouves))
     except SystemExit as e:
