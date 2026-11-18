@@ -1011,8 +1011,8 @@ async function enrichAll(el) {
     if (r) {
       if (r.categories) cats += ' ' + r.categories;
       if (!b.cover && r.cover) b.cover = r.cover; if (r.authors && !autInc(r.authors)) b.authors = r.authors;
-      if (!b.pages && r.pages) b.pages = +r.pages; if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (!b.summary && r.summary) b.summary = r.summary;
-      if (/^ISBN /.test(b.title) && r.title) b.title = r.title; n++;
+      if (!b.pages && r.pages) b.pages = +r.pages; if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (r.summary) b.summary = r.summary;
+      if (r.title && (/^ISBN /.test(b.title) || b.kind === 'roman')) b.title = r.title; n++;
     }
     b.enrichedAt = Date.now();
     if (i % 20 === 19) save();
@@ -1128,7 +1128,7 @@ async function infosByTitle(b) {
     const v = it.volumeInfo || {}, t = norm((v.title || '') + ' ' + (v.subtitle || ''));
     if (!t.includes(nb) || (tomeRe && !tomeRe.test(t)) || (special.test(t) && !special.test(nb))) continue;
     const ids = (v.industryIdentifiers || []).filter(i => /ISBN/.test(i.type)).map(i => isbnNorm(i.identifier)).filter(isbn13ok);
-    return { categories: (v.categories || []).join(' / '), isbn: ids.find(x => /^(9782|97910)/.test(x)) || '', cover: (v.imageLinks?.thumbnail || '').replace('http://', 'https://').replace('&edge=curl', ''),
+    return { title: v.title || '', categories: (v.categories || []).join(' / '), isbn: ids.find(x => /^(9782|97910)/.test(x)) || '', cover: (v.imageLinks?.thumbnail || '').replace('http://', 'https://').replace('&edge=curl', ''),
       summary: (v.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), pages: v.pageCount || 0, publisher: v.publisher || '', date: (v.publishedDate || '').slice(0, 10), authors: (v.authors || []).join(', ') };
   }
   return await bnfByTitle(b, base);   // Google n'a rien de fiable pour ce tome (fréquent pour les mangas) : on interroge la BnF
@@ -1175,17 +1175,17 @@ async function fillBook(b) {
     const r = await lookupISBN(b.isbn);
     if (r) {
       if (!b.cover && r.cover) b.cover = r.cover; if (r.authors && !autInc(r.authors)) b.authors = r.authors; if (!b.pages && r.pages) b.pages = +r.pages;
-      if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (!b.summary && r.summary) b.summary = r.summary;
-      if (/^ISBN /.test(b.title) && r.title) b.title = r.title;
+      if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (r.summary) b.summary = r.summary;
+      if (r.title && (/^ISBN /.test(b.title) || b.kind === 'roman')) b.title = r.title;
     }
   }
   lastLimited = false;
-  if (b.title && (!b.isbn || !b.summary || !b.pages || !b.publisher || !b.pubdate)) {   // complète aussi par le titre (sans ISBN, ou ISBN qui n'a pas tout donné)
+  if (b.title) {   // complète aussi par le titre (sans ISBN, ou ISBN qui n'a pas tout donné)
     try {
       const r = await infosByTitle(b);
       if (r) {
         if (r.categories) cats += ' ' + r.categories;
-        if (!b.cover && r.cover) b.cover = r.cover; if (!b.summary && r.summary) b.summary = r.summary; if (!b.pages && r.pages) b.pages = +r.pages;
+        if (!b.cover && r.cover) b.cover = r.cover; if (r.summary) b.summary = r.summary; if (!b.pages && r.pages) b.pages = +r.pages;
         if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (r.authors && !autInc(r.authors)) b.authors = r.authors;
         if (!b.isbn && r.isbn && !state.books.some(x => x.id !== b.id && isbnNorm(x.isbn) === r.isbn)) b.isbn = r.isbn;
       }
