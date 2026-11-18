@@ -419,6 +419,25 @@ function detectKinds() {
 }
 
 /* ---------- Vues ---------- */
+/* Résumés : toujours en français. Texte non français → traduit (MyMemory, par morceaux) ; si la traduction échoue, le résumé n'est pas enregistré. */
+const _MF = new Set('le la les des une un est dans qui que sur pour avec par au aux du en et ne pas ce se sa son ses leur elle il ils sont mais ou où plus cette ces été être a à d l'.split(' '));
+const _ME = new Set('the and of to in is was with his her their who from that this they for as on by an are be at it its he she but not which has have had into he'.split(' '));
+function estFrancais(t) { const w = String(t).toLowerCase().match(/[a-zà-ÿ']+/g) || []; let f = 0, e = 0; for (const x of w) { const y = x.replace(/^[ld]'/, ''); if (_MF.has(x) || _MF.has(y)) f++; if (_ME.has(x)) e++; } return e <= f || w.length < 6; }
+async function enFrancais(t) {
+  t = String(t || '').replace(/\s+/g, ' ').trim(); if (!t || estFrancais(t)) return t;
+  const morceaux = t.match(/[^.!?]+[.!?]*\s*/g) || [t], out = []; let cur = '';
+  for (const p of morceaux) { if ((cur + p).length > 450 && cur) { out.push(cur); cur = p; } else cur += p; }
+  if (cur) out.push(cur);
+  const tr = [];
+  for (const c of out) {
+    try {
+      const j = await fetch('https://api.mymemory.translated.net/get?langpair=en|fr&q=' + encodeURIComponent(c.slice(0, 480))).then(r => r.json());
+      const v = j && j.responseData && j.responseData.translatedText; if (!v || /MYMEMORY WARNING|QUERY LENGTH/i.test(v)) return '';
+      tr.push(v);
+    } catch (e) { return ''; }
+  }
+  const res = tr.join(' ').replace(/\s+/g, ' ').trim(); return estFrancais(res) ? res : '';
+}
 let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date().getFullYear();
 /* Fiche complète : couverture, auteur, pages, résumé, date de parution, ISBN et genre renseignés */
 function fichManque(b) {
@@ -1011,7 +1030,7 @@ async function enrichAll(el) {
     if (r) {
       if (r.categories) cats += ' ' + r.categories;
       if (!b.cover && r.cover) b.cover = r.cover; if (r.authors && !autInc(r.authors)) b.authors = r.authors;
-      if (!b.pages && r.pages) b.pages = +r.pages; if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (r.summary) b.summary = r.summary;
+      if (!b.pages && r.pages) b.pages = +r.pages; if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (r.summary) { const fr = await enFrancais(r.summary); if (fr) b.summary = fr; }
       if (r.title && (/^ISBN /.test(b.title) || b.kind === 'roman')) b.title = r.title; n++;
     }
     b.enrichedAt = Date.now();
@@ -1175,7 +1194,7 @@ async function fillBook(b) {
     const r = await lookupISBN(b.isbn);
     if (r) {
       if (!b.cover && r.cover) b.cover = r.cover; if (r.authors && !autInc(r.authors)) b.authors = r.authors; if (!b.pages && r.pages) b.pages = +r.pages;
-      if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (r.summary) b.summary = r.summary;
+      if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (r.summary) { const fr = await enFrancais(r.summary); if (fr) b.summary = fr; }
       if (r.title && (/^ISBN /.test(b.title) || b.kind === 'roman')) b.title = r.title;
     }
   }
@@ -1185,14 +1204,14 @@ async function fillBook(b) {
       const r = await infosByTitle(b);
       if (r) {
         if (r.categories) cats += ' ' + r.categories;
-        if (!b.cover && r.cover) b.cover = r.cover; if (r.summary) b.summary = r.summary; if (!b.pages && r.pages) b.pages = +r.pages;
+        if (!b.cover && r.cover) b.cover = r.cover; if (r.summary) { const fr = await enFrancais(r.summary); if (fr) b.summary = fr; } if (!b.pages && r.pages) b.pages = +r.pages;
         if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (r.authors && !autInc(r.authors)) b.authors = r.authors;
         if (!b.isbn && r.isbn && !state.books.some(x => x.id !== b.id && isbnNorm(x.isbn) === r.isbn)) b.isbn = r.isbn;
       }
     } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; }
   }
   if (b.isbn && !b.cover) { try { const u = await coverByISBN(b.isbn); if (u) b.cover = u; } catch (e) {} }
-  if (b.isbn && !b.summary) { try { const t = await summaryByISBN(b.isbn); if (t) b.summary = t; } catch (e) {} }
+  if (b.isbn && !b.summary) { try { const t = await enFrancais(await summaryByISBN(b.isbn)); if (t) b.summary = t; } catch (e) {} }
   if (!b.cover) { try { const c = await coverByTitle(b); if (c) b.cover = c; } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; } }
   if (!b.summary) { try { const sr = seriesById(b.seriesId), base = sr ? sr.name : b.title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim(); const w = base ? await wikiSummary(base) : null; if (w) b.summary = w; } catch (e) {} }
   if (!b.kind && /^(pika|ki-?oon|crunchyroll|akata|kana|mangetsu|kurokawa|kaz[ée]|meian|doki-?doki|tonkam|taifu|nobi ?nobi|noeve|omak[ée]|isan)/i.test(b.publisher || '')) b.kind = 'manga';
