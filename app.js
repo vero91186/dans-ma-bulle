@@ -442,7 +442,7 @@ async function enFrancais(t) {
 let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date().getFullYear();
 /* Fiche complète : couverture, auteur, pages, résumé, date de parution, ISBN et genre renseignés */
 function fichManque(b) {
-  const m = []; if (!coverOf(b)) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!b.summary) m.push('résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.isbn) m.push('ISBN'); if (!b.kind) m.push('genre'); else if (b.kind === 'roman' && !(b.extra || {}).sub) m.push('sous-genre');
+  const m = []; if (!(b.cover || '').trim()) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!b.summary) m.push('résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.isbn) m.push('ISBN'); if (!b.kind) m.push('genre'); else if (b.kind === 'roman' && !(b.extra || {}).sub) m.push('sous-genre');
   return m;
 }
 const completeMark = b => fichManque(b).length ? '' : '<span class="sm ok" title="Fiche complète" aria-label="Fiche complète">✓</span>';
