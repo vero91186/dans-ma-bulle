@@ -347,18 +347,14 @@ for c in calibre:
     b = reliee(c)
     tags_new = tags_avec_formats(c['tl'], c['fm'])
     if b is None:
-        nouveaux.append({'id': uid(), 'calibre_id': c['cid'], 'title': c['title'], 'authors': c['authors'], 'series_id': serie_id(c['series']),
-                         'tome': c['tome'], 'isbn': c['isbn'] or None, 'status': 'toread', 'rating': c['rating'], 'publisher': c['publisher'],
+        nouveaux.append({'id': uid(), 'calibre_id': c['cid'], 'title': c['title'], 'authors': c['authors'], 'series_id': None,   # la série ne vient jamais de Calibre : elle est créée par le site d'après le titre
+                         'tome': None, 'isbn': c['isbn'] or None, 'status': 'toread', 'rating': c['rating'], 'publisher': c['publisher'],
                          'pubdate': c['pubdate'], 'extra': dict({'format': 'Ebook'}, **({'fmt': fmt_txt(c['fm'])} if c['fm'] else {}), **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})), 'tags': tags_new, 'pages': pages_du_livre(c), 'kind': genre_depuis_tags(c['tl'])})
         continue
     # Livre déjà sur le site : le SITE décide de tout. Calibre ne sert qu'à poser le lien calibre_id ; rien d'autre n'est repris de Calibre.
-    sans_serie = not b.get('series_id') and c['series']   # seule exception : un livre sans série sur le site reçoit (et crée au besoin) celle de Calibre
-    if b.get('calibre_id') != c['cid'] or sans_serie:
+    if b.get('calibre_id') != c['cid']:   # seul le lien calibre_id est posé : la série ne vient jamais de Calibre
         ligne = {k: b.get(k) for k in ('id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'isbn', 'pubdate', 'rating', 'tags', 'pages', 'kind', 'extra')}
         ligne['calibre_id'] = c['cid']
-        if sans_serie:
-            ligne['series_id'] = serie_id(c['series'])
-            ligne['tome'] = b.get('tome') or c['tome']
         maj.append(ligne)
 
 def envoyer(table, rows, taille=400, upsert=False):
