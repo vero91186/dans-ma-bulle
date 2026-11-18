@@ -279,6 +279,11 @@ def pages_du_livre(c):
         if n: return n
     return None
 
+def auteur_inconnu(a):
+    """Auteur « Inconnu / Unknown / Anonyme… » = auteur manquant."""
+    t = re.sub(r'[^a-zà-ÿ ]', '', (a or '').lower()).strip()
+    return t in ('', 'inconnu', 'inconnue', 'unknown', 'anonyme', 'anonymous', 'auteur inconnu', 'unknown author', 'na', 'n a')
+
 calibre = []
 for bid, titre, idx, pub, ajoute, modif in q.execute('select id, title, series_index, pubdate, timestamp, last_modified from books order by id').fetchall():
     ids = idents.get(bid, [])
