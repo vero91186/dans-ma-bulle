@@ -1203,7 +1203,7 @@ async function fillBook(b) {
     if (!k) k = guessKind(b, true);   // dernier recours : cbz/cbr = BD par défaut, modifiable
     if (k) b.kind = k;
   }
-  if (!(b.extra || {}).sub && b.kind !== 'manga') {
+  if (!(b.extra || {}).sub && b.kind === 'roman') {
     if (b.isbn && !cats.trim()) { try { const bn = await bnfLookup(b.isbn); if (bn && bn.categories) cats += ' ' + bn.categories; } catch (e) {} }
     const g = guessSub(cats + ' ' + (b.tags || '')) || guessSubResume((b.summary || '') + ' ' + (b.title || ''));
     if (g) b.extra = Object.assign({}, b.extra || {}, { sub: g });
