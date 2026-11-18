@@ -1534,7 +1534,7 @@ function openFiche(id) {
       <div class="fcover" id="f-cv" style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}">${coverOf(b) ? '' : esc(b.title)}</div>
       <div class="tr"><button class="fv ${b.fav ? 'on' : ''}" id="f-fav">♥</button></div>
       <label>Couverture (adresse de l’image)</label>${inp('cover', b.cover, 'https://…')}
-      <button type="button" class="ghost" id="f-cv-find" style="margin-top:6px">🔍 Chercher une couverture</button><div id="cv-res"></div>
+      <button type="button" class="ghost" id="f-cv-find" style="margin-top:6px">🔍 Chercher une couverture</button>${b.cover ? '<button type="button" class="ghost danger" id="f-cv-del" style="margin:6px 0 0 6px" title="Supprimer la couverture de cette fiche">🗑 Supprimer</button>' : ''}<div id="cv-res"></div>
       <div class="fcard"><div class="fch">✎ MÉMO</div><textarea data-f="review" rows="8" placeholder="Impression générale, ressenti…">${esc(b.review || '')}</textarea></div>
       <label>Page actuelle</label>${inp('page', b.page, '', 'type="number" min="0"')}
     </div>
@@ -1619,6 +1619,7 @@ function openFiche(id) {
       save(); reopen(); toast('ISBN enregistré');
     });
   };
+  if ($('#f-cv-del')) $('#f-cv-del').onclick = () => { if (!confirm('Supprimer la couverture de cette fiche ?')) return; b.cover = ''; save(); reopen(); toast(coverOf(b) ? 'Couverture supprimée : celle de la série s’affiche à la place' : 'Couverture supprimée'); };
   $('#f-cv-find').onclick = () => runFind2($('#cv-res'), f => {
     const e2 = $('#cv-res'), list = f.out.filter(c => c.cover);
     e2.innerHTML = list.length ? list.map((c, i) => `<button type="button" class="covpick" data-i="${i}" title="${esc(c.label + ' · ' + c.src)}"><img src="${esc(c.cover)}" alt=""><span>${esc(c.src)}</span></button>`).join('') : `<span class="mut">Aucune couverture trouvée${f.limite ? ' (limite Google Books atteinte, réessaie plus tard)' : ''}.</span>`;
@@ -1676,6 +1677,17 @@ async function ficheCandidates(t, st) {
   } catch (ex) {}
   st('Wikipédia…');
   try { const w = await wikiSummary(t.base); if (w) add({ src: 'Wikipédia (série)', label: t.base, cover: '', summary: w }); } catch (ex) {}
+  st('Amazon…');
+  try { const a10 = isbn10of(t.isbn); if (a10) { const u = `https://m.media-amazon.com/images/P/${a10}.01.LZZZZZZZ.jpg`, z = await imgSize(u); if (z && z[0] > 50) add({ src: 'Amazon (ISBN)', label: t.title, cover: u, summary: '' }); } } catch (ex) {}
+  st('Google Books (image)…');
+  try { if (t.isbn) { const u = `https://books.google.com/books/content?vid=ISBN:${t.isbn}&printsec=frontcover&img=1&zoom=1`, z = await imgSize(u); if (z && z[0] > 1 && !(z[0] === 128 && z[1] === 170)) add({ src: 'Google Books (image ISBN)', label: t.title, cover: u, summary: '' }); } } catch (ex) {}
+  st('Bubble…');
+  try {
+    if (t.base) {
+      const j = await fetch('/api/bubble?serie=' + encodeURIComponent(t.base) + (t.tome ? '&tome=' + t.tome : '')).then(r => r.json());
+      if (j && j.ok) { if (j.album && j.album.cover) add({ src: 'Bubble (album)', label: t.title, cover: j.album.cover, summary: '' }); if (j.cover) add({ src: 'Bubble (série)', label: t.base, cover: j.cover, summary: '' }); }
+    }
+  } catch (ex) {}
   st('AniList…');
   try {
     const q = 'query($s:String){Page(perPage:4){media(search:$s,type:MANGA){title{romaji} coverImage{large}}}}';

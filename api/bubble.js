@@ -24,6 +24,7 @@ async function getIndex() {
   }
   INDEX = idx; INDEX_T = Date.now(); return idx;
 }
+const ogImage = html => { const m = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i); return m ? deco(m[1]) : ''; };
 const lignes = html => html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, '\n').split('\n').map(deco).map(l => l.trim()).filter(Boolean);
 const dateFr = t => { const m = String(t || '').match(/(\d{1,2})\s+([A-Za-zéûôàèç]+)\.?\s+(\d{4})/); if (!m) return ''; const mo = MOIS[m[2].toLowerCase()]; return mo ? `${m[3]}-${String(mo).padStart(2, '0')}-${String(+m[1]).padStart(2, '0')}` : ''; };
 
@@ -34,12 +35,12 @@ function lireSerie(html, nom, sl) {
   if (!st) return null;
   let n = null; for (const l of L.slice(0, 200)) { const m = l.match(/^(\d+) tomes?$/); if (m) { n = +m[1]; break; } }
   const albums = {}; for (const m of html.matchAll(/href="((?:https:\/\/www\.bubblebd\.com)?\/([^"\/\s]+)\/album\/[^"\s]+)"/g)) { const t = m[2].match(/^(.+)-tome-(\d+)(?:-|$)/); if (t && t[1] === sl && !albums[t[2]]) albums[t[2]] = m[1].startsWith('http') ? m[1] : 'https://www.bubblebd.com' + m[1]; }
-  return { pub_status: st === 'Terminée' ? 'finished' : 'ongoing', total: st === 'Terminée' ? n : null, albums };
+  return { pub_status: st === 'Terminée' ? 'finished' : 'ongoing', total: st === 'Terminée' ? n : null, albums, cover: ogImage(html) };
 }
 function lireAlbum(html) {
   const L = lignes(html), val = lab => { for (let i = 0; i < Math.min(L.length, 400); i++) { const l = L[i]; if (l === lab) return L[i + 1] || ''; const m = l.match(new RegExp('^' + lab + '\\s*[·:]\\s*(.+)$')); if (m) return m[1]; } return ''; };
   const isbn = (val('ISBN/EAN').match(/\d{10,13}/) || [''])[0], pages = parseInt(val('Nombre de pages'), 10) || 0;
-  return { publisher: val('Editeur').replace(/^\s*[·:]\s*/, ''), pubdate: dateFr(val('Date de parution')), isbn, pages };
+  return { publisher: val('Editeur').replace(/^\s*[·:]\s*/, ''), pubdate: dateFr(val('Date de parution')), isbn, pages, cover: ogImage(html) };
 }
 
 module.exports = async (req, res) => {
@@ -52,7 +53,7 @@ module.exports = async (req, res) => {
     if (us.size > 1) return res.json({ ok: false, erreur: 'plusieurs séries du même nom sur Bubble : ignorée par prudence' });
     const url = [...us][0], s = lireSerie(await get(url), serie, url.split('/')[3]);
     if (!s) return res.json({ ok: false, erreur: 'page série illisible ou titre différent', url });
-    const out = { ok: true, url, pub_status: s.pub_status, total: s.total, album: null };
+    const out = { ok: true, url, pub_status: s.pub_status, total: s.total, cover: s.cover || '', album: null };
     if (tome && s.albums[tome]) { try { out.album = Object.assign({ url: s.albums[tome] }, lireAlbum(await get(s.albums[tome]))); } catch (e) {} }
     return res.json(out);
   } catch (e) {
