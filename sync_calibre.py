@@ -280,9 +280,10 @@ def pages_du_livre(c):
     return None
 
 def auteur_inconnu(a):
-    """Auteur « Inconnu / Unknown / Anonyme… » = auteur manquant."""
-    t = re.sub(r'[^a-zà-ÿ ]', '', (a or '').lower()).strip()
-    return t in ('', 'inconnu', 'inconnue', 'unknown', 'anonyme', 'anonymous', 'auteur inconnu', 'unknown author', 'na', 'n a')
+    """Auteur « Inconnu / Unknown / Anonyme… » (ou un seul dans une liste) = auteur manquant."""
+    parts = [p for p in re.split(r'\s*[,;&]\s*', a or '') if p.strip()]
+    ph = ('inconnu', 'inconnue', 'unknown', 'anonyme', 'anonymous', 'auteur inconnu', 'unknown author', 'na', 'n a')
+    return not parts or any(re.sub(r'[^a-zà-ÿ ]', '', p.lower()).strip() in ph for p in parts)
 
 calibre = []
 for bid, titre, idx, pub, ajoute, modif in q.execute('select id, title, series_index, pubdate, timestamp, last_modified from books order by id').fetchall():

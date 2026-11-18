@@ -110,7 +110,8 @@ const authorsText = b => authorsDisp(b).join(', ');
 const isOne = b => { const o = b.extra && b.extra.oneshot; return o === false ? false : !!o || (!b.seriesId && !b.tome); }; // sans série ni tome = one-shot par défaut ; décoché à la main = jamais one-shot
 const isHidden = b => !!(b.extra && b.extra.hidden);
 const _dk = new WeakMap();
-const autInc = a => !a || /^\s*(inconnu|inconnue|unknown|anonyme|auteur inconnu|unknown author|n\/?a|-)\s*$/i.test(String(a));
+const _autPh = /^\s*(inconnu|inconnue|unknown|anonyme|auteur inconnu|unknown author|n\/?a|-)\s*$/i;
+const autInc = a => { if (!a) return true; const p = String(a).split(/\s*[,;&]\s*/).filter(Boolean); return !p.length || p.some(x => _autPh.test(x)); };
 const dupBase = b => { const c = _dk.get(b); if (c && c.t === b.title && c.a === b.authors) return c.k; const k = norm(b.title) + '|' + norm(b.authors); _dk.set(b, { t: b.title, a: b.authors, k }); return k; };
 function dupKeys() {
   const m = {}; state.books.forEach(b => { if (isHidden(b) || (b.extra && b.extra.nodup)) return; const k = b.isbn || dupBase(b); (m[k] = m[k] || []).push(b.id); if (b.seriesId && b.tome) (m['s:' + b.seriesId + ':' + b.tome] = m['s:' + b.seriesId + ':' + b.tome] || []).push(b.id); });
@@ -1517,7 +1518,7 @@ function openFiche(id) {
   const row = (label, inner) => `<div class="fr"><span class="fl">${label}</span>${inner}</div>`;
   const inp = (k, v, ph, extra = '') => `<input data-f="${k}" value="${esc(v ?? '')}" placeholder="${esc(ph || '')}" ${extra}>`;
   const ex = (k, ph, lst) => inp('x.' + k, x[k], ph, lst ? `list="dl-${k}"` : '') + (lst ? `<datalist id="dl-${k}">${lst.map(v => `<option value="${esc(v)}">`).join('')}</datalist>` : '');
-  const au = (b.authors || '').split(/\s*[,&]\s*/).filter(Boolean);
+  const au = (b.authors || '').split(/\s*[,;&]\s*/).filter(Boolean);
   el.innerHTML = `
   <div class="fh"><button class="ghost" id="f-back" title="Retour">←</button><b class="ft">${esc(b.title)}</b>
     <button class="ghost" id="f-hide" title="${isHidden(b) ? 'Réafficher' : 'Masquer (doublon)'}">${isHidden(b) ? '👁 Réafficher' : '🙈 Masquer'}</button><button class="ghost danger" id="f-del" title="Supprimer">🗑</button><button class="primary" id="f-ok" title="Terminer">✓</button></div>
@@ -1562,6 +1563,7 @@ function openFiche(id) {
         ${row('Auteur(s)', inp('authors', b.authors))}
         ${row('Illustrateur', ex('illus', 'Illustrateur(s)'))}
         ${row('Traducteur', ex('trad', 'Traducteur(s)'))}
+        ${au.map(a => `<div class="fbio" style="padding:6px"><div style="display:flex;gap:6px;align-items:center;margin-bottom:4px"><b style="flex:1">📝 Biographie : ${esc(a)}</b><button type="button" class="ghost f-bio-find" data-a="${esc(a)}" title="Chercher sur Wikipédia">🔍 Wikipédia</button></div><textarea class="f-bio" data-a="${esc(a)}" rows="4" style="width:100%" placeholder="Biographie de ${esc(a)}">${esc((x.bios || {})[a] || '')}</textarea></div>`).join('')}
       </div>
       <div class="fcard"><div class="fch">▭ SÉRIE <span class="fa"><button class="ghost" id="f-serfull">⟳ Compléter la série</button><button class="ghost" id="f-tomes">Voir les tomes ›</button></span></div>${sr ? `<div style="padding:0 6px">${progressLine(sr)}</div>` : ''}<div class="mut" id="f-serp" style="padding:0 6px 6px"></div>
         ${row('Série', `<input data-f="series" list="dl-ser" value="${esc(sr?.name || '')}"><datalist id="dl-ser">${state.series.slice(0, 3000).map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>`)}
@@ -1585,6 +1587,18 @@ function openFiche(id) {
     }
     save();
     if (['title', 'loan', 'x.borrowedFrom', 'startDate', 'endDate', 'cover', 'series'].includes(k)) { const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; }
+  });
+  el.querySelectorAll('.f-bio').forEach(t => t.onchange = () => { b.extra.bios = Object.assign({}, b.extra.bios || {}); const v = t.value.trim(); if (v) b.extra.bios[t.dataset.a] = v; else delete b.extra.bios[t.dataset.a]; if (!Object.keys(b.extra.bios).length) delete b.extra.bios; save(); });
+  el.querySelectorAll('.f-bio-find').forEach(bt => bt.onclick = async () => {
+    const nom = bt.dataset.a, ta = [...el.querySelectorAll('.f-bio')].find(t => t.dataset.a === nom); bt.disabled = true; bt.textContent = '…';
+    try {
+      const o = await fetch('https://fr.wikipedia.org/w/api.php?format=json&origin=*&' + new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: nom, gsrlimit: 5, gsrnamespace: 0, prop: 'extracts', exintro: 1, explaintext: 1, exchars: 1200 })).then(r => r.json());
+      const n1 = norm(nom).split(' ').sort().join(' ');
+      const pg = Object.values(o.query?.pages || {}).sort((a, c) => (a.index || 99) - (c.index || 99)).find(p => norm((p.title || '').replace(/\s*\([^)]*\)\s*$/, '')).split(' ').sort().join(' ') === n1 && (p.extract || '').length > 40);
+      if (!pg) toast('Pas de biographie trouvée sur Wikipédia pour ' + nom);
+      else { ta.value = pg.extract.trim(); ta.dispatchEvent(new Event('change')); toast('Biographie de ' + nom + ' ajoutée'); }
+    } catch (e) { toast('Recherche impossible pour le moment'); }
+    bt.disabled = false; bt.textContent = '🔍 Wikipédia';
   });
   el.querySelectorAll('[data-star]').forEach(i => i.onclick = () => { const n = +i.dataset.star; b.rating = b.rating === n ? null : n; save(); ratingDOM(); });
   $('#f-fav').onclick = e => { b.fav = b.fav ? 0 : 1; save(); e.currentTarget.classList.toggle('on', !!b.fav); };
