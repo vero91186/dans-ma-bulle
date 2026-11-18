@@ -350,27 +350,10 @@ for c in calibre:
                          'tome': c['tome'], 'isbn': c['isbn'] or None, 'status': 'toread', 'rating': c['rating'], 'publisher': c['publisher'],
                          'pubdate': c['pubdate'], 'extra': dict({'format': 'Ebook'}, **({'fmt': fmt_txt(c['fm'])} if c['fm'] else {}), **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})), 'tags': tags_new, 'pages': pages_du_livre(c), 'kind': genre_depuis_tags(c['tl'])})
         continue
-    # Livre déjà sur le site : Calibre ne décide plus que du titre et des auteurs (plus le type et les étiquettes de format).
-    # Tout le reste (série, tome, éditeur, ISBN, date, note, pages, couverture, résumé) est celui du site, complété par Internet ;
-    # une valeur de Calibre ne sert qu'à remplir un champ resté vide sur le site.
-    # Lignes de mise à jour : toujours les MÊMES colonnes (sinon l'envoi par lot mettrait des vides)
-    if b.get('series_id'):
-        nouvelle_serie, nouveau_tome = b.get('series_id'), b.get('tome')
-    else:   # le site n'a pas de série pour ce livre : on reprend celle de Calibre, s'il y en a une
-        nouvelle_serie = serie_id(c['series']) if c['series'] else None
-        nouveau_tome = c['tome'] if c['series'] else None
-    ligne = {'id': b['id'], 'calibre_id': c['cid'], 'title': b.get('title') or c['title'], 'authors': (b.get('authors') if not auteur_inconnu(b.get('authors')) else '') or c['authors'],
-             'series_id': nouvelle_serie,
-             'tome': nouveau_tome,
-             'publisher': b.get('publisher') or c['publisher'],
-             'isbn': b.get('isbn') or c['isbn'], 'pubdate': b.get('pubdate') or c['pubdate'], 'rating': b.get('rating') or c['rating'],
-             'tags': tags_avec_formats(c['tl'], c['fm']),
-             'pages': b.get('pages') or pages_du_livre(c),
-             'kind': b.get('kind') or genre_depuis_tags(c['tl']),   # le genre choisi sur le site fait foi ; l'étiquette Calibre ne sert que si le site n'en a pas
-             'extra': {k: v for k, v in dict(b.get('extra') or {}, **({} if (b.get('extra') or {}).get('format') else {'format': 'Ebook'}), **({'fmt': fmt_txt(c['fm'])} if c['fm'] else {}), **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})).items() if k != 'removed'}}
-    ligne['title'] = titre_manga(ligne['title'], ligne['kind'], ligne['series_id'], ligne['tome'])
-    if c['publisher'] and not b.get('publisher'): ligne['extra'] = avec_src(ligne['extra'], publisher='Calibre')
-    if any(ligne[k] != b.get(k) for k in ('calibre_id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'isbn', 'pubdate', 'rating', 'tags', 'kind', 'extra', 'pages')):
+    # Livre déjà sur le site : le SITE décide de tout. Calibre ne sert qu'à poser le lien calibre_id ; rien d'autre n'est repris de Calibre.
+    if b.get('calibre_id') != c['cid']:
+        ligne = {k: b.get(k) for k in ('id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'isbn', 'pubdate', 'rating', 'tags', 'pages', 'kind', 'extra')}
+        ligne['calibre_id'] = c['cid']
         maj.append(ligne)
 
 def envoyer(table, rows, taille=400, upsert=False):
@@ -478,11 +461,12 @@ def propre(t):
     t = _html.unescape(re.sub(r'<[^>]+>', '', t))
     return re.sub(r'\n{3,}', '\n\n', re.sub(r'[ \t]+', ' ', t)).strip()[:4000]
 par_cid_calibre = {c['cid']: c for c in calibre}
+ids_nouveaux = {r['id'] for r in nouveaux}   # seuls les livres arrivés de Calibre dans cette synchro reçoivent résumé/couverture de Calibre
 etat = lire('ml_books', 'id,calibre_id,cover,summary,extra')
 a_resumer = []
 for b in etat:
     c = par_cid_calibre.get(b.get('calibre_id'))
-    if c:
+    if c and b['id'] in ids_nouveaux:
         t = propre(c['comment'])
         if len(t) >= 20 and not (b.get('summary') or '').strip(): a_resumer.append({'id': b['id'], 'summary': t, 'extra': avec_src(b.get('extra'), summary='Calibre')})
 envoyer('ml_books', a_resumer, upsert=True)
@@ -527,7 +511,7 @@ if cfg.get('couvertures', True):
         f = os.path.join(racine, c['path'] or '', 'cover.jpg')
         try: return int(os.path.getmtime(f)) > v
         except OSError: return False
-    a_couvrir = [b for b in etat if b.get('calibre_id') in par_cid_calibre and (not (b.get('cover') or '').strip() or cover_changee(b))]
+    a_couvrir = [b for b in etat if b['id'] in ids_nouveaux and b.get('calibre_id') in par_cid_calibre and (not (b.get('cover') or '').strip() or cover_changee(b))]
     print('%d couverture(s) à envoyer depuis Calibre (manquantes ou modifiées)…' % len(a_couvrir))
     fait, lot, envoyees = 0, [], 0
     try:
