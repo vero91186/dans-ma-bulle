@@ -1191,7 +1191,7 @@ function mangaTitle(b) {
 /* ---------- Compléter à la carte : un livre, une série, une sélection ---------- */
 async function fillBook(b, opts) {
   if (/anilist\.co/.test(b.cover || '')) b.cover = '';   // image de série (souvent le tome 1) : on cherche la vraie couverture de ce tome
-  const snap = () => JSON.stringify([b.cover, b.authors, b.pages, b.publisher, b.pubdate, b.summary, b.kind, b.title, (b.extra || {}).sub]), before = snap(); let cats = '';
+  const snap = () => JSON.stringify([b.cover, b.authors, b.pages, b.publisher, b.pubdate, b.summary, b.kind, b.title, (b.extra || {}).sub, b.seriesId, b.tome]), before = snap(); let cats = '';
   if (b.isbn) {
     const r = await lookupISBN(b.isbn);
     if (r) {
@@ -1250,6 +1250,10 @@ async function fillBook(b, opts) {
   }
   b.title = mangaTitle(b);
   b.enrichedAt = Date.now(); b.covTried = Date.now();
+  if (!b.seriesId && ['bd', 'comics', 'manga'].includes(b.kind)) {   // un tome trouvé sans série : la série est créée (ou retrouvée) d'après le titre « Nom - Tome 3 », « Nom T03 »…
+    const m = String(b.title || '').match(/^(.{2,}?)\s*[-–:,#]?\s*(?:t(?:ome)?|vol(?:ume)?\.?|#)\s*0*(\d{1,3})\b/i);
+    if (m && m[1].trim().length >= 2 && !/^(le|la|les|un|une|l')$/i.test(m[1].trim())) { const sr2 = getOrCreateSeries(m[1].trim().replace(/[\s\-–:,]+$/, '')); if (sr2) { b.seriesId = sr2.id; if (!b.tome) b.tome = +m[2]; } }
+  }
   return snap() !== before;
 }
 async function enrichBooks(list, el) {
