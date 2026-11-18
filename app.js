@@ -1484,6 +1484,7 @@ function openFiche(id) {
     <button class="ghost" id="f-hide" title="${isHidden(b) ? 'Réafficher' : 'Masquer (doublon)'}">${isHidden(b) ? '👁 Réafficher' : '🙈 Masquer'}</button><button class="ghost danger" id="f-del" title="Supprimer">🗑</button><button class="primary" id="f-ok" title="Terminer">✓</button></div>
   <div class="fbody">
    ${x.removed ? '<div class="alert">⚠ Ce livre n’existe plus dans Calibre (supprimé ou renuméroté). Tu peux le masquer ou le supprimer ; ta fiche (notes, lecture) est conservée.</div>' : ''}
+   ${fichManque(b).length ? `<div class="alert" style="margin-bottom:8px">⚠ <b>Fiche incomplète</b> : manque ${fichManque(b).join(', ')}</div>` : '<div style="margin-bottom:8px;padding:8px 12px;border-radius:10px;background:rgba(46,160,67,.15);border:1px solid rgba(46,160,67,.5)">✓ <b>Fiche complète</b></div>'}
    <div class="ftop">
      <button class="fstat ${b.status}" id="f-st">${b.status === 'read' ? '✓' : b.status === 'reading' ? '▶' : '−'} ${sw[b.status] || 'Non lu'}</button>
      <div class="fbox"><b>Lectures</b><div class="mut">${b.endDate ? 'Lu le ' + esc(b.endDate) : b.startDate ? 'Commencé le ' + esc(b.startDate) : 'Aucune lecture'}</div>
