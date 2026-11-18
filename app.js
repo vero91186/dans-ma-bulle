@@ -1010,7 +1010,7 @@ async function enrichAll(el) {
     const r = await lookupISBN(b.isbn);
     if (r) {
       if (r.categories) cats += ' ' + r.categories;
-      if (!b.cover && r.cover) b.cover = r.cover; if (autInc(b.authors) && r.authors && !autInc(r.authors)) b.authors = r.authors;
+      if (!b.cover && r.cover) b.cover = r.cover; if (r.authors && !autInc(r.authors)) b.authors = r.authors;
       if (!b.pages && r.pages) b.pages = +r.pages; if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (!b.summary && r.summary) b.summary = r.summary;
       if (/^ISBN /.test(b.title) && r.title) b.title = r.title; n++;
     }
@@ -1174,7 +1174,7 @@ async function fillBook(b) {
   if (b.isbn) {
     const r = await lookupISBN(b.isbn);
     if (r) {
-      if (!b.cover && r.cover) b.cover = r.cover; if (autInc(b.authors) && r.authors && !autInc(r.authors)) b.authors = r.authors; if (!b.pages && r.pages) b.pages = +r.pages;
+      if (!b.cover && r.cover) b.cover = r.cover; if (r.authors && !autInc(r.authors)) b.authors = r.authors; if (!b.pages && r.pages) b.pages = +r.pages;
       if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (!b.summary && r.summary) b.summary = r.summary;
       if (/^ISBN /.test(b.title) && r.title) b.title = r.title;
     }
@@ -1186,7 +1186,7 @@ async function fillBook(b) {
       if (r) {
         if (r.categories) cats += ' ' + r.categories;
         if (!b.cover && r.cover) b.cover = r.cover; if (!b.summary && r.summary) b.summary = r.summary; if (!b.pages && r.pages) b.pages = +r.pages;
-        if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (autInc(b.authors) && r.authors && !autInc(r.authors)) b.authors = r.authors;
+        if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (r.authors && !autInc(r.authors)) b.authors = r.authors;
         if (!b.isbn && r.isbn && !state.books.some(x => x.id !== b.id && isbnNorm(x.isbn) === r.isbn)) b.isbn = r.isbn;
       }
     } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; }
