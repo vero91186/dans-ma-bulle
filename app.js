@@ -447,7 +447,8 @@ function fichManque(b) {
 const completeMark = b => fichManque(b).length ? '' : '<span class="sm ok" title="Fiche complète" aria-label="Fiche complète">✓</span>';
 function completeLegend(list) {
   const n = list.filter(b => !fichManque(b).length).length;
-  return `<div class="synleg"><span class="sm ok">✓</span> Fiche complète <b>${n}</b> sur ${list.length}</div>`;
+  const inc = list.length - n;
+  return `<div class="synleg"><span class="sm ok">✓</span> Fiche complète <b>${n}</b> sur ${list.length} <button class="ghost ${flt.incomplete ? 'on' : ''}" data-x="incomplete" style="margin-left:8px;padding:2px 10px">${flt.incomplete ? '⚠ Incomplètes seulement · tout afficher' : `⚠ Voir les ${inc} incomplète${inc > 1 ? 's' : ''}`}</button></div>`;
 }
 
 /* Rattrapage : une lecture faite dans le lecteur avant que le nombre de pages soit connu n'avait pas mis à jour « page » ni les séances.
@@ -486,10 +487,10 @@ let sortBy = 'serie', kindF = 'all', subF = 'all';
 let layout = 'series'; try { layout = localStorage.getItem('ml_layout') || 'series'; } catch (e) {}
 const GROUPS = { serie: 'Série', auteur: 'Auteur', editeur: 'Éditeur', type: 'Type', annee: 'Année de parution', statut: 'Statut' };
 let groupBy = 'serie'; try { groupBy = localStorage.getItem('ml_group') || 'serie'; } catch (e) {}
-let flt = { removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, oneshot: false }, filterOpen = false;
+let flt = { incomplete: false, removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, oneshot: false }, filterOpen = false;
 let authorF = '', pubF = '';
 const topValues = (get, n) => { const c = new Map(); for (const b of state.books) for (const v of get(b)) if (v) c.set(v, (c.get(v) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]).sort((a, b) => a.localeCompare(b, 'fr')); };
-const FLT = { removed: 'Retirés de Calibre', hidden: 'Masqués',  fav: '♥ Favoris', oneshot: '📕 One-shots', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons' };
+const FLT = { incomplete: '⚠ Fiches incomplètes', removed: 'Retirés de Calibre', hidden: 'Masqués',  fav: '♥ Favoris', oneshot: '📕 One-shots', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons' };
 const setLayout = l => { layout = l; try { localStorage.setItem('ml_layout', l); } catch (e) {} };
 try { const th = localStorage.getItem('ml_theme') || 'dark'; if (th !== 'auto') document.documentElement.dataset.theme = th; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
 const SORTS = { serie: 'Série / tome', titre: 'Titre', auteur: 'Auteur', ajout: 'Ajout récent', lecture: 'Lu récemment' };
@@ -516,7 +517,7 @@ function vLibrary() {
     lecture: (a, b) => (b.endDate || '').localeCompare(a.endDate || ''),
     note: (a, b) => (b.rating || 0) - (a.rating || 0)
   }[layout === 'series' ? 'serie' : sortBy];
-  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (subF === 'all' || (subF === 'none' ? !(b.extra || {}).sub : (b.extra || {}).sub === subF)) && (!authorF || norm(b.authors).includes(norm(authorF)) || norm(authorsText(b)).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.oneshot || isOne(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.fav || b.fav) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || kwMatch(skey(b) + ' ' + nsn(b.seriesId), q))).sort(cmp);
+  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (subF === 'all' || (subF === 'none' ? !(b.extra || {}).sub : (b.extra || {}).sub === subF)) && (!authorF || norm(b.authors).includes(norm(authorF)) || norm(authorsText(b)).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.oneshot || isOne(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.incomplete || fichManque(b).length) && (!flt.fav || b.fav) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || kwMatch(skey(b) + ' ' + nsn(b.seriesId), q))).sort(cmp);
   const pct = Math.min(100, Math.round(readY / (state.goal.target || 1) * 100));
   const shown = list.slice(0, limit);
   const groups = [], gidx = new Map();
