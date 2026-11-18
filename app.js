@@ -1254,6 +1254,7 @@ async function fillBook(b, opts) {
     const m = String(b.title || '').match(/^(.{2,}?)\s*[-–:,#]?\s*(?:t(?:ome)?|vol(?:ume)?\.?|#)\s*0*(\d{1,3})\b/i);
     if (m && m[1].trim().length >= 2 && !/^(le|la|les|un|une|l')$/i.test(m[1].trim())) { const sr2 = getOrCreateSeries(m[1].trim().replace(/[\s\-–:,]+$/, '')); if (sr2) { b.seriesId = sr2.id; if (!b.tome) b.tome = +m[2]; } }
   }
+  if (b.seriesId && b.kind) state.books.forEach(x => { if (x.id !== b.id && x.seriesId === b.seriesId && !x.kind) x.kind = b.kind; });   // genre d'une série = genre de tous ses tomes
   return snap() !== before;
 }
 async function enrichBooks(list, el) {
@@ -1585,9 +1586,9 @@ function openFiche(id) {
     else if (k === 'tome' || k === 'pages' || k === 'page') b[k] = +v || null;
     else if (k === 'pubdate') b[k] = isoDate(v);
     else b[k] = v;
-    if (k === 'kind' && v && b.seriesId) {   // même genre pour les autres tomes de la série qui n'en ont pas
-      const autres = state.books.filter(x => x.id !== b.id && x.seriesId === b.seriesId && !x.kind);
-      if (autres.length && confirm(`Appliquer « ${KINDS[v] || v} » aux ${autres.length} autre(s) tome(s) de cette série sans genre ?`)) { autres.forEach(x => { x.kind = v; }); toast(`${autres.length} tome(s) mis à jour`); }
+    if (k === 'kind' && v && b.seriesId) {   // le genre d'une série s'applique à tous ses tomes
+      const autres = state.books.filter(x => x.id !== b.id && x.seriesId === b.seriesId && x.kind !== v);
+      if (autres.length) { autres.forEach(x => { x.kind = v; }); toast(`Genre « ${KINDS[v] || v} » appliqué aux ${autres.length} autre(s) tome(s) de la série`); }
     }
     save();
     if (['title', 'loan', 'x.borrowedFrom', 'startDate', 'endDate', 'cover', 'series'].includes(k)) { const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; }
