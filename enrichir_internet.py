@@ -273,6 +273,53 @@ if cfg.get('internet', True) and os.environ.get('WIKIPEDIA', '1') != '0':
         print('Wikipédia : arrêt (%s)' % str(e)[:160])
 
 
+# ---------- Bubble (bubblebd.com) : statut (terminée / en cours) et nombre de tomes des séries de BD, comics et mangas ----------
+# Le robots.txt de Bubble autorise ce type d'accès hors pages de recherche : on lit le plan du site (sitemaps) puis la page de la série, 2 s entre deux requêtes.
+if cfg.get('internet', True) and os.environ.get('BUBBLE', '1') != '0':
+    try:
+        import time as _tb, html as _hb
+        UAB = {'User-Agent': 'DansMaBulle/1.0 (bibliotheque personnelle)'}
+        def bub(u):
+            _tb.sleep(2)
+            with urllib.request.urlopen(urllib.request.Request(u, headers=UAB), timeout=30) as r: return r.read().decode('utf-8', 'replace')
+        def slug_nom(n): return norm(n).replace(' ', '-')
+        sb = {s_['id']: s_ for s_ in lire('ml_series', 'id,name,total,pub_status')}
+        ids_b = {b['series_id'] for b in lire('ml_books', 'series_id,kind') if b.get('kind') in ('bd', 'comics', 'manga') and b.get('series_id')}
+        cibles_b = [sb[i] for i in ids_b if i in sb and not (sb[i].get('pub_status') or '').strip()][:int(os.environ.get('MAX_BUBBLE', '150') or 150)]
+        print('Bubble : %d série(s) sans statut à chercher.' % len(cibles_b), flush=True)
+        if cibles_b:
+            urls_serie = {}
+            for k in range(1, 13):
+                try: xml_ = bub('https://www.bubblebd.com/sitemaps/sitemap-series-%d.xml' % k)
+                except urllib.error.HTTPError as e:
+                    print('Bubble : plan du site %d refusé (HTTP %s) : arrêt.' % (k, e.code), flush=True); urls_serie = None; break
+                for u in re.findall(r'<loc>\s*([^<\s]+)\s*</loc>', xml_):
+                    m_ = re.match(r'https://www\.bubblebd\.com/([^/]+)/serie/', u)
+                    if m_: urls_serie.setdefault(m_.group(1), set()).add(u)
+            lot_b, vus, ambigu, sans = [], 0, 0, 0
+            for s_ in (cibles_b if urls_serie else []):
+                us = urls_serie.get(slug_nom(s_['name']))
+                if not us: sans += 1; continue
+                if len(us) > 1: ambigu += 1; continue
+                try: page = bub(list(us)[0])
+                except Exception: continue
+                vus += 1
+                h1 = re.search(r'<h1[^>]*>(.*?)</h1>', page, re.S)
+                if not h1 or norm(_hb.unescape(re.sub(r'<[^>]+>', ' ', h1.group(1)))) != norm(s_['name']): continue
+                lignes = [l.strip() for l in _hb.unescape(re.sub(r'<[^>]+>', '\n', page)).split('\n') if l.strip()]
+                statut = next((l for l in lignes[:150] if l in ('Terminée', 'En cours')), None)
+                if not statut: continue
+                n_ = next((int(m.group(1)) for l in lignes[:200] for m in [re.match(r'^(\d+) tomes?$', l)] if m), None)
+                row = {'id': s_['id'], 'name': s_['name'], 'pub_status': 'finished' if statut == 'Terminée' else 'ongoing', 'total': s_.get('total') or (n_ if statut == 'Terminée' else None)}
+                lot_b.append(row)
+            if lot_b: envoyer('ml_series', lot_b, upsert=True)
+            print('Bubble : %d série(s) mise(s) à jour (%d page(s) lues, %d sans page, %d ambiguës ignorées).' % (len(lot_b), vus, sans, ambigu), flush=True)
+    except SystemExit as e:
+        print('Bubble : arrêt (%s)' % str(e)[:160])
+    except Exception as e:
+        print('Bubble : erreur (%s)' % str(e)[:160], flush=True)
+
+
 # ---------- Séries de BD / comics : statut (en cours / terminée) et nombre d'albums via Wikipédia + Wikidata (AniList ne couvre que les mangas) ----------
 if cfg.get('internet', True) and os.environ.get('WIKIPEDIA', '1') != '0' and 'wp_get' in globals():
     try:
