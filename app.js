@@ -110,6 +110,7 @@ const authorsText = b => authorsDisp(b).join(', ');
 const isOne = b => { const o = b.extra && b.extra.oneshot; return o === false ? false : !!o || (!b.seriesId && !b.tome); }; // sans série ni tome = one-shot par défaut ; décoché à la main = jamais one-shot
 const isHidden = b => !!(b.extra && b.extra.hidden);
 const _dk = new WeakMap();
+const autInc = a => !a || /^\s*(inconnu|inconnue|unknown|anonyme|auteur inconnu|unknown author|n\/?a|-)\s*$/i.test(String(a));
 const dupBase = b => { const c = _dk.get(b); if (c && c.t === b.title && c.a === b.authors) return c.k; const k = norm(b.title) + '|' + norm(b.authors); _dk.set(b, { t: b.title, a: b.authors, k }); return k; };
 function dupKeys() {
   const m = {}; state.books.forEach(b => { if (isHidden(b) || (b.extra && b.extra.nodup)) return; const k = b.isbn || dupBase(b); (m[k] = m[k] || []).push(b.id); if (b.seriesId && b.tome) (m['s:' + b.seriesId + ':' + b.tome] = m['s:' + b.seriesId + ':' + b.tome] || []).push(b.id); });
@@ -218,7 +219,7 @@ async function lookupISBN(isbn) {
   } catch (e) {}
   if (/^(978|979)?2/.test(isbn) || !r) {
     const b = await bnfLookup(isbn);
-    if (b) r = Object.assign({ isbn, cover: '' }, r || {}, { title: b.title || r?.title, authors: b.authors || r?.authors, publisher: b.publisher || r?.publisher, date: b.date || r?.date, pages: b.pages || r?.pages, categories: [r?.categories, b.categories].filter(Boolean).join(' / ') });
+    if (b) r = Object.assign({ isbn, cover: '' }, r || {}, { title: b.title || r?.title, authors: (autInc(b.authors) ? '' : b.authors) || r?.authors, publisher: b.publisher || r?.publisher, date: b.date || r?.date, pages: b.pages || r?.pages, categories: [r?.categories, b.categories].filter(Boolean).join(' / ') });
   }
   if (r && !r.cover) { const u = await coverByISBN(isbn); if (u) r.cover = u; }
   if (r && !r.summary) { const t = await summaryByISBN(isbn); if (t) r.summary = t; }
@@ -421,7 +422,7 @@ function detectKinds() {
 let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date().getFullYear();
 /* Fiche complète : couverture, auteur, pages, résumé, date de parution, ISBN et genre renseignés */
 function fichManque(b) {
-  const m = []; if (!coverOf(b)) m.push('couverture'); if (!b.authors) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!b.summary) m.push('résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.isbn) m.push('ISBN'); if (!b.kind) m.push('genre'); else if (b.kind === 'roman' && !(b.extra || {}).sub) m.push('sous-genre');
+  const m = []; if (!coverOf(b)) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!b.summary) m.push('résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.isbn) m.push('ISBN'); if (!b.kind) m.push('genre'); else if (b.kind === 'roman' && !(b.extra || {}).sub) m.push('sous-genre');
   return m;
 }
 const completeMark = b => fichManque(b).length ? '' : '<span class="sm ok" title="Fiche complète" aria-label="Fiche complète">✓</span>';
@@ -999,7 +1000,7 @@ async function importFile(file, out) {
 }
 let enrichStop = false;
 async function enrichAll(el) {
-  const todo = state.books.filter(b => b.isbn && !b.enrichedAt && (!b.cover || !b.authors || /^ISBN /.test(b.title) || !b.pages || !b.summary || !b.pubdate));
+  const todo = state.books.filter(b => b.isbn && !b.enrichedAt && (!b.cover || autInc(b.authors) || /^ISBN /.test(b.title) || !b.pages || !b.summary || !b.pubdate));
   if (!todo.length) { el.textContent = 'Toutes les fiches avec ISBN sont déjà complètes.'; return; }
   enrichStop = false; let n = 0;
   el.innerHTML = '<button class="ghost" id="stop">Arrêter</button> <span id="enp"></span>';
@@ -1009,7 +1010,7 @@ async function enrichAll(el) {
     const r = await lookupISBN(b.isbn);
     if (r) {
       if (r.categories) cats += ' ' + r.categories;
-      if (!b.cover && r.cover) b.cover = r.cover; if (!b.authors && r.authors) b.authors = r.authors;
+      if (!b.cover && r.cover) b.cover = r.cover; if (autInc(b.authors) && r.authors && !autInc(r.authors)) b.authors = r.authors;
       if (!b.pages && r.pages) b.pages = +r.pages; if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (!b.summary && r.summary) b.summary = r.summary;
       if (/^ISBN /.test(b.title) && r.title) b.title = r.title; n++;
     }
@@ -1173,7 +1174,7 @@ async function fillBook(b) {
   if (b.isbn) {
     const r = await lookupISBN(b.isbn);
     if (r) {
-      if (!b.cover && r.cover) b.cover = r.cover; if (!b.authors && r.authors) b.authors = r.authors; if (!b.pages && r.pages) b.pages = +r.pages;
+      if (!b.cover && r.cover) b.cover = r.cover; if (autInc(b.authors) && r.authors && !autInc(r.authors)) b.authors = r.authors; if (!b.pages && r.pages) b.pages = +r.pages;
       if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (!b.summary && r.summary) b.summary = r.summary;
       if (/^ISBN /.test(b.title) && r.title) b.title = r.title;
     }
@@ -1185,7 +1186,7 @@ async function fillBook(b) {
       if (r) {
         if (r.categories) cats += ' ' + r.categories;
         if (!b.cover && r.cover) b.cover = r.cover; if (!b.summary && r.summary) b.summary = r.summary; if (!b.pages && r.pages) b.pages = +r.pages;
-        if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (!b.authors && r.authors) b.authors = r.authors;
+        if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (autInc(b.authors) && r.authors && !autInc(r.authors)) b.authors = r.authors;
         if (!b.isbn && r.isbn && !state.books.some(x => x.id !== b.id && isbnNorm(x.isbn) === r.isbn)) b.isbn = r.isbn;
       }
     } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; }

@@ -286,7 +286,7 @@ for bid, titre, idx, pub, ajoute, modif in q.execute('select id, title, series_i
     if len(isbn) not in (10, 13): isbn = ''
     sname = series.get(bid)
     date = (pub or '')[:10]
-    calibre.append({'cid': bid, 'title': titre, 'authors': ', '.join(auteurs.get(bid, [])), 'isbn': isbn,
+    calibre.append({'cid': bid, 'title': titre, 'authors': ', '.join(a for a in auteurs.get(bid, []) if not auteur_inconnu(a)), 'isbn': isbn,
                     'series': sname, 'tome': int(idx) if sname and idx and float(idx) == int(idx) and int(idx) > 0 else None,
                     'publisher': editeurs.get(bid), 'rating': (notes.get(bid) / 2) if notes.get(bid) else None,
                     'pubdate': None if date.startswith('0101') else (date or None),
@@ -354,7 +354,7 @@ for c in calibre:
     else:   # le site n'a pas de série pour ce livre : on reprend celle de Calibre, s'il y en a une
         nouvelle_serie = serie_id(c['series']) if c['series'] else None
         nouveau_tome = c['tome'] if c['series'] else None
-    ligne = {'id': b['id'], 'calibre_id': c['cid'], 'title': b.get('title') or c['title'], 'authors': b.get('authors') or c['authors'],
+    ligne = {'id': b['id'], 'calibre_id': c['cid'], 'title': b.get('title') or c['title'], 'authors': (b.get('authors') if not auteur_inconnu(b.get('authors')) else '') or c['authors'],
              'series_id': nouvelle_serie,
              'tome': nouveau_tome,
              'publisher': b.get('publisher') or c['publisher'],
@@ -695,7 +695,7 @@ if MODE_VC in ('apercu', 'ecrire'):
         d = {}
         t = (b.get('title') or '').strip()
         if t and t != c['title']: d['title'] = t
-        a = liste_auteurs(b.get('authors'))
+        a = liste_auteurs(b.get('authors')) if not auteur_inconnu(b.get('authors')) else ''
         if a and a != liste_auteurs(c['authors']): d['authors'] = a
         sn = noms_s.get(b.get('series_id'))
         if sn:
