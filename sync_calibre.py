@@ -701,7 +701,7 @@ if MODE_VC in ('apercu', 'ecrire'):
         if sn:
             if sn != (c['series'] or ''): d['series'] = sn
             if b.get('tome') and b['tome'] != c['tome']: d['tome'] = int(b['tome'])
-        g = b.get('kind'); sg = (b.get('extra') or {}).get('sub')
+        g = b.get('kind'); sg = (b.get('extra') or {}).get('sub') if g in (None, '', 'roman') else None   # sous-genre : romans seulement
         voulu = ([LABEL_GENRE[g]] if g in LABEL_GENRE else genres_tags(c['tl'])) + ([LABEL_SUB[sg]] if sg in LABEL_SUB else [])   # le site fait foi : sans sous-genre sur le site, l'ancienne étiquette de sous-genre est retirée de Calibre
         actuel = genres_tags(c['tl']) + [x for x in c['tl'] if norm(x) in NORM_SUB]
         base = [x for x in c['tl'] if norm(x) not in ANCIENNES_ETIQ]

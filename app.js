@@ -1505,7 +1505,7 @@ function openFiche(id) {
         <div id="f-sumbox" hidden><textarea data-f="summary" rows="6" placeholder="Résumé">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button><div id="sum-res"></div></div>
         ${row('Titre', inp('title', b.title))}
         ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
-        ${row('Sous-genre', `<select data-f="x.sub">${subOptions(x.sub || '')}</select>`)}
+        ${!b.kind || b.kind === 'roman' ? row('Sous-genre', `<select data-f="x.sub">${subOptions(x.sub || '')}</select>`) : ''}
         ${row('Format', inp('x.format', x.format || '', 'Broché, poche, ebook…', 'list="dl-format"') + `<datalist id="dl-format">${FORMATS.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}
         ${row('Édition', ex('edition', 'Collector, nouvelle édition…'))}
         ${row('Publication', inp('pubdate', frDate(b.pubdate), 'JJ/MM/AAAA'))}
@@ -1692,7 +1692,7 @@ function editBookDialog(b) {
   ${dup ? `<div class="alert">⚠ Déjà dans ta bibliothèque : « ${esc(dup.title)} ».</div>` : ''}
   <label>Titre</label><input id="f-title" value="${esc(b.title)}">
   <label>Type</label><select id="f-kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-  <label>Sous-genre</label><select id="f-sub">${subOptions((b.extra || {}).sub || '')}</select>
+  ${!b.kind || b.kind === 'roman' ? `<label>Sous-genre</label><select id="f-sub">${subOptions((b.extra || {}).sub || '')}</select>` : ''}
   <label>Auteur(s)</label><input id="f-auth" value="${esc(b.authors)}">
   <div class="row"><div><label>Série</label><input id="f-ser" list="sl" value="${esc(s?.name || '')}"><datalist id="sl">${state.series.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist></div><div style="flex:.5"><label>Tome n°</label><input id="f-tome" type="number" min="1" value="${b.tome || ''}"></div></div>
   <div class="row"><div><label>Statut</label><select id="f-st">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${b.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><input id="f-rt" type="hidden" value="${b.rating || ''}"></div>
@@ -1749,7 +1749,7 @@ function editBookDialog(b) {
     const name = $('#f-ser').value.trim(); let sr = null;
     if (name) sr = getOrCreateSeries(name);
     const o = { ...b, title, authors: $('#f-auth').value.trim(), seriesId: sr?.id || null, tome: +tm.value || null, status: $('#f-st').value, rating: +$('#f-rt').value || null, startDate: $('#f-sd').value, endDate: $('#f-ed').value, isbn: $('#f-isbn').value.trim(), pages: +$('#f-pg').value || null, cover: $('#f-cv').value.trim(), page: +$('#f-page').value || null, loan: $('#f-loan').value.trim(), tags: $('#f-tags').value.trim(), review: $('#f-rv').value.trim(), pubdate: isoDate($('#f-pd').value), publisher: $('#f-pub').value.trim(), summary: $('#f-sum').value.trim(), kind: $('#f-kind').value };
-    { const ex = Object.assign({}, b.extra || {}), sg = $('#f-sub').value; if (sg) ex.sub = sg; else delete ex.sub; o.extra = ex; }
+    { const ex = Object.assign({}, b.extra || {}), sg = $('#f-sub') ? $('#f-sub').value : ''; if (sg) ex.sub = sg; else delete ex.sub; o.extra = ex; }
     o.title = mangaTitle(o);
     if (isNew) { const d = findDuplicate(o); if (d && !confirm(`« ${d.title} » existe déjà. Ajouter quand même ?`)) return; o.id = uid(); o.addedAt = new Date().toISOString(); state.books.push(o); }
     else state.books[state.books.findIndex(x => x.id === o.id)] = o;
