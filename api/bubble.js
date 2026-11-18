@@ -5,6 +5,7 @@
 const UA = { 'User-Agent': 'DansMaBulle/1.0 (bibliotheque personnelle)' };
 let INDEX = null, INDEX_T = 0;
 
+const deco = t => String(t).replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&nbsp;/g, ' ').replace(/&rsquo;|&lsquo;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const slug = s => norm(s).replace(/ /g, '-');
 const MOIS = { janv: 1, janvier: 1, 'févr': 2, 'fevr': 2, 'février': 2, mars: 3, avr: 4, avril: 4, mai: 5, juin: 6, juil: 7, juillet: 7, 'août': 8, aout: 8, sept: 9, septembre: 9, oct: 10, octobre: 10, nov: 11, novembre: 11, 'déc': 12, dec: 12, 'décembre': 12 };
@@ -23,12 +24,12 @@ async function getIndex() {
   }
   INDEX = idx; INDEX_T = Date.now(); return idx;
 }
-const lignes = html => html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, '\n').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').split('\n').map(l => l.trim()).filter(Boolean);
+const lignes = html => html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, '\n').split('\n').map(deco).map(l => l.trim()).filter(Boolean);
 const dateFr = t => { const m = String(t || '').match(/(\d{1,2})\s+([A-Za-zéûôàèç]+)\.?\s+(\d{4})/); if (!m) return ''; const mo = MOIS[m[2].toLowerCase()]; return mo ? `${m[3]}-${String(mo).padStart(2, '0')}-${String(+m[1]).padStart(2, '0')}` : ''; };
 
 function lireSerie(html, nom) {
   const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-  if (!h1 || norm(h1[1].replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'")) !== norm(nom)) return null;
+  if (!h1 || norm(deco(h1[1].replace(/<[^>]+>/g, ' '))) !== norm(nom)) return null;
   const L = lignes(html), st = L.slice(0, 150).find(l => l === 'Terminée' || l === 'En cours');
   if (!st) return null;
   let n = null; for (const l of L.slice(0, 200)) { const m = l.match(/^(\d+) tomes?$/); if (m) { n = +m[1]; break; } }
