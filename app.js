@@ -1188,7 +1188,7 @@ function mangaTitle(b) {
   return sr.name.trim() + ' T' + String(b.tome).padStart(2, '0');
 }
 /* ---------- Compléter à la carte : un livre, une série, une sélection ---------- */
-async function fillBook(b) {
+async function fillBook(b, opts) {
   if (/anilist\.co/.test(b.cover || '')) b.cover = '';   // image de série (souvent le tome 1) : on cherche la vraie couverture de ce tome
   const snap = () => JSON.stringify([b.cover, b.authors, b.pages, b.publisher, b.pubdate, b.summary, b.kind, b.title, (b.extra || {}).sub]), before = snap(); let cats = '';
   if (b.isbn) {
@@ -1210,6 +1210,25 @@ async function fillBook(b) {
         if (!b.isbn && r.isbn && !state.books.some(x => x.id !== b.id && isbnNorm(x.isbn) === r.isbn)) b.isbn = r.isbn;
       }
     } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; }
+  }
+  if (opts && opts.bubble && ['bd', 'comics', 'manga'].includes(b.kind)) {   // Bubble (bubblebd.com) via la fonction /api/bubble : statut et nombre de tomes de la série, éditeur / date / pages de l'album
+    try {
+      const sr = seriesById(b.seriesId);
+      if (sr && sr.name) {
+        const j = await fetch('/api/bubble?serie=' + encodeURIComponent(sr.name) + (b.tome ? '&tome=' + encodeURIComponent(b.tome) : '')).then(r => r.json());
+        if (j && j.ok) {
+          let chg = false;
+          if (!sr.pubStatus && j.pub_status) { sr.pubStatus = j.pub_status; chg = true; }
+          if (!sr.total && j.total) { sr.total = j.total; chg = true; }
+          const a = j.album;
+          if (a && (!b.isbn || !a.isbn || isbnNorm(a.isbn) === isbnNorm(b.isbn))) {
+            if (!b.publisher && a.publisher) b.publisher = a.publisher;
+            if (b.isbn && a.isbn) { if (!b.pubdate && a.pubdate) b.pubdate = a.pubdate; if (!b.pages && a.pages) b.pages = a.pages; }
+          }
+          if (chg) save();
+        }
+      }
+    } catch (e) {}
   }
   if (b.isbn && !b.cover) { try { const u = await coverByISBN(b.isbn); if (u) b.cover = u; } catch (e) {} }
   if (b.isbn && !b.summary) { try { const t = await enFrancais(await summaryByISBN(b.isbn)); if (t) b.summary = t; } catch (e) {} }
@@ -1575,7 +1594,7 @@ function openFiche(id) {
   $('#f-sync').onclick = async () => {
     const bt = $('#f-sync'); bt.disabled = true; bt.classList.add('busy'); bt.innerHTML = '<span class="spin">⟳</span> Recherche en cours…';
     toast('⟳ Recherche en cours (Google, Open Library, BnF)…', 60000);
-    let ok = false, err = false; try { ok = await fillBook(b); } catch (e) { err = true; }
+    let ok = false, err = false; try { ok = await fillBook(b, { bubble: true }); } catch (e) { err = true; }
     const lim = lastLimited; save(); openFiche(b.id);
     toast(ok ? 'Fiche complétée' + (lim ? ' (Google limité, partiel)' : '') : err ? 'Erreur réseau, réessaie' : lim ? 'Google est limité pour le moment, réessaie plus tard' : 'Rien de nouveau trouvé');
   };
