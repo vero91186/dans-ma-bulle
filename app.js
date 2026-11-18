@@ -1519,10 +1519,11 @@ function openFiche(id) {
       <label>Page actuelle</label>${inp('page', b.page, '', 'type="number" min="0"')}
     </div>
     <div class="fright">
+      <div class="fcard" id="f-sumcard"><div class="fch">📖 RÉSUMÉ</div>
+        <div id="f-sumbox"><textarea data-f="summary" rows="8" style="width:100%;min-height:9em" placeholder="Aucun résumé pour l’instant : clique sur « Chercher un résumé » ou écris-le ici.">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button><div id="sum-res"></div></div></div>
       <div class="fcard"><div class="fch">ⓘ INFORMATIONS <span class="fa"><button class="ghost" id="f-sync" title="Compléter via l’ISBN ou le titre">⟳</button><button class="ghost" id="f-sum">Résumé ›</button></span></div>
         ${provenance(b)}
         <label class="valrow"><input type="checkbox" id="f-one" ${isOne(b) ? 'checked' : ''}> <b>📕 One-shot</b> <span class="mut">Volume unique : pas de série ni de tome à classer.</span></label>
-        <div id="f-sumbox" hidden><textarea data-f="summary" rows="6" placeholder="Résumé">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button><div id="sum-res"></div></div>
         ${row('Titre', inp('title', b.title))}
         ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
         ${!b.kind || b.kind === 'roman' ? row('Sous-genre', `<select data-f="x.sub">${subOptions(x.sub || '')}</select>`) : ''}
@@ -1568,8 +1569,7 @@ function openFiche(id) {
   el.querySelectorAll('[data-star]').forEach(i => i.onclick = () => { const n = +i.dataset.star; b.rating = b.rating === n ? null : n; save(); ratingDOM(); });
   $('#f-fav').onclick = e => { b.fav = b.fav ? 0 : 1; save(); e.currentTarget.classList.toggle('on', !!b.fav); };
   $('#f-st').onclick = () => { b.status = NEXT_STATUS[b.status] || 'toread'; const t = new Date().toISOString().slice(0, 10); if (b.status === 'reading' && !b.startDate) b.startDate = t; if (b.status === 'read' && !b.endDate) b.endDate = t; save(); const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; };
-  $('#f-sum').onclick = () => { const bx = $('#f-sumbox'); bx.hidden = !bx.hidden; };
-  if (b.summary) $('#f-sumbox').hidden = false;
+  $('#f-sum').onclick = () => { const c = $('#f-sumcard'); c.scrollIntoView({ block: 'center' }); const t = c.querySelector('textarea'); if (t) t.focus(); };
   $('#f-one').onchange = e => { b.extra = Object.assign({}, b.extra || {}, { oneshot: e.target.checked }); save(); toast(e.target.checked ? 'Marqué one-shot 📕' : 'One-shot retiré'); };
   $('#f-sync').onclick = async () => {
     const bt = $('#f-sync'); bt.disabled = true; bt.classList.add('busy'); bt.innerHTML = '<span class="spin">⟳</span> Recherche en cours…';
