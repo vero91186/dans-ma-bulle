@@ -27,13 +27,13 @@ async function getIndex() {
 const lignes = html => html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, '\n').split('\n').map(deco).map(l => l.trim()).filter(Boolean);
 const dateFr = t => { const m = String(t || '').match(/(\d{1,2})\s+([A-Za-zéûôàèç]+)\.?\s+(\d{4})/); if (!m) return ''; const mo = MOIS[m[2].toLowerCase()]; return mo ? `${m[3]}-${String(mo).padStart(2, '0')}-${String(+m[1]).padStart(2, '0')}` : ''; };
 
-function lireSerie(html, nom) {
+function lireSerie(html, nom, sl) {
   const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
   if (!h1 || norm(deco(h1[1].replace(/<[^>]+>/g, ' '))) !== norm(nom)) return null;
   const L = lignes(html), st = L.slice(0, 150).find(l => l === 'Terminée' || l === 'En cours');
   if (!st) return null;
   let n = null; for (const l of L.slice(0, 200)) { const m = l.match(/^(\d+) tomes?$/); if (m) { n = +m[1]; break; } }
-  const albums = {}; for (const m of html.matchAll(/href="((?:https:\/\/www\.bubblebd\.com)?\/[^"\s]+-tome-(\d+)-[^"\s]*\/album\/[^"\s]+)"/g)) albums[m[2]] = m[1].startsWith('http') ? m[1] : 'https://www.bubblebd.com' + m[1];
+  const albums = {}; for (const m of html.matchAll(/href="((?:https:\/\/www\.bubblebd\.com)?\/([^"\/\s]+)\/album\/[^"\s]+)"/g)) { const t = m[2].match(/^(.+)-tome-(\d+)(?:-|$)/); if (t && t[1] === sl && !albums[t[2]]) albums[t[2]] = m[1].startsWith('http') ? m[1] : 'https://www.bubblebd.com' + m[1]; }
   return { pub_status: st === 'Terminée' ? 'finished' : 'ongoing', total: st === 'Terminée' ? n : null, albums };
 }
 function lireAlbum(html) {
@@ -50,7 +50,7 @@ module.exports = async (req, res) => {
     const idx = await getIndex(), us = idx.get(slug(serie));
     if (!us) return res.json({ ok: false, erreur: 'série introuvable sur Bubble' });
     if (us.size > 1) return res.json({ ok: false, erreur: 'plusieurs séries du même nom sur Bubble : ignorée par prudence' });
-    const url = [...us][0], s = lireSerie(await get(url), serie);
+    const url = [...us][0], s = lireSerie(await get(url), serie, url.split('/')[3]);
     if (!s) return res.json({ ok: false, erreur: 'page série illisible ou titre différent', url });
     const out = { ok: true, url, pub_status: s.pub_status, total: s.total, album: null };
     if (tome && s.albums[tome]) { try { out.album = Object.assign({ url: s.albums[tome] }, lireAlbum(await get(s.albums[tome]))); } catch (e) {} }
