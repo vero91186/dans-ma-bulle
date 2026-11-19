@@ -593,7 +593,7 @@ function vSeries() {
   const nbT = k => all.filter(s => (serieType(s) || 'none') === k).length;
   const rows = all.filter(s => (serF === 'all' || (s.pubStatus || '') === (serF === 'none' ? '' : serF)) && (serT === 'all' || (serieType(s) || 'none') === serT));
   const badTot = all.filter(x => x.total && x.total < Math.max(0, ...ownedTomes(x.id)));
-  view.innerHTML = `${badTot.length ? `<div class="alert" id="badtot" style="cursor:pointer">⚠ ${badTot.length} série(s) ont un total de tomes inférieur à ce que tu possèdes (ex. ${esc(badTot[0].name)} : ${badTot[0].total}) → <b>Effacer ces totaux</b></div>` : ''}<div class="filters">${[['all', 'Tous types', all.length], ...Object.entries(KINDS).map(([k, l]) => [k, l, nbT(k)]), ['none', 'Sans type', nbT('none')]].filter(([k, , n]) => k === 'all' || n || serT === k).map(([k, l, n]) => `<button class="ghost ${serT === k ? 'on' : ''}" data-st="${k}">${l} (${n})</button>`).join('')}</div><div class="filters">${[['all', 'Toutes', all.length], ['ongoing', 'En cours', nbSt('ongoing')], ['finished', 'Terminées', nbSt('finished')], ['dropped', 'Abandonnées', nbSt('dropped')], ['none', 'Sans statut', nbSt('')]].map(([k, l, n]) => `<button class="ghost ${serF === k ? 'on' : ''}" data-sf="${k}">${l} (${n})</button>`).join('')}<button class="ghost" id="sfill" title="Statut, tomes parus et à paraître, pour toutes les séries suivies">⟳ Compléter les séries automatiquement</button><button class="ghost" id="sana" title="Analyse chaque série et propose : en cours, terminée ou abandonnée">🔍 Analyse série</button></div><div class="mut" id="sprog" style="margin:6px 0"></div><div class="row"><h2 style="flex:3">Séries (${rows.length})</h2><button class="ghost" id="shp" style="flex:0;white-space:nowrap">🛒 Courses</button><button class="ghost" id="cls" style="flex:0;white-space:nowrap">À classer</button></div>` + (rows.map(s => {
+  view.innerHTML = `${badTot.length ? `<div class="alert" id="badtot" style="cursor:pointer">⚠ ${badTot.length} série(s) ont un total de tomes inférieur à ce que tu possèdes (ex. ${esc(badTot[0].name)} : ${badTot[0].total}) → <b>Effacer ces totaux</b></div>` : ''}<div class="filters">${[['all', 'Tous types', all.length], ...Object.entries(KINDS).map(([k, l]) => [k, l, nbT(k)]), ['none', 'Sans type', nbT('none')]].filter(([k, , n]) => k === 'all' || n || serT === k).map(([k, l, n]) => `<button class="ghost ${serT === k ? 'on' : ''}" data-st="${k}">${l} (${n})</button>`).join('')}</div><div class="filters">${[['all', 'Toutes', all.length], ['ongoing', 'En cours', nbSt('ongoing')], ['finished', 'Terminées', nbSt('finished')], ['dropped', 'Abandonnées', nbSt('dropped')], ['none', 'Sans statut', nbSt('')]].map(([k, l, n]) => `<button class="ghost ${serF === k ? 'on' : ''}" data-sf="${k}">${l} (${n})</button>`).join('')}<button class="ghost" id="sfill" title="Statut, tomes parus et à paraître, pour toutes les séries suivies">⟳ Compléter les séries automatiquement</button><button class="ghost" id="sana" title="Analyse uniquement les séries sans statut et propose : en cours, terminée ou abandonnée">🔍 Analyser les séries sans statut (${all.filter(s => hasBooks(s.id) && !s.pubStatus).length})</button></div><div class="mut" id="sprog" style="margin:6px 0"></div><div class="row"><h2 style="flex:3">Séries (${rows.length})</h2><button class="ghost" id="shp" style="flex:0;white-space:nowrap">🛒 Courses</button><button class="ghost" id="cls" style="flex:0;white-space:nowrap">À classer</button></div>` + (rows.map(s => {
     const own = ownedTomes(s.id), miss = missingTomes(s), max = Math.max(s.total || 0, ...own, ...upcoming(s).map(f => f.tome), 0);
     const sc = serieCover(s);
     return `<div class="card" data-s="${s.id}" style="display:flex;gap:12px;align-items:flex-start">${sc ? `<img src="${esc(sc)}" alt="" loading="lazy" style="width:56px;height:80px;object-fit:cover;border-radius:6px;flex:0 0 auto;background:var(--bd)">` : ''}<div style="flex:1;min-width:0"><b>${esc(s.name)}</b> ${serieType(s) ? `<span class="chip">${KINDS[serieType(s)] || ''}</span> ` : ''}${s.pubStatus ? `<span class="chip ${s.pubStatus === 'ongoing' ? 'soon' : ''}">${PUB[s.pubStatus]}</span> ` : ''}<span class="mut">${own.length}${max ? ' / ' + max : ''} tomes${s.total ? '' : ' (total inconnu)'}</span>${progressLine(s)}${suivie(s) ? (({ parus, futurs }) => parus || futurs.length ? `<div class="mut">${parus ? 'Parus : ' + parus : ''}${futurs.length ? ' · À paraître : ' + futurs.slice(0, 3).map(f => 'T' + f.tome + ' (' + dateAff(f) + ')').join(', ') + (futurs.length > 3 ? '…' : '') : ''}</div>` : '')(statsSerie(s)) : ''}
@@ -617,7 +617,7 @@ function vSeries() {
     }
     save(); toast(`${i} série(s) complétée(s)${enrichStop ? ' (interrompu)' : ''}`); vSeries();
   };
-  $('#sana').onclick = () => analyseSeries(rows, $('#sprog'));
+  $('#sana').onclick = () => analyseSeries(all, $('#sprog'));
   view.querySelectorAll('[data-s]').forEach(c => c.onclick = () => editSeries(seriesById(c.dataset.s)));
   $('#cls').onclick = () => { tab = 'classify'; render(); };
   $('#shp').onclick = () => { tab = 'shop'; render(); };
@@ -640,8 +640,8 @@ function verdictSerie(s, m) {
   return ['', 'pas assez d’informations'];
 }
 async function analyseSeries(rows, el) {
-  const list = rows.filter(s => hasBooks(s.id));
-  if (!list.length) { el.textContent = 'Aucune série à analyser.'; return; }
+  const list = rows.filter(s => hasBooks(s.id) && !s.pubStatus);   // seulement les séries sans statut
+  if (!list.length) { el.textContent = 'Toutes les séries ont déjà un statut.'; return; }
   enrichStop = false; el.innerHTML = '<button class="ghost" id="astop">Arrêter</button> <span id="ap"></span>';
   $('#astop').onclick = () => { enrichStop = true; };
   const res = []; let i = 0;
