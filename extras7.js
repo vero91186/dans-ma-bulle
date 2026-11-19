@@ -109,3 +109,27 @@ vPlus = function () {
   view.insertAdjacentHTML('afterbegin', `<div class="card" data-go8="auto" style="cursor:pointer"><b>✦ Recherches automatiques</b><div class="mut">Ce que les tâches de nuit ont examiné ou complété</div></div>`);
   view.querySelectorAll('[data-go8]').forEach(c => c.onclick = () => { tab = 'auto'; render(); });
 };
+
+/* ---------- Contrôle des règles permanentes ---------- */
+function vControle() {
+  const bs = state.books.filter(b => !isHidden(b)), tit = b => b.title || '';
+  const mangaKo = bs.filter(b => b.kind === 'manga' && b.seriesId && !/ T\d{2,}\s*$/.test(tit(b)));
+  const sansSerie = bs.filter(b => b.tome && !b.seriesId && b.status !== 'wish');
+  const genres = {}; bs.forEach(b => { if (b.seriesId && b.kind) (genres[b.seriesId] = genres[b.seriesId] || new Set()).add(b.kind); });
+  const mixtes = Object.entries(genres).filter(([, g]) => g.size > 1).map(([id, g]) => ({ nom: ((state.series.find(x => x.id === id) || {}).name || '?'), g: [...g].map(k => KINDS[k] || k).join(' / ') }));
+  const bloc = (t, l, f) => `<h3>${t} <span class="mut">· ${l.length}</span></h3>${l.slice(0, 30).map(f).join('') || '<p class="mut">Rien à signaler ✓</p>'}${l.length > 30 ? `<p class="mut">… et ${l.length - 30} autres</p>` : ''}`;
+  const lb = b => `<div class="card" data-ctl="${b.id}" style="padding:8px 12px;cursor:pointer">${esc(tit(b))}</div>`;
+  view.innerHTML = `<div class="row">${back6}<h2 style="flex:3;margin:0;text-align:center">✔ Contrôle des règles</h2></div>
+    <p class="mut">Vérifie tes règles permanentes. Touche un livre pour le corriger.</p>
+    ${bloc('Mangas dont le titre n’est pas « Série T01 »', mangaKo, lb)}
+    ${bloc('Livres avec un numéro de tome mais sans série', sansSerie, lb)}
+    ${bloc('Séries aux genres mélangés (à trancher)', mixtes, m => `<div class="card" style="padding:8px 12px"><b>${esc(m.nom)}</b> <span class="mut">${esc(m.g)}</span></div>`)}`;
+  wireBack6();
+  view.querySelectorAll('[data-ctl]').forEach(c => c.onclick = () => { const b = state.books.find(x => x.id === c.dataset.ctl); if (b) editBook(b); });
+}
+const _vPlus9 = vPlus;
+vPlus = function () {
+  _vPlus9();
+  view.insertAdjacentHTML('afterbegin', `<div class="card" data-go9="controle" style="cursor:pointer"><b>✔ Contrôle des règles</b><div class="mut">Titres de mangas, tomes sans série, genres mélangés</div></div>`);
+  view.querySelectorAll('[data-go9]').forEach(c => c.onclick = () => { tab = 'controle'; render(); });
+};

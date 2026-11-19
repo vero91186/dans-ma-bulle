@@ -383,3 +383,5 @@ select:focus,input:focus,textarea:focus{outline:2px solid var(--pri);outline-off
 
 .sm.ia{background:#8b5cf6}
 .book>.sm.ia,.t2>.sm.ia{top:auto;right:auto;bottom:6px;left:6px}
+
+@media (min-width:600px) and (max-width:899px){.grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
