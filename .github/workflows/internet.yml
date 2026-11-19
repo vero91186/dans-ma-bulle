@@ -26,5 +26,4 @@ jobs:
           BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
           GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
           DELAI_JOURS: ${{ inputs.delai_jours || '30' }}
-          SOUSGENRE: '0'   # le classement des sous-genres est fait chaque nuit par la tâche Claude
         run: python enrichir_internet.py

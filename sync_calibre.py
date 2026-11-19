@@ -136,15 +136,10 @@ def genre_depuis_tags(tags_list):
         if g: return g
     return None
 EXT_FORMATS = {'cbz', 'cbr', 'cb7', 'epub', 'pdf', 'mobi', 'azw3', 'azw', 'txt', 'docx', 'doc', 'fb2', 'lit', 'rar', 'zip', 'original_epub'}
-SOUS_GENRES = {'fantasy': 'Fantasy', 'sf': 'Science-fiction', 'policier': 'Policier / Thriller', 'romance': 'Romance', 'historique': 'Historique', 'classique': 'Classique', 'jeunesse': 'Jeunesse', 'essai': 'Essai / Document',
-                 'horreur': 'Horreur', 'aventure': 'Aventure', 'humour': 'Humour', 'contemporain': 'Littérature contemporaine', 'biographie': 'Biographie / Témoignage', 'poesie': 'Poésie / Théâtre', 'devperso': 'Développement personnel',
-                 'erotique': 'Érotique', 'espionnage': 'Espionnage', 'guerre': 'Guerre / Militaire', 'western': 'Western', 'mythologie': 'Mythologie / Contes', 'nouvelles': 'Nouvelles / Recueil', 'ya': 'Young adult', 'graphique': 'Roman graphique', 'lightnovel': 'Light novel', 'histoire': 'Histoire', 'sciences': 'Sciences', 'religion': 'Religion / Spiritualité', 'voyage': 'Voyage', 'art': 'Art', 'cuisine': 'Cuisine', 'politique': 'Politique / Société',
-                 'chicklit': 'Chick lit / Feel good', 'policierhisto': 'Policier historique', 'postapo': 'Post-apocalyptique', 'steampunk': 'Steampunk', 'superheros': 'Super-héros', 'uchronie': 'Uchronie', 'saga': 'Saga familiale', 'epistolaire': 'Roman épistolaire', 'terroir': 'Roman régional / Terroir', 'psychologie': 'Psychologie', 'sante': 'Santé / Médecine', 'philosophie': 'Philosophie', 'droit': 'Droit / Fiscalité', 'economie': 'Économie / Gestion', 'informatique': 'Informatique', 'sport': 'Sport', 'nature': 'Nature / Animaux', 'jardinage': 'Jardinage / Loisirs créatifs', 'education': 'Éducation / Pédagogie', 'livrejeu': 'Livre-jeu', 'activites': 'Livre d’activités', 'dico': 'Dictionnaire / Encyclopédie', 'pratique': 'Livre pratique'}
 ANCIENNES_ETIQ = {'a traiter', 'inexistant'}   # anciennes étiquettes de travail : retirées du site et de Calibre
 def tags_avec_formats(tags_list, fmts):
     """Étiquettes SANS les extensions de fichiers (le format est gardé à part dans extra.fmt) ni les anciennes étiquettes de travail."""
-    ns = {norm(v) for v in SOUS_GENRES.values()}
-    t = [x for x in tags_list if x.strip().lower() not in EXT_FORMATS and norm(x) not in ANCIENNES_ETIQ and norm(x) not in ns]
+    t = [x for x in tags_list if x.strip().lower() not in EXT_FORMATS and norm(x) not in ANCIENNES_ETIQ]
     return ', '.join(t) or None
 def fmt_txt(fmts): return ','.join(sorted(set(f.lower() for f in fmts))) or None
 
@@ -672,8 +667,6 @@ if MODE_VC in ('apercu', 'ecrire'):
   try:
     import datetime as _d2, subprocess
     LABEL_GENRE = {'manga': 'Manga', 'bd': 'BD', 'comics': 'Comics', 'roman': 'Roman', 'autre': 'Autre'}
-    LABEL_SUB = SOUS_GENRES
-    NORM_SUB = {norm(v) for v in LABEL_SUB.values()}
     noms_s = {x['id']: x['name'] for x in lire('ml_series', 'id,name')}
     site = {b['calibre_id']: b for b in lire('ml_books', 'id,calibre_id,title,authors,series_id,tome,kind,cover,extra') if b.get('calibre_id')}
     def liste_auteurs(t): return [a.strip() for a in re.split(r',|;| & ', t or '') if a.strip()]
@@ -691,12 +684,12 @@ if MODE_VC in ('apercu', 'ecrire'):
         if sn:
             if sn != (c['series'] or ''): d['series'] = sn
             if b.get('tome') and b['tome'] != c['tome']: d['tome'] = int(b['tome'])
-        g = b.get('kind'); sg = (b.get('extra') or {}).get('sub') if g in (None, '', 'roman') else None   # sous-genre : romans seulement
-        voulu = ([LABEL_GENRE[g]] if g in LABEL_GENRE else genres_tags(c['tl'])) + ([LABEL_SUB[sg]] if sg in LABEL_SUB else [])   # le site fait foi : sans sous-genre sur le site, l'ancienne étiquette de sous-genre est retirée de Calibre
-        actuel = genres_tags(c['tl']) + [x for x in c['tl'] if norm(x) in NORM_SUB]
+        g = b.get('kind')
+        voulu = [LABEL_GENRE[g]] if g in LABEL_GENRE else genres_tags(c['tl'])
+        actuel = genres_tags(c['tl'])
         base = [x for x in c['tl'] if norm(x) not in ANCIENNES_ETIQ]
-        if (g in LABEL_GENRE or sg in LABEL_SUB) and sorted(norm(x) for x in voulu) != sorted(norm(x) for x in actuel):
-            d['tags'] = [x for x in base if not GENRES_TAG.get(norm(x)) and norm(x) not in NORM_SUB] + voulu
+        if g in LABEL_GENRE and sorted(norm(x) for x in voulu) != sorted(norm(x) for x in actuel):
+            d['tags'] = [x for x in base if not GENRES_TAG.get(norm(x))] + voulu
         elif len(base) != len(c['tl']):
             d['tags'] = base
         cv = (b.get('cover') or '').strip()
