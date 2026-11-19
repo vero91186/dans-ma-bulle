@@ -1101,9 +1101,9 @@ async function wikiSummary(nom) {
   }
   wikiCache.set(nn, res); return res;
 }
-/* Mangas : le titre est toujours « Nom de la série T01 » (tome sur 2 chiffres au moins) */
+/* Tout livre d'une série : le titre est toujours « Nom de la série T01 » (tome sur 2 chiffres au moins) */
 function mangaTitle(b) {
-  if (b.kind !== 'manga' || !b.seriesId || !b.tome) return b.title;
+  if (!b.seriesId || !b.tome) return b.title;
   const sr = seriesById(b.seriesId); if (!sr || !sr.name) return b.title;
   return sr.name.trim() + ' T' + String(b.tome).padStart(2, '0');
 }
