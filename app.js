@@ -404,7 +404,7 @@ let layout = 'series'; try { layout = localStorage.getItem('ml_layout') || 'seri
 const GROUPS = { serie: 'Série', auteur: 'Auteur', editeur: 'Éditeur', type: 'Type', annee: 'Année de parution', statut: 'Statut' };
 let groupBy = 'serie'; try { groupBy = localStorage.getItem('ml_group') || 'serie'; } catch (e) {}
 let flt = { incomplete: false, removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, oneshot: false, ia: false, nia: false }, filterOpen = false;
-let authorF = '', pubF = '';
+let authorF = '', pubF = '', tagF = '';
 const topValues = (get, n) => { const c = new Map(); for (const b of state.books) for (const v of get(b)) if (v) c.set(v, (c.get(v) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]).sort((a, b) => a.localeCompare(b, 'fr')); };
 const FLT = { incomplete: '⚠ Fiches incomplètes', removed: 'Retirés de Calibre', hidden: 'Masqués',  fav: '♥ Favoris', oneshot: '📕 One-shots', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons', ia: '✦ Déjà recherchés', nia: 'Jamais recherchés' };
 const setLayout = l => { layout = l; try { localStorage.setItem('ml_layout', l); } catch (e) {} };
@@ -418,7 +418,7 @@ const SYN = new Map(); SYN_GROUPS.forEach(g => g.forEach(w => { const n = norm(w
 const stemW = w => w.length > 4 ? w.replace(/(s|x)$/, '') : w;
 const kwMatch = (k, q) => { if (!q) return true; if (k.includes(q)) return true; return q.split(' ').filter(Boolean).every(w => { const s = stemW(w); return k.includes(w) || k.includes(s) || (SYN.get(w) || SYN.get(s) || []).some(x => k.includes(x)); }); };
 
-const nActive = () => (filter !== 'all') + (kindF !== 'all') + Object.values(flt).filter(Boolean).length + !!authorF + !!pubF;
+const nActive = () => (filter !== 'all') + (kindF !== 'all') + Object.values(flt).filter(Boolean).length + !!authorF + !!pubF + !!tagF;
 function vLibrary() {
   const dups = dupKeys(), yr = state.goal.year, q = norm(query);
   const sm = new Map(state.series.map(s => [s.id, s.name])), nsm = new Map();
@@ -433,7 +433,7 @@ function vLibrary() {
     lecture: (a, b) => (b.endDate || '').localeCompare(a.endDate || ''),
     note: (a, b) => (b.rating || 0) - (a.rating || 0)
   }[layout === 'series' ? 'serie' : sortBy];
-  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!authorF || norm(b.authors).includes(norm(authorF)) || norm(authorsText(b)).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.oneshot || isOne(b)) && (!flt.ia || claudeMark(b).includes('class="sm ia"')) && (!flt.nia || !claudeMark(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.incomplete || fichManque(b).length) && (!flt.fav || b.fav) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || kwMatch(skey(b) + ' ' + nsn(b.seriesId), q))).sort(cmp);
+  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!authorF || norm(b.authors).includes(norm(authorF)) || norm(authorsText(b)).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (!tagF || norm(b.tags).includes(norm(tagF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.oneshot || isOne(b)) && (!flt.ia || claudeMark(b).includes('class="sm ia"')) && (!flt.nia || !claudeMark(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.incomplete || fichManque(b).length) && (!flt.fav || b.fav) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || kwMatch(skey(b) + ' ' + nsn(b.seriesId), q))).sort(cmp);
   const pct = Math.min(100, Math.round(readY / (state.goal.target || 1) * 100));
   const shown = list.slice(0, limit);
   const groups = [], gidx = new Map();
@@ -470,6 +470,7 @@ function vLibrary() {
       <div class="mut">Type</div><div class="filters">${[['all', 'Tous types'], ...Object.entries(KINDS), ['none', 'Sans type']].map(([k, l]) => `<button class="ghost ${kindF === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
       <div class="row"><div><label>Auteur</label><input id="f-au" list="dl-au" value="${esc(authorF)}" placeholder="Nom de l’auteur"><datalist id="dl-au">${topValues(b => authorsDisp(b), 2500).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>
         <div><label>Éditeur</label><input id="f-pu" list="dl-pu" value="${esc(pubF)}" placeholder="Nom de l’éditeur"><datalist id="dl-pu">${topValues(b => [b.publisher], 800).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div></div>
+      <div class="row"><div><label>Mot-clé</label><input id="f-tg" list="dl-tg" value="${esc(tagF)}" placeholder="Un mot-clé (étiquette)"><datalist id="dl-tg">${topValues(b => String(b.tags || '').split(/[,;]/).map(x => x.trim()), 1500).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div></div>
       <div class="mut" style="margin-top:8px">Autres</div><div class="filters">${Object.entries(FLT).map(([k, l]) => `<button class="ghost ${flt[k] ? 'on' : ''}" data-x="${k}">${l}</button>`).join('')}</div>
       <button class="ghost" id="fclr">Tout réinitialiser</button></div>` : ''}
     ${completeLegend(list)}
@@ -485,10 +486,11 @@ function vLibrary() {
   $('#fbtn').onclick = () => { filterOpen = !filterOpen; vLibrary(); };
   if ($('#gb')) $('#gb').onchange = e => { groupBy = e.target.value; try { localStorage.setItem('ml_group', groupBy); } catch (_) {} limit = 120; vLibrary(); };
   view.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { flt[b.dataset.x] = !flt[b.dataset.x]; limit = 120; vLibrary(); });
-  const af = $('#f-au'), pf = $('#f-pu');
+  const af = $('#f-au'), pf = $('#f-pu'), tf = $('#f-tg');
+  if (tf) { tf.oninput = () => { tagF = tf.value; limit = 120; clearTimeout(tf.t); tf.t = setTimeout(() => { vLibrary(); const n = $('#f-tg'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 350); }; }
   if (af) { af.oninput = () => { authorF = af.value; limit = 120; clearTimeout(af.t); af.t = setTimeout(() => { vLibrary(); const n = $('#f-au'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 350); }; }
   if (pf) { pf.oninput = () => { pubF = pf.value; limit = 120; clearTimeout(pf.t); pf.t = setTimeout(() => { vLibrary(); const n = $('#f-pu'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 350); }; }
-  if ($('#fclr')) $('#fclr').onclick = () => { authorF = ''; pubF = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); limit = 120; vLibrary(); };
+  if ($('#fclr')) $('#fclr').onclick = () => { authorF = ''; pubF = ''; tagF = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); limit = 120; vLibrary(); };
   if ($('#so')) $('#so').onchange = e => { sortBy = e.target.value; vLibrary(); };
   view.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { setLayout(b.dataset.l); limit = 120; vLibrary(); });
   view.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter = b.dataset.f; limit = 120; vLibrary(); });
@@ -1557,9 +1559,9 @@ function openFiche(id) {
     e2.querySelectorAll('button[data-i]').forEach(bt => bt.onclick = () => { b.summary = list[+bt.dataset.i].summary.slice(0, 4000); save(); reopen(); toast('Résumé enregistré'); });
   });
   $('#f-bib').onclick = () => { if (!au[0]) return toast('Pas d’auteur sur cette fiche'); openBiblio(au[0]); };
-  $('#f-books').onclick = () => { authorF = au[0] || ''; pubF = ''; query = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); el.remove(); document.body.classList.remove('fiche-on'); tab = 'library'; render(); };
+  $('#f-books').onclick = () => { authorF = au[0] || ''; pubF = ''; tagF = ''; query = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); el.remove(); document.body.classList.remove('fiche-on'); tab = 'library'; render(); };
   $('#f-serfull').onclick = async () => { if (!sr) return toast('Ce livre n’a pas de série'); await enrichSeriesFull(sr, $('#f-serp')); const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; };
-  $('#f-tomes').onclick = () => { if (!sr) return toast('Ce livre n’a pas de série'); query = sr.name; authorF = ''; pubF = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); el.remove(); document.body.classList.remove('fiche-on'); tab = 'library'; render(); };
+  $('#f-tomes').onclick = () => { if (!sr) return toast('Ce livre n’a pas de série'); query = sr.name; authorF = ''; pubF = ''; tagF = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); el.remove(); document.body.classList.remove('fiche-on'); tab = 'library'; render(); };
   $('#f-hide').onclick = () => { b.extra = Object.assign({}, b.extra, { hidden: !isHidden(b) }); if (!b.extra.hidden) delete b.extra.hidden; save(); close2(); toast(isHidden(b) ? 'Livre masqué' : 'Livre réaffiché'); };
   $('#f-back').onclick = close2; $('#f-ok').onclick = () => { close2(); toast('Enregistré'); };
   $('#f-del').onclick = () => { if (confirm('Supprimer ce livre ?')) { state.books = state.books.filter(z => z.id !== b.id); state.sessions = state.sessions.filter(z => z.bookId !== b.id); save(); close2(); } };
