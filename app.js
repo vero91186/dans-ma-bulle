@@ -404,7 +404,7 @@ let layout = 'series'; try { layout = localStorage.getItem('ml_layout') || 'seri
 const GROUPS = { serie: 'Série', auteur: 'Auteur', editeur: 'Éditeur', type: 'Type', annee: 'Année de parution', statut: 'Statut' };
 let groupBy = 'serie'; try { groupBy = localStorage.getItem('ml_group') || 'serie'; } catch (e) {}
 let flt = { incomplete: false, removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, oneshot: false, ia: false, nia: false }, filterOpen = false;
-let authorF = '', pubF = '', tagF = '';
+let authorF = '', pubF = '', tagF = '', NAVLIST = [];
 const topValues = (get, n) => { const c = new Map(); for (const b of state.books) for (const v of get(b)) if (v) c.set(v, (c.get(v) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]).sort((a, b) => a.localeCompare(b, 'fr')); };
 const FLT = { incomplete: '⚠ Fiches incomplètes', removed: 'Retirés de Calibre', hidden: 'Masqués',  fav: '♥ Favoris', oneshot: '📕 One-shots', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons', ia: '✦ Déjà recherchés', nia: 'Jamais recherchés' };
 const setLayout = l => { layout = l; try { localStorage.setItem('ml_layout', l); } catch (e) {} };
@@ -434,6 +434,7 @@ function vLibrary() {
     note: (a, b) => (b.rating || 0) - (a.rating || 0)
   }[layout === 'series' ? 'serie' : sortBy];
   const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!authorF || norm(b.authors).includes(norm(authorF)) || norm(authorsText(b)).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (!tagF || norm(b.tags).includes(norm(tagF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.oneshot || isOne(b)) && (!flt.ia || claudeMark(b).includes('class="sm ia"')) && (!flt.nia || !claudeMark(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.incomplete || fichManque(b).length) && (!flt.fav || b.fav) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || kwMatch(skey(b) + ' ' + nsn(b.seriesId), q))).sort(cmp);
+  NAVLIST = list.map(x => x.id);   // ordre de la liste affichée, pour passer de fiche en fiche avec les flèches
   const pct = Math.min(100, Math.round(readY / (state.goal.target || 1) * 100));
   const shown = list.slice(0, limit);
   const groups = [], gidx = new Map();
@@ -1423,6 +1424,9 @@ function editBook(b) { if (b && b.id) openFiche(b.id); else editBookDialog(b); }
 /* ---------- Fiche détaillée (page complète) ---------- */
 const FORMATS = ['Broché', 'Poche', 'Relié', 'Ebook', 'CBZ / CBR', 'PDF', 'Audio'];
 const NEXT_STATUS = { toread: 'reading', reading: 'read', read: 'wish', wish: 'toread' };
+if (!window._ficheKeys) { window._ficheKeys = true; document.addEventListener('keydown', e => {
+  if (!document.getElementById('fiche') || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  const bt = e.key === 'ArrowLeft' ? $('#f-prev') : e.key === 'ArrowRight' ? $('#f-next') : null; if (bt && !bt.disabled) { e.preventDefault(); bt.click(); } }); }
 function openFiche(id) {
   const b = state.books.find(x => x.id === id); if (!b) return;
   stopScan(); b.extra = b.extra && typeof b.extra === 'object' ? b.extra : {};
@@ -1435,6 +1439,7 @@ function openFiche(id) {
   const au = (b.authors || '').split(/\s*[,;&]\s*/).filter(Boolean);
   el.innerHTML = `
   <div class="fh"><button class="ghost" id="f-back" title="Retour">←</button><b class="ft">${esc(b.title)}</b>
+    <button class="ghost" id="f-prev" title="Fiche précédente (touche ←)">‹</button><button class="ghost" id="f-next" title="Fiche suivante (touche →)">›</button>
     <button class="ghost" id="f-hide" title="${isHidden(b) ? 'Réafficher' : 'Masquer (doublon)'}">${isHidden(b) ? '👁 Réafficher' : '🙈 Masquer'}</button><button class="ghost danger" id="f-del" title="Supprimer">🗑</button><button class="primary" id="f-ok" title="Terminer">✓</button></div>
   <div class="fbody">
    ${x.removed ? '<div class="alert">⚠ Ce livre n’existe plus dans Calibre (supprimé ou renuméroté). Tu peux le masquer ou le supprimer ; ta fiche (notes, lecture) est conservée.</div>' : ''}
@@ -1485,6 +1490,11 @@ function openFiche(id) {
     </div>
    </div>
   </div>`;
+  { const ids = NAVLIST.includes(b.id) ? NAVLIST : state.books.filter(z => !isHidden(z)).map(z => z.id), k = ids.indexOf(b.id);
+    const go = d => { const n = ids[k + d]; if (n === undefined) return; openFiche(n); const f = document.getElementById('fiche'); if (f) f.scrollTop = 0; };
+    const pv = $('#f-prev'), nx = $('#f-next');
+    if (pv) { pv.disabled = k <= 0; pv.onclick = () => go(-1); }
+    if (nx) { nx.disabled = k < 0 || k >= ids.length - 1; nx.onclick = () => go(1); } }
   const close2 = () => { el.remove(); document.body.classList.remove('fiche-on'); render(); };
   const ratingDOM = () => el.querySelectorAll('[data-star]').forEach(i => i.classList.toggle('f', (b.rating || 0) >= +i.dataset.star));
   el.querySelectorAll('[data-f]').forEach(inpEl => inpEl.onchange = () => {
