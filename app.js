@@ -365,7 +365,9 @@ const MISS = [['couverture', 'couverture'], ['auteur', 'auteur'], ['pages', 'nom
 function completeLegend(list) {
   const n = list.filter(b => !fichManque(b).length).length;
   const inc = list.length - n;
+  const nt = state.books.filter(b => b.seriesId && b.tome && mangaTitle(b) !== (b.title || '')).length;
   return `<div class="synleg"><span class="sm ok">✓</span> Fiche complète <b>${n}</b> sur ${list.length} <button class="ghost ${flt.incomplete ? 'on' : ''}" data-x="incomplete" style="margin-left:8px;padding:2px 10px">${flt.incomplete ? '⚠ Incomplètes seulement · tout afficher' : `⚠ Voir les ${inc} incomplète${inc > 1 ? 's' : ''}`}</button>
+    ${nt ? `<div style="margin-top:6px"><button class="primary" id="ren-titres" style="padding:4px 12px">✎ ${nt} titre${nt > 1 ? 's' : ''} à renommer en « Série T01 » · voir et corriger</button></div>` : ''}
     ${inc ? `<div class="filters" style="margin-top:6px"><span class="mut">Il manque :</span> ${MISS.map(([k, l]) => { const c = list.filter(b => fichManque(b).includes(l)).length; return c ? `<button class="ghost ${flt['m_' + k] ? 'on' : ''}" data-x="m_${k}" style="padding:2px 10px">${l} · ${c}</button>` : ''; }).join('')}</div>` : ''}</div>`;
 }
 
@@ -490,6 +492,7 @@ function vLibrary() {
   if ($('#fenr')) $('#fenr').onclick = async e => { e.preventDefault(); if (list.length > 150 && !confirm(`Compléter ${list.length} livres peut prendre longtemps. Continuer ?`)) return; await enrichBooks(list, $('#fenp')); };
   $('#fbtn').onclick = () => { filterOpen = !filterOpen; vLibrary(); };
   if ($('#gb')) $('#gb').onchange = e => { groupBy = e.target.value; try { localStorage.setItem('ml_group', groupBy); } catch (_) {} limit = 120; vLibrary(); };
+  if ($('#ren-titres')) $('#ren-titres').onclick = () => { tab = 'controle'; render(); window.scrollTo(0, 0); };
   view.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { flt[b.dataset.x] = !flt[b.dataset.x]; limit = 120; vLibrary(); });
   const af = $('#f-au'), pf = $('#f-pu'), tf = $('#f-tg');
   if (tf) { tf.oninput = () => { tagF = tf.value; limit = 120; clearTimeout(tf.t); tf.t = setTimeout(() => { vLibrary(); const n = $('#f-tg'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 350); }; }
