@@ -1864,6 +1864,7 @@ async function autoReleases() { // vérifie en tâche de fond quelques séries p
   if (list.length && (tab === 'home' || tab === 'releases')) render();
 }
 (async () => {
+  if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true })); /* attend que tous les scripts (extras*.js) soient chargés */
   await load();
   if (window.cloudBoot) { try { await cloudBoot(); } catch (e) { console.error(e); toast('Synchronisation indisponible : mode local'); } }
   render(); autoReleases();
