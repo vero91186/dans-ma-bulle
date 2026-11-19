@@ -446,9 +446,10 @@ function fichManque(b) {
   return m;
 }
 const completeMark = b => fichManque(b).length ? '' : '<span class="sm ok" title="Fiche complète" aria-label="Fiche complète">✓</span>';
-/* Pastilles de provenance : ✦ = complété par Claude, ✎ = saisi ou corrigé à la main */
-const claudeMark = b => { const v = Object.values((b.extra && b.extra.src) || {}); const ia = v.some(x => /^Claude/i.test(x)), man = v.some(x => x === 'Manuel');
-  return (ia ? '<span class="sm ia" title="Complété par Claude" aria-label="Complété par Claude">✦</span>' : '') + (man ? '<span class="sm man" title="Saisi ou corrigé à la main" aria-label="Saisi ou corrigé à la main">✎</span>' : ''); };
+/* Pastille ✦ : une recherche automatique (Claude) a déjà examiné la fiche, même si rien n'a été ajouté */
+const rechercheDate = b => { const e = b.extra || {}; return ['cman', 'cbd', 'crom', 'cgen', 'csub'].map(k => e[k]).filter(Boolean).sort().pop() || ''; };
+const claudeMark = b => { const d = rechercheDate(b), v = Object.values((b.extra && b.extra.src) || {}); if (!d && !v.some(x => /^Claude/i.test(x))) return '';
+  const t = d ? `Déjà recherché par Claude (${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)})` : 'Complété par Claude'; return `<span class="sm ia" title="${t}" aria-label="${t}">✦</span>`; };
 function completeLegend(list) {
   const n = list.filter(b => !fichManque(b).length).length;
   const inc = list.length - n;
@@ -491,10 +492,10 @@ let sortBy = 'serie', kindF = 'all', subF = 'all';
 let layout = 'series'; try { layout = localStorage.getItem('ml_layout') || 'series'; } catch (e) {}
 const GROUPS = { serie: 'Série', auteur: 'Auteur', editeur: 'Éditeur', type: 'Type', annee: 'Année de parution', statut: 'Statut' };
 let groupBy = 'serie'; try { groupBy = localStorage.getItem('ml_group') || 'serie'; } catch (e) {}
-let flt = { incomplete: false, removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, oneshot: false, ia: false, man: false }, filterOpen = false;
+let flt = { incomplete: false, removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, oneshot: false, ia: false, nia: false }, filterOpen = false;
 let authorF = '', pubF = '';
 const topValues = (get, n) => { const c = new Map(); for (const b of state.books) for (const v of get(b)) if (v) c.set(v, (c.get(v) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]).sort((a, b) => a.localeCompare(b, 'fr')); };
-const FLT = { incomplete: '⚠ Fiches incomplètes', removed: 'Retirés de Calibre', hidden: 'Masqués',  fav: '♥ Favoris', oneshot: '📕 One-shots', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons', ia: '✦ Complétés par Claude', man: '✎ Saisis à la main' };
+const FLT = { incomplete: '⚠ Fiches incomplètes', removed: 'Retirés de Calibre', hidden: 'Masqués',  fav: '♥ Favoris', oneshot: '📕 One-shots', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons', ia: '✦ Déjà recherchés', nia: 'Jamais recherchés' };
 const setLayout = l => { layout = l; try { localStorage.setItem('ml_layout', l); } catch (e) {} };
 try { const th = localStorage.getItem('ml_theme') || 'dark'; if (th !== 'auto') document.documentElement.dataset.theme = th; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
 const SORTS = { serie: 'Série / tome', titre: 'Titre', auteur: 'Auteur', ajout: 'Ajout récent', lecture: 'Lu récemment' };
@@ -521,7 +522,7 @@ function vLibrary() {
     lecture: (a, b) => (b.endDate || '').localeCompare(a.endDate || ''),
     note: (a, b) => (b.rating || 0) - (a.rating || 0)
   }[layout === 'series' ? 'serie' : sortBy];
-  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (subF === 'all' || (subF === 'none' ? !(b.extra || {}).sub : (b.extra || {}).sub === subF)) && (!authorF || norm(b.authors).includes(norm(authorF)) || norm(authorsText(b)).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.oneshot || isOne(b)) && (!flt.ia || claudeMark(b).includes('class="sm ia"')) && (!flt.man || claudeMark(b).includes('class="sm man"')) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.incomplete || fichManque(b).length) && (!flt.fav || b.fav) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || kwMatch(skey(b) + ' ' + nsn(b.seriesId), q))).sort(cmp);
+  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (subF === 'all' || (subF === 'none' ? !(b.extra || {}).sub : (b.extra || {}).sub === subF)) && (!authorF || norm(b.authors).includes(norm(authorF)) || norm(authorsText(b)).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.oneshot || isOne(b)) && (!flt.ia || claudeMark(b).includes('class="sm ia"')) && (!flt.nia || !claudeMark(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.incomplete || fichManque(b).length) && (!flt.fav || b.fav) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || kwMatch(skey(b) + ' ' + nsn(b.seriesId), q))).sort(cmp);
   const pct = Math.min(100, Math.round(readY / (state.goal.target || 1) * 100));
   const shown = list.slice(0, limit);
   const groups = [], gidx = new Map();
@@ -1824,7 +1825,6 @@ function editBookDialog(b) {
     if (name) sr = getOrCreateSeries(name);
     const o = { ...b, title, authors: $('#f-auth').value.trim(), seriesId: sr?.id || null, tome: +tm.value || null, status: $('#f-st').value, rating: +$('#f-rt').value || null, startDate: $('#f-sd').value, endDate: $('#f-ed').value, isbn: $('#f-isbn').value.trim(), pages: +$('#f-pg').value || null, cover: $('#f-cv').value.trim(), page: +$('#f-page').value || null, loan: $('#f-loan').value.trim(), tags: $('#f-tags').value.trim(), review: $('#f-rv').value.trim(), pubdate: isoDate($('#f-pd').value), publisher: $('#f-pub').value.trim(), summary: $('#f-sum').value.trim(), kind: $('#f-kind').value };
     { const ex = Object.assign({}, b.extra || {}), sg = $('#f-sub') ? $('#f-sub').value : ''; if (sg) ex.sub = sg; else delete ex.sub; o.extra = ex; }
-    { const sr0 = Object.assign({}, (o.extra && o.extra.src) || {}); let ch = false; for (const k of ['summary', 'publisher', 'pubdate', 'pages', 'kind']) if (String(o[k] ?? '') !== String(b[k] ?? '') && String(o[k] ?? '') !== '') { sr0[k] = 'Manuel'; ch = true; } if (ch) o.extra = Object.assign({}, o.extra, { src: sr0 }); }
     o.title = mangaTitle(o);
     if (isNew) { const d = findDuplicate(o); if (d && !confirm(`« ${d.title} » existe déjà. Ajouter quand même ?`)) return; o.id = uid(); o.addedAt = new Date().toISOString(); state.books.push(o); }
     else state.books[state.books.findIndex(x => x.id === o.id)] = o;
