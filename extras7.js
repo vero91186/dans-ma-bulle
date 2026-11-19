@@ -90,3 +90,22 @@ if (typeof homeExtras === 'function') {
     } catch (e) {}
   };
 }
+
+/* ---------- Journal des recherches automatiques (nuit, Calibre) ---------- */
+function vAuto() {
+  const jours = 14, lim = new Date(Date.now() - jours * 864e5).toISOString().slice(0, 10), par = {};
+  state.books.forEach(b => { const d = rechercheDate(b); if (d && d >= lim) (par[d] = par[d] || []).push(b); });
+  const dates = Object.keys(par).sort().reverse(), fr = d => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4);
+  const champs = b => Object.entries((b.extra && b.extra.src) || {}).filter(([, v]) => /^Claude/i.test(v)).map(([k]) => k).join(', ');
+  view.innerHTML = `<div class="row">${back6}<h2 style="flex:3;margin:0;text-align:center">✦ Recherches automatiques</h2></div>
+    <p class="mut">Fiches examinées ou complétées par les tâches automatiques ces ${jours} derniers jours. Touche un livre pour vérifier sa fiche.</p>
+    ${dates.map(d => `<h3>${fr(d)} <span class="mut">· ${par[d].length} fiche${par[d].length > 1 ? 's' : ''}</span></h3>${par[d].slice(0, 40).map(b => `<div class="card" data-auto="${b.id}" style="padding:8px 12px;cursor:pointer"><b>${esc(b.title)}</b>${champs(b) ? `<div class="mut">${esc(champs(b))}</div>` : ''}${fichManque(b).length ? `<div class="mut">Manque : ${esc(fichManque(b).join(', '))}</div>` : ''}</div>`).join('')}${par[d].length > 40 ? `<p class="mut">… et ${par[d].length - 40} autres</p>` : ''}`).join('') || '<p class="mut">Aucune recherche automatique récente.</p>'}`;
+  wireBack6();
+  view.querySelectorAll('[data-auto]').forEach(c => c.onclick = () => { const b = state.books.find(x => x.id === c.dataset.auto); if (b) editBook(b); });
+}
+const _vPlus8 = vPlus;
+vPlus = function () {
+  _vPlus8();
+  view.insertAdjacentHTML('afterbegin', `<div class="card" data-go8="auto" style="cursor:pointer"><b>✦ Recherches automatiques</b><div class="mut">Ce que les tâches de nuit ont examiné ou complété</div></div>`);
+  view.querySelectorAll('[data-go8]').forEach(c => c.onclick = () => { tab = 'auto'; render(); });
+};

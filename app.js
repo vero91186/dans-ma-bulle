@@ -361,10 +361,12 @@ const completeMark = b => fichManque(b).length ? '' : '<span class="sm ok" title
 const rechercheDate = b => { const e = b.extra || {}; return ['cman', 'cbd', 'crom', 'cgen'].map(k => e[k]).filter(Boolean).sort().pop() || ''; };
 const claudeMark = b => { const d = rechercheDate(b), v = Object.values((b.extra && b.extra.src) || {}); if (!d && !v.some(x => /^Claude/i.test(x))) return '';
   const t = d ? `Déjà recherché par Claude (${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)})` : 'Complété par Claude'; return `<span class="sm ia" title="${t}" aria-label="${t}">✦</span>`; };
+const MISS = [['couverture', 'couverture'], ['auteur', 'auteur'], ['pages', 'nombre de pages'], ['resume', 'résumé'], ['date', 'date de parution'], ['isbn', 'ISBN'], ['genre', 'genre']];
 function completeLegend(list) {
   const n = list.filter(b => !fichManque(b).length).length;
   const inc = list.length - n;
-  return `<div class="synleg"><span class="sm ok">✓</span> Fiche complète <b>${n}</b> sur ${list.length} <button class="ghost ${flt.incomplete ? 'on' : ''}" data-x="incomplete" style="margin-left:8px;padding:2px 10px">${flt.incomplete ? '⚠ Incomplètes seulement · tout afficher' : `⚠ Voir les ${inc} incomplète${inc > 1 ? 's' : ''}`}</button></div>`;
+  return `<div class="synleg"><span class="sm ok">✓</span> Fiche complète <b>${n}</b> sur ${list.length} <button class="ghost ${flt.incomplete ? 'on' : ''}" data-x="incomplete" style="margin-left:8px;padding:2px 10px">${flt.incomplete ? '⚠ Incomplètes seulement · tout afficher' : `⚠ Voir les ${inc} incomplète${inc > 1 ? 's' : ''}`}</button>
+    ${inc ? `<div class="filters" style="margin-top:6px"><span class="mut">Il manque :</span> ${MISS.map(([k, l]) => { const c = list.filter(b => fichManque(b).includes(l)).length; return c ? `<button class="ghost ${flt['m_' + k] ? 'on' : ''}" data-x="m_${k}" style="padding:2px 10px">${l} · ${c}</button>` : ''; }).join('')}</div>` : ''}</div>`;
 }
 
 /* Rattrapage : une lecture faite dans le lecteur avant que le nombre de pages soit connu n'avait pas mis à jour « page » ni les séances.
@@ -386,7 +388,7 @@ function rattraperPages() {
 function render() {
   try { rattraperPages(); } catch (e) {}
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  ({ classify: vClassify, home: vHome, library: vLibrary, tracking: vTracking, series: vSeries, releases: vReleases, settings: vSettings, stats: vStats, check: vCheck, biblio: vBiblio, dups: vDups, shop: vShop, almost: vAlmost, pick: vPick, wrap: vWrap, health: vHealth, plus: vPlus, wall: vWall, pile: vPile, stale: vStale, fiches: vFiches, prix: vPrix, have: vHave, reco: vReco, export: vExport, affiche: vAffiche, auteurs: vAuteurs, isbn: vIsbn, compare: vCompare, sauv: vSauv, homecfg: vHomeCfg, badges: vBadges, ambiance: vAmbiance, hasard: vHasard, etiq: vEtiq, types: vTypes, achats: vAchats, suite: vSuite, editions: vEditions, histo: vHistorique, semaine: vSemaine })[tab]();
+  ({ classify: vClassify, home: vHome, library: vLibrary, tracking: vTracking, series: vSeries, releases: vReleases, settings: vSettings, stats: vStats, check: vCheck, biblio: vBiblio, dups: vDups, shop: vShop, almost: vAlmost, pick: vPick, wrap: vWrap, health: vHealth, plus: vPlus, wall: vWall, pile: vPile, stale: vStale, fiches: vFiches, prix: vPrix, have: vHave, reco: vReco, export: vExport, affiche: vAffiche, auteurs: vAuteurs, isbn: vIsbn, compare: vCompare, sauv: vSauv, homecfg: vHomeCfg, badges: vBadges, ambiance: vAmbiance, hasard: vHasard, etiq: vEtiq, types: vTypes, achats: vAchats, suite: vSuite, editions: vEditions, histo: vHistorique, semaine: vSemaine, auto: vAuto })[tab]();
   if (tab === 'home' && typeof homeExtras === 'function') homeExtras();
   if (tab === 'settings' && typeof settingsExtras === 'function') settingsExtras();
   if (typeof selBar === 'function') selBar();
@@ -403,7 +405,7 @@ let sortBy = 'serie', kindF = 'all';
 let layout = 'series'; try { layout = localStorage.getItem('ml_layout') || 'series'; } catch (e) {}
 const GROUPS = { serie: 'Série', auteur: 'Auteur', editeur: 'Éditeur', type: 'Type', annee: 'Année de parution', statut: 'Statut' };
 let groupBy = 'serie'; try { groupBy = localStorage.getItem('ml_group') || 'serie'; } catch (e) {}
-let flt = { incomplete: false, removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, oneshot: false, ia: false, nia: false }, filterOpen = false;
+let flt = { m_couverture: false, m_auteur: false, m_pages: false, m_resume: false, m_date: false, m_isbn: false, m_genre: false, incomplete: false, removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, oneshot: false, ia: false, nia: false }, filterOpen = false;
 let authorF = '', pubF = '', tagF = '', NAVLIST = [];
 const topValues = (get, n) => { const c = new Map(); for (const b of state.books) for (const v of get(b)) if (v) c.set(v, (c.get(v) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]).sort((a, b) => a.localeCompare(b, 'fr')); };
 const FLT = { incomplete: '⚠ Fiches incomplètes', removed: 'Retirés de Calibre', hidden: 'Masqués',  fav: '♥ Favoris', oneshot: '📕 One-shots', nocover: 'Sans couverture', nosummary: 'Sans résumé', noseries: 'Sans série', dup: 'Doublons', ia: '✦ Déjà recherchés', nia: 'Jamais recherchés' };
@@ -435,7 +437,7 @@ function vLibrary() {
     lecture: (a, b) => (b.endDate || '').localeCompare(a.endDate || ''),
     note: (a, b) => (b.rating || 0) - (a.rating || 0)
   }[layout === 'series' ? 'serie' : sortBy];
-  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!authorF || norm(b.authors).includes(norm(authorF)) || norm(authorsText(b)).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (!tagF || norm(b.tags).includes(norm(tagF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.oneshot || isOne(b)) && (!flt.ia || claudeMark(b).includes('class="sm ia"')) && (!flt.nia || !claudeMark(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.incomplete || fichManque(b).length) && (!flt.fav || b.fav) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || kwMatch(skey(b) + ' ' + nsn(b.seriesId), q))).sort(cmp);
+  const list = state.books.filter(b => (filter === 'all' || b.status === filter) && (kindF === 'all' || (kindF === 'none' ? !b.kind : b.kind === kindF)) && (!authorF || norm(b.authors).includes(norm(authorF)) || norm(authorsText(b)).includes(norm(authorF))) && (!pubF || norm(b.publisher).includes(norm(pubF))) && (!tagF || norm(b.tags).includes(norm(tagF))) && (flt.hidden ? isHidden(b) : !isHidden(b)) && (!flt.oneshot || isOne(b)) && (!flt.ia || claudeMark(b).includes('class="sm ia"')) && (!flt.nia || !claudeMark(b)) && (!flt.removed || (b.extra && b.extra.removed)) && (!flt.incomplete || fichManque(b).length) && MISS.every(([k, l]) => !flt['m_' + k] || fichManque(b).includes(l)) && (!flt.fav || b.fav) && (!flt.nocover || !coverOf(b)) && (!flt.nosummary || !b.summary) && (!flt.noseries || !b.seriesId) && (!flt.dup || dups.has(b.id)) && (!q || kwMatch(skey(b) + ' ' + nsn(b.seriesId), q))).sort(cmp);
   NAVLIST = list.map(x => x.id);   // ordre de la liste affichée, pour passer de fiche en fiche avec les flèches
   const pct = Math.min(100, Math.round(readY / (state.goal.target || 1) * 100));
   const shown = list.slice(0, limit);
