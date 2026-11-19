@@ -351,9 +351,9 @@ async function enFrancais(t) {
   const res = tr.join(' ').replace(/\s+/g, ' ').trim(); return estFrancais(res) ? res : '';
 }
 let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date().getFullYear();
-/* Fiche complète : couverture, auteur, pages, résumé, date de parution, ISBN et genre renseignés */
+/* Fiche complète : couverture, auteur, pages, résumé, date de parution et genre renseignés (l'ISBN ne compte pas) */
 function fichManque(b) {
-  const m = []; if (!(b.cover || '').trim()) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!b.summary) m.push('résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.isbn) m.push('ISBN'); if (!b.kind) m.push('genre');
+  const m = []; if (!(b.cover || '').trim()) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!b.summary) m.push('résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.kind) m.push('genre');
   return m;
 }
 const completeMark = b => fichManque(b).length ? '' : '<span class="sm ok" title="Fiche complète" aria-label="Fiche complète">✓</span>';
@@ -361,7 +361,7 @@ const completeMark = b => fichManque(b).length ? '' : '<span class="sm ok" title
 const rechercheDate = b => { const e = b.extra || {}; return ['cman', 'cbd', 'crom', 'cgen'].map(k => e[k]).filter(Boolean).sort().pop() || ''; };
 const claudeMark = b => { const d = rechercheDate(b), v = Object.values((b.extra && b.extra.src) || {}); if (!d && !v.some(x => /^Claude/i.test(x))) return '';
   const t = d ? `Déjà recherché par Claude (${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)})` : 'Complété par Claude'; return `<span class="sm ia" title="${t}" aria-label="${t}">✦</span>`; };
-const MISS = [['couverture', 'couverture'], ['auteur', 'auteur'], ['pages', 'nombre de pages'], ['resume', 'résumé'], ['date', 'date de parution'], ['isbn', 'ISBN'], ['genre', 'genre']];
+const MISS = [['couverture', 'couverture'], ['auteur', 'auteur'], ['pages', 'nombre de pages'], ['resume', 'résumé'], ['date', 'date de parution'], ['genre', 'genre']];
 function completeLegend(list) {
   const n = list.filter(b => !fichManque(b).length).length;
   const inc = list.length - n;
@@ -407,7 +407,7 @@ let sortBy = 'serie', kindF = 'all';
 let layout = 'series'; try { layout = localStorage.getItem('ml_layout') || 'series'; } catch (e) {}
 const GROUPS = { serie: 'Série', auteur: 'Auteur', editeur: 'Éditeur', type: 'Type', annee: 'Année de parution', statut: 'Statut' };
 let groupBy = 'serie'; try { groupBy = localStorage.getItem('ml_group') || 'serie'; } catch (e) {}
-let flt = { nofr: false, m_couverture: false, m_auteur: false, m_pages: false, m_resume: false, m_date: false, m_isbn: false, m_genre: false, incomplete: false, removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, oneshot: false, ia: false, nia: false }, filterOpen = false;
+let flt = { nofr: false, m_couverture: false, m_auteur: false, m_pages: false, m_resume: false, m_date: false, m_genre: false, incomplete: false, removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, oneshot: false, ia: false, nia: false }, filterOpen = false;
 let authorF = '', pubF = '', tagF = '', NAVLIST = [];
 const topValues = (get, n) => { const c = new Map(); for (const b of state.books) for (const v of get(b)) if (v) c.set(v, (c.get(v) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]).sort((a, b) => a.localeCompare(b, 'fr')); };
 const FLT = { incomplete: '⚠ Fiches incomplètes', removed: 'Retirés de Calibre', hidden: 'Masqués',  fav: '♥ Favoris', oneshot: '📕 One-shots', nocover: 'Sans couverture', nosummary: 'Sans résumé', nofr: 'Résumé pas en français', noseries: 'Sans série', dup: 'Doublons', ia: '✦ Déjà recherchés', nia: 'Jamais recherchés' };
