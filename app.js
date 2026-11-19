@@ -1569,8 +1569,8 @@ function openFiche(id) {
   });
   $('#f-sum-find').onclick = () => runFind2($('#sum-res'), f => {
     const e2 = $('#sum-res'), list = f.out.filter(c => c.summary);
-    e2.innerHTML = list.length ? list.map((c, i) => `<div class="card sumpick"><div class="mut">${esc(c.src)} · ${esc(c.label)}</div><div>${esc(c.summary.slice(0, 280))}${c.summary.length > 280 ? '…' : ''}</div><button type="button" class="ghost" data-i="${i}">Utiliser ce résumé</button></div>`).join('') : `<span class="mut">Aucun résumé trouvé${f.limite ? ' (limite Google Books atteinte, réessaie plus tard)' : ''}.</span>`;
-    e2.querySelectorAll('button[data-i]').forEach(bt => bt.onclick = () => { b.summary = list[+bt.dataset.i].summary.slice(0, 4000); save(); reopen(); toast('Résumé enregistré'); });
+    e2.innerHTML = list.length ? list.map((c, i) => `<div class="card sumpick"><div class="mut">${esc(c.src)} · ${esc(c.label)}</div><div>${esc(c.summary.slice(0, 280))}${c.summary.length > 280 ? '…' : ''}</div><button type="button" class="ghost" data-i="${i}">Utiliser ce résumé</button>${estFrancais(c.summary) ? '' : '<span class="mut"> · sera traduit en français</span>'}</div>`).join('') : `<span class="mut">Aucun résumé trouvé${f.limite ? ' (limite Google Books atteinte, réessaie plus tard)' : ''}.</span>`;
+    e2.querySelectorAll('button[data-i]').forEach(bt => bt.onclick = async () => { bt.disabled = true; bt.textContent = 'Traduction…'; const fr = await enFrancais(list[+bt.dataset.i].summary); if (!fr) { bt.disabled = false; bt.textContent = 'Utiliser ce résumé'; return toast('Traduction impossible pour le moment : résumé non enregistré'); } b.summary = fr.slice(0, 4000); save(); reopen(); toast('Résumé enregistré (en français)'); });
   });
   $('#f-bib').onclick = () => { if (!au[0]) return toast('Pas d’auteur sur cette fiche'); openBiblio(au[0]); };
   $('#f-books').onclick = () => { authorF = au[0] || ''; pubF = ''; tagF = ''; query = ''; filter = 'all'; kindF = 'all'; Object.keys(flt).forEach(k => flt[k] = false); el.remove(); document.body.classList.remove('fiche-on'); tab = 'library'; render(); };
@@ -1731,8 +1731,8 @@ function editBookDialog(b) {
   });
   $('#f-sum-find').onclick = () => runFind($('#sum-res'), f => {
     const el = $('#sum-res'), list = f.out.filter(c => c.summary);
-    el.innerHTML = list.length ? list.map((c, i) => `<div class="card sumpick"><div class="mut">${esc(c.src)} · ${esc(c.label)}</div><div>${esc(c.summary.slice(0, 280))}${c.summary.length > 280 ? '…' : ''}</div><button type="button" class="ghost" data-i="${i}">Utiliser ce résumé</button></div>`).join('') : `<span class="mut">Aucun résumé trouvé${f.limite ? ' (limite Google Books atteinte, réessaie plus tard)' : ''}.</span>`;
-    el.querySelectorAll('button[data-i]').forEach(bt => bt.onclick = () => { $('#f-sum').value = list[+bt.dataset.i].summary.slice(0, 4000); toast('Résumé repris : pense à enregistrer'); });
+    el.innerHTML = list.length ? list.map((c, i) => `<div class="card sumpick"><div class="mut">${esc(c.src)} · ${esc(c.label)}</div><div>${esc(c.summary.slice(0, 280))}${c.summary.length > 280 ? '…' : ''}</div><button type="button" class="ghost" data-i="${i}">Utiliser ce résumé</button>${estFrancais(c.summary) ? '' : '<span class="mut"> · sera traduit en français</span>'}</div>`).join('') : `<span class="mut">Aucun résumé trouvé${f.limite ? ' (limite Google Books atteinte, réessaie plus tard)' : ''}.</span>`;
+    el.querySelectorAll('button[data-i]').forEach(bt => bt.onclick = async () => { bt.disabled = true; bt.textContent = 'Traduction…'; const fr = await enFrancais(list[+bt.dataset.i].summary); bt.disabled = false; bt.textContent = 'Utiliser ce résumé'; if (!fr) return toast('Traduction impossible pour le moment : résumé non repris'); $('#f-sum').value = fr.slice(0, 4000); toast('Résumé repris en français : pense à enregistrer'); });
   });
   $('#ko').onclick = close;
   if ($('#del')) $('#del').onclick = () => { if (confirm('Supprimer ce livre ?')) { state.books = state.books.filter(x => x.id !== b.id); state.sessions = state.sessions.filter(x => x.bookId !== b.id); save(); close(); render(); } };
