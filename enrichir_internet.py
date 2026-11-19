@@ -379,3 +379,69 @@ if cfg.get('internet', True) and os.environ.get('WIKIPEDIA', '1') != '0' and 'wp
         print('BD : %d série(s) mise(s) à jour (statut%s), %d erreur(s).' % (ok_bd, ' et nombre d\'albums si connu', err_bd))
     except SystemExit as e:
         print('BD : arrêt (%s)' % str(e)[:160])
+
+
+# ---------- ISBN manquants : recherche par titre / série / tome / auteur dans le catalogue de la BnF ----------
+# Prudent (« mieux vaut vide que faux ») : un ISBN n'est écrit que si une seule édition correspond (titre, tome, auteur et, s'il est connu, éditeur),
+# s'il est français (9782… / 97910…), valide, et pas déjà utilisé par un autre livre de la base.
+def isbn13_valide(v): return bool(re.match(r'^97[89]\d{10}$', v)) and (10 - sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(v[:12])) % 10) % 10 == int(v[12])
+def isbn_norm(v):
+    v = re.sub(r'[^0-9Xx]', '', str(v or ''))
+    if re.match(r'^\d{9}[\dXx]$', v):
+        b = '978' + v[:9]; return b + str((10 - sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(b)) % 10) % 10)
+    return v
+def choisir_isbn(candidats, editeur):
+    """candidats : liste de (isbn13, editeur BnF). Renvoie l'ISBN si une seule édition correspond, sinon ''."""
+    pn = norm(editeur)
+    liste = [c for c in candidats if not pn or (norm(c[1]) and (pn in norm(c[1]) or norm(c[1]) in pn))] if pn else list(candidats)
+    isbns = {c[0] for c in liste}
+    return next(iter(isbns)) if len(isbns) == 1 else ''
+if cfg.get('internet', True) and os.environ.get('ISBN', '1') != '0':
+    try:
+        import time as _ti, xml.etree.ElementTree as _EI
+        MAX_ISBN = int(os.environ.get('MAX_ISBN', '300') or 300)
+        aujourdhui = _dtm.date.today(); limite_isbn = (aujourdhui - _dtm.timedelta(days=90)).isoformat()
+        livres = lire('ml_books', 'id,title,authors,isbn,series_id,tome,publisher,extra')
+        series_nom = {s['id']: s['name'] for s in lire('ml_series', 'id,name')}
+        utilises = {isbn_norm(b.get('isbn')) for b in livres if b.get('isbn')}
+        cibles = [b for b in livres if not (b.get('isbn') or '').strip() and (b.get('title') or '').strip() and not (b.get('extra') or {}).get('removed') and (b.get('extra') or {}).get('isbntry', '') < limite_isbn][:MAX_ISBN]
+        print('ISBN manquants : %d livre(s) à chercher (jusqu’à %d ce passage)…' % (len(cibles), MAX_ISBN))
+        SPECIAL = re.compile(r'coffret|int[ée]grale|collector|artbook|light novel|hors s[ée]rie')
+        DC = 'http://purl.org/dc/elements/1.1/'; SRW = 'http://www.loc.gov/zing/srw/'
+        def chercher_isbn(b):
+            base = series_nom.get(b.get('series_id')) or re.sub(r'\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$', '', b['title'], flags=re.I).strip()
+            if len(norm(base)) < 3: return ''
+            nb = norm(base); tome = b.get('tome')
+            tome_re = re.compile(r'(^| )(t|tome|vol|volume|no|n)?0*%d( |$)' % int(tome)) if tome else None
+            auteur = (b.get('authors') or '').split(',')[0].split('&')[0].strip().split(' ')
+            nom = auteur[-1] if auteur and auteur[-1] and norm(b.get('authors')) not in ('', 'inconnu', 'unknown', 'inconnue') else ''
+            q = 'bib.title all "%s"' % (base + (' %s' % tome if tome else '')).replace('"', '') + (' and bib.author all "%s"' % nom.replace('"', '') if nom else '')
+            url = 'https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=dublincore&maximumRecords=20&query=' + urllib.parse.quote(q)
+            req = urllib.request.Request(url, headers={'User-Agent': 'DansMaBulle/1.0 (bibliotheque personnelle)'})
+            with urllib.request.urlopen(req, timeout=25) as r: x = _EI.fromstring(r.read())
+            cands = []
+            for rec in x.iter('{%s}recordData' % SRW):
+                g = lambda n: [(e.text or '').strip() for e in rec.iter('{%s}%s' % (DC, n))]
+                titre = re.sub(r'\s*/.*$', '', (g('title') or [''])[0]); t = norm(titre)
+                if nb not in t or (tome_re and not tome_re.search(t)) or (SPECIAL.search(t) and not SPECIAL.search(nb)): continue
+                if not tome_re and t != nb and not t.startswith(nb + ' '): continue   # livre seul : le titre doit être le même, pas un autre livre qui le contient
+                isbn = next((i for i in (isbn_norm(re.sub(r'^ISBN\s*', '', v)) for v in g('identifier')) if isbn13_valide(i) and re.match(r'^(9782|97910)', i)), '')
+                if isbn: cands.append((isbn, re.sub(r'\s*[,;(].*$', '', (g('publisher') or [''])[0]).strip(' :')))
+            return choisir_isbn(cands, b.get('publisher') or '')
+        lot, trouves, erreurs = [], 0, 0
+        for b in cibles:
+            e = dict(b.get('extra') or {}); e['isbntry'] = aujourdhui.isoformat(); isbn = ''
+            try: isbn = chercher_isbn(b)
+            except Exception: erreurs += 1
+            if isbn and isbn not in utilises:
+                utilises.add(isbn); trouves += 1; e = avec_src(e, isbn='BnF')
+                lot.append({'id': b['id'], 'isbn': isbn, 'extra': e})
+            else:
+                lot.append({'id': b['id'], 'isbn': b.get('isbn'), 'extra': e})
+            if len(lot) >= 100: envoyer('ml_books', lot, upsert=True); lot = []
+            _ti.sleep(0.5)
+            if erreurs >= 10: print('ISBN : trop d’erreurs de la BnF, arrêt pour ce passage.'); break
+        if lot: envoyer('ml_books', lot, upsert=True)
+        print('ISBN manquants : %d livre(s) cherché(s), %d ISBN trouvé(s), %d erreur(s).' % (len(cibles), trouves, erreurs))
+    except SystemExit as e:
+        print('ISBN : arrêt (%s)' % str(e)[:160])
