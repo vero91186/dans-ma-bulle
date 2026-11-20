@@ -114,7 +114,7 @@
     const hit = await enCache(cid, fmt); if (hit) return { buf: await hit.arrayBuffer(), local: true };
     let r;
     try { r = await fetch(urlFichier(cid, fmt), { headers: { Authorization: 'Bearer ' + tok() } }); }
-    catch (e) { throw new Error(httpBloque(srv()) ? 'Adresse en http:// refusée depuis le site en https:// : utilise l’adresse https du serveur (voir README).' : 'Serveur injoignable. Il est allumé ? La tablette est sur le bon réseau (ou Tailscale) ?'); }
+    catch (e) { throw new Error(httpBloque(srv()) ? 'Adresse en http:// refusée depuis le site en https:// : utilise l’adresse https du serveur (voir README).' : 'Serveur injoignable. As-tu activé TAILSCALE sur cet appareil ? Ouvre l’application Tailscale, appuie sur « Connecter », puis réessaie. Vérifie aussi que le serveur est allumé.'); }
     if (r.status === 401) throw new Error('Jeton refusé : vérifie Réglages > Lecteur.');
     if (r.status === 404) throw new Error('Ce fichier n’existe pas sur le serveur (livre déplacé ou supprimé dans Calibre ?).');
     if (!r.ok) throw new Error('Serveur : erreur ' + r.status);
