@@ -352,8 +352,11 @@ async function enFrancais(t) {
 }
 let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date().getFullYear();
 /* Fiche complète : couverture, auteur, pages, résumé, date de parution et genre renseignés (l'ISBN ne compte pas) */
+/* Manga / BD / comics d'une série : le résumé est celui de la SÉRIE (ml_series.summary), les tomes n'en ont pas */
+const serieBook = b => !!(b.seriesId && b.kind !== 'roman' && seriesById(b.seriesId));
+const resumeOf = b => serieBook(b) ? ((seriesById(b.seriesId).summary || '').trim() || (b.summary || '').trim()) : (b.summary || '').trim();
 function fichManque(b) {
-  const m = []; if (!(b.cover || '').trim()) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!b.summary) m.push('résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.kind) m.push('genre');
+  const m = []; if (!(b.cover || '').trim()) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!resumeOf(b)) m.push(serieBook(b) ? 'résumé de la série' : 'résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.kind) m.push('genre');
   return m;
 }
 const completeMark = b => fichManque(b).length ? '' : '<span class="sm ok" title="Fiche complète" aria-label="Fiche complète">✓</span>';
@@ -596,7 +599,7 @@ function vSeries() {
   view.innerHTML = `${badTot.length ? `<div class="alert" id="badtot" style="cursor:pointer">⚠ ${badTot.length} série(s) ont un total de tomes inférieur à ce que tu possèdes (ex. ${esc(badTot[0].name)} : ${badTot[0].total}) → <b>Effacer ces totaux</b></div>` : ''}<div class="filters">${[['all', 'Tous types', all.length], ...Object.entries(KINDS).map(([k, l]) => [k, l, nbT(k)]), ['none', 'Sans type', nbT('none')]].filter(([k, , n]) => k === 'all' || n || serT === k).map(([k, l, n]) => `<button class="ghost ${serT === k ? 'on' : ''}" data-st="${k}">${l} (${n})</button>`).join('')}</div><div class="filters">${[['all', 'Toutes', all.length], ['ongoing', 'En cours', nbSt('ongoing')], ['finished', 'Terminées', nbSt('finished')], ['dropped', 'Abandonnées', nbSt('dropped')], ['none', 'Sans statut', nbSt('')]].map(([k, l, n]) => `<button class="ghost ${serF === k ? 'on' : ''}" data-sf="${k}">${l} (${n})</button>`).join('')}<button class="ghost" id="sfill" title="Statut, tomes parus et à paraître, pour toutes les séries suivies">⟳ Compléter les séries automatiquement</button><button class="ghost" id="sana" title="Analyse uniquement les séries sans statut et propose : en cours, terminée ou abandonnée">🔍 Analyser les séries sans statut (${all.filter(s => hasBooks(s.id) && !s.pubStatus).length})</button></div><div class="mut" id="sprog" style="margin:6px 0"></div><div class="row"><h2 style="flex:3">Séries (${rows.length})</h2><button class="ghost" id="shp" style="flex:0;white-space:nowrap">🛒 Courses</button><button class="ghost" id="cls" style="flex:0;white-space:nowrap">À classer</button></div>` + (rows.map(s => {
     const own = ownedTomes(s.id), miss = missingTomes(s), max = Math.max(s.total || 0, ...own, ...upcoming(s).map(f => f.tome), 0);
     const sc = serieCover(s);
-    return `<div class="card" data-s="${s.id}" style="display:flex;gap:12px;align-items:flex-start">${sc ? `<img src="${esc(sc)}" alt="" loading="lazy" style="width:56px;height:80px;object-fit:cover;border-radius:6px;flex:0 0 auto;background:var(--bd)">` : ''}<div style="flex:1;min-width:0"><b>${esc(s.name)}</b> ${serieType(s) ? `<span class="chip">${KINDS[serieType(s)] || ''}</span> ` : ''}${s.pubStatus ? `<span class="chip ${s.pubStatus === 'ongoing' ? 'soon' : ''}">${PUB[s.pubStatus]}</span> ` : ''}<span class="mut">${own.length}${max ? ' / ' + max : ''} tomes${s.total ? '' : ' (total inconnu)'}</span>${progressLine(s)}${suivie(s) ? (({ parus, futurs }) => parus || futurs.length ? `<div class="mut">${parus ? 'Parus : ' + parus : ''}${futurs.length ? ' · À paraître : ' + futurs.slice(0, 3).map(f => 'T' + f.tome + ' (' + dateAff(f) + ')').join(', ') + (futurs.length > 3 ? '…' : '') : ''}</div>` : '')(statsSerie(s)) : ''}
+    return `<div class="card" data-s="${s.id}" style="display:flex;gap:12px;align-items:flex-start">${sc ? `<img src="${esc(sc)}" alt="" loading="lazy" style="width:56px;height:80px;object-fit:cover;border-radius:6px;flex:0 0 auto;background:var(--bd)">` : ''}<div style="flex:1;min-width:0"><b>${esc(s.name)}</b> ${serieType(s) ? `<span class="chip">${KINDS[serieType(s)] || ''}</span> ` : ''}${s.pubStatus ? `<span class="chip ${s.pubStatus === 'ongoing' ? 'soon' : ''}">${PUB[s.pubStatus]}</span> ` : ''}<span class="mut">${own.length}${max ? ' / ' + max : ''} tomes${s.total ? '' : ' (total inconnu)'}</span>${progressLine(s)}${s.summary ? `<div class="mut" style="margin:4px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(s.summary)}</div>` : ''}${suivie(s) ? (({ parus, futurs }) => parus || futurs.length ? `<div class="mut">${parus ? 'Parus : ' + parus : ''}${futurs.length ? ' · À paraître : ' + futurs.slice(0, 3).map(f => 'T' + f.tome + ' (' + dateAff(f) + ')').join(', ') + (futurs.length > 3 ? '…' : '') : ''}</div>` : '')(statsSerie(s)) : ''}
       <div class="bar"><i style="width:${max ? own.length / max * 100 : 0}%"></i></div>
       ${(miss.length || sortiesAjoutees(s).length) ? `<div class="chips">${miss.map(n => `<span class="chip miss">T${n}</span>`).join('')}${sortiesAjoutees(s).map(f => `<span class="chip ${f.future ? 'soon' : 'miss'}" title="${esc(f.title || '')}">T${f.tome} · ${f.date ? (f.future ? 'sort le ' : 'paru ') + dateAff(f) : 'date ?'}</span>`).join('')}</div><button class="ghost" data-wish="${s.id}" style="margin-top:6px">♡ Tout en wishlist (${tomesAAcheter(s).length})</button>` : s.pubStatus === 'dropped' ? '<div class="mut">Série abandonnée : ignorée dans les manquants et les sorties</div>' : '<div class="mut">Série complète ✔</div>'}</div></div>`;
   }).join('') || '<p class="mut">Les séries apparaissent quand tu renseignes une série sur un livre.</p>');
@@ -943,7 +946,7 @@ async function importFile(file, out) {
 }
 let enrichStop = false;
 async function enrichAll(el) {
-  const todo = state.books.filter(b => b.isbn && !b.enrichedAt && (!b.cover || autInc(b.authors) || /^ISBN /.test(b.title) || !b.pages || !b.summary || !b.pubdate));
+  const todo = state.books.filter(b => b.isbn && !b.enrichedAt && (!b.cover || autInc(b.authors) || /^ISBN /.test(b.title) || !b.pages || !resumeOf(b) || !b.pubdate));
   if (!todo.length) { el.textContent = 'Toutes les fiches avec ISBN sont déjà complètes.'; return; }
   enrichStop = false; let n = 0;
   el.innerHTML = '<button class="ghost" id="stop">Arrêter</button> <span id="enp"></span>';
@@ -1142,9 +1145,12 @@ function mangaTitle(b) {
 async function fillBook(b, opts) {
   if (/anilist\.co/.test(b.cover || '')) b.cover = '';   // image de série (souvent le tome 1) : on cherche la vraie couverture de ce tome
   const snap = () => JSON.stringify([b.cover, b.authors, b.pages, b.publisher, b.pubdate, b.summary, b.kind, b.title, b.seriesId, b.tome]), before = snap(); let cats = '';
-  /* Manga / BD / comics d'une série : le résumé est celui de la SÉRIE (Wikipédia), le même pour tous les tomes, plutôt qu'un résumé de tome souvent absent ou faux */
+  /* Manga / BD / comics d'une série : le résumé est celui de la SÉRIE (champ de la série, Wikipédia si vide), jamais celui de chaque tome */
   let serieRes = null;
-  if (b.seriesId && b.kind !== 'roman') { try { const sr0 = seriesById(b.seriesId); if (sr0 && sr0.name) serieRes = await wikiSummary(sr0.name); } catch (e) {} if (serieRes) b.summary = serieRes; }
+  if (b.seriesId && b.kind !== 'roman') {
+    try { const sr0 = seriesById(b.seriesId); if (sr0 && sr0.name) { serieRes = (sr0.summary || '').trim() || await wikiSummary(sr0.name); if (serieRes && !(sr0.summary || '').trim()) sr0.summary = serieRes; } } catch (e) {}
+    if (serieRes) b.summary = '';
+  }
   if (b.isbn) {
     const r = await lookupISBN(b.isbn);
     if (r) {
@@ -1185,11 +1191,11 @@ async function fillBook(b, opts) {
     } catch (e) {}
   }
   if (b.isbn && !b.cover) { try { const u = await coverByISBN(b.isbn); if (u) b.cover = u; } catch (e) {} }
-  if (b.isbn && !b.summary) { try { const t = await enFrancais(await summaryByISBN(b.isbn)); if (t) b.summary = t; } catch (e) {} }
+  if (b.isbn && !b.summary && !serieRes) { try { const t = await enFrancais(await summaryByISBN(b.isbn)); if (t) b.summary = t; } catch (e) {} }
   if (!b.cover) { try { const c = await coverByTitle(b); if (c) b.cover = c; } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; } }
-  if (!b.summary && (b.kind === 'roman' || !b.kind) && !b.seriesId && b.title && b.authors && !autInc(b.authors)) { try { const j = await fetch('/api/babelio?titre=' + encodeURIComponent(b.title) + '&auteur=' + encodeURIComponent(b.authors)).then(r => r.json()); if (j && j.ok && j.summary) b.summary = j.summary; } catch (e) {} }   // roman : Babelio (résumé de l'éditeur) via /api/babelio
-  if (!b.summary && (b.kind === 'roman' || !b.kind) && !b.seriesId && b.title && b.authors && !autInc(b.authors)) { try { const w = await wikiRoman(b.title, b.authors); if (w) b.summary = w; } catch (e) {} }   // roman : Wikipédia (titre + auteur)
-  if (!b.summary) { try { const sr = seriesById(b.seriesId), base = sr ? sr.name : b.title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim(); const w = base ? await wikiSummary(base) : null; if (w) b.summary = w; } catch (e) {} }
+  if (!b.summary && !serieRes && (b.kind === 'roman' || !b.kind) && !b.seriesId && b.title && b.authors && !autInc(b.authors)) { try { const j = await fetch('/api/babelio?titre=' + encodeURIComponent(b.title) + '&auteur=' + encodeURIComponent(b.authors)).then(r => r.json()); if (j && j.ok && j.summary) b.summary = j.summary; } catch (e) {} }   // roman : Babelio (résumé de l'éditeur) via /api/babelio
+  if (!b.summary && !serieRes && (b.kind === 'roman' || !b.kind) && !b.seriesId && b.title && b.authors && !autInc(b.authors)) { try { const w = await wikiRoman(b.title, b.authors); if (w) b.summary = w; } catch (e) {} }   // roman : Wikipédia (titre + auteur)
+  if (!b.summary && !serieRes) { try { const sr = seriesById(b.seriesId), base = sr ? sr.name : b.title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim(); const w = base ? await wikiSummary(base) : null; if (w) b.summary = w; } catch (e) {} }
   if (!b.kind && /^(pika|ki-?oon|crunchyroll|akata|kana|mangetsu|kurokawa|kaz[ée]|meian|doki-?doki|tonkam|taifu|nobi ?nobi|noeve|omak[ée]|isan)/i.test(b.publisher || '')) b.kind = 'manga';
   if (!b.kind) {   // genre : étiquettes, catégories Google/BnF, éditeur, puis type de page Wikipédia
     let k = guessKind(Object.assign({}, b, { tags: (b.tags || '') + ' ' + cats }), false);
@@ -1204,8 +1210,7 @@ async function fillBook(b, opts) {
     const m = String(b.title || '').match(/^(.{2,}?)\s*[-–:,#]?\s*(?:t(?:ome)?|vol(?:ume)?\.?|#)\s*0*(\d{1,3})\b/i);
     if (m && m[1].trim().length >= 2 && !/^(le|la|les|un|une|l')$/i.test(m[1].trim())) { const sr2 = getOrCreateSeries(m[1].trim().replace(/[\s\-–:,]+$/, '')); if (sr2) { b.seriesId = sr2.id; if (!b.tome) b.tome = +m[2]; } }
   }
-  if (b.seriesId && b.kind) state.books.forEach(x => { if (x.id !== b.id && x.seriesId === b.seriesId && !x.kind) x.kind = b.kind; });
-  if (serieRes) state.books.forEach(x => { if (x.id !== b.id && x.seriesId === b.seriesId && !(x.summary || '').trim()) x.summary = serieRes; });   // les autres tomes sans résumé prennent celui de la série   // genre d'une série = genre de tous ses tomes
+  if (b.seriesId && b.kind) state.books.forEach(x => { if (x.id !== b.id && x.seriesId === b.seriesId && !x.kind) x.kind = b.kind; });   // genre d'une série = genre de tous ses tomes
   return snap() !== before;
 }
 async function enrichBooks(list, el) {
@@ -1501,7 +1506,7 @@ function openFiche(id) {
     </div>
     <div class="fright">
       <div class="fcard" id="f-sumcard"><div class="fch">📖 RÉSUMÉ</div>
-        <div id="f-sumbox"><textarea data-f="summary" rows="8" style="width:100%;min-height:9em" placeholder="Aucun résumé pour l’instant : clique sur « Chercher un résumé » ou écris-le ici.">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button><div id="sum-res"></div></div></div>
+        ${serieBook(b) ? `<div id="f-sumbox"><div class="mut" style="margin-bottom:4px">Résumé de la série « ${esc(sr.name)} » (le même pour tous les tomes)</div><div style="white-space:pre-wrap">${esc(sr.summary || '') || '<span class="mut">Aucun résumé de série pour l’instant.</span>'}</div><button type="button" class="ghost" id="f-sum-serie" style="margin:6px 0">✎ ${sr.summary ? 'Modifier' : 'Ajouter'} le résumé de la série</button></div></div>` : `<div id="f-sumbox"><textarea data-f="summary" rows="8" style="width:100%;min-height:9em" placeholder="Aucun résumé pour l’instant : clique sur « Chercher un résumé » ou écris-le ici.">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button><div id="sum-res"></div></div></div>`}
       <div class="fcard"><div class="fch">ⓘ INFORMATIONS <span class="fa"><button class="ghost" id="f-sync" title="Compléter via l’ISBN ou le titre">⟳</button><button class="ghost" id="f-sum">Résumé ›</button></span></div>
         ${provenance(b)}
         <label class="valrow"><input type="checkbox" id="f-one" ${isOne(b) ? 'checked' : ''}> <b>📕 One-shot</b> <span class="mut">Volume unique : pas de série ni de tome à classer.</span></label>
@@ -1604,7 +1609,8 @@ function openFiche(id) {
     e2.querySelectorAll('.covpick img').forEach(im => im.onerror = () => im.closest('button').remove());
     e2.querySelectorAll('.covpick').forEach(bt => bt.onclick = () => { b.cover = list[+bt.dataset.i].cover; save(); reopen(); toast('Couverture enregistrée'); });
   });
-  $('#f-sum-find').onclick = () => runFind2($('#sum-res'), f => {
+  if ($('#f-sum-serie')) $('#f-sum-serie').onclick = () => editSeries(sr);
+  if ($('#f-sum-find')) $('#f-sum-find').onclick = () => runFind2($('#sum-res'), f => {
     const e2 = $('#sum-res'), list = f.out.filter(c => c.summary);
     e2.innerHTML = list.length ? list.map((c, i) => `<div class="card sumpick"><div class="mut">${esc(c.src)} · ${esc(c.label)}</div><div>${esc(c.summary.slice(0, 280))}${c.summary.length > 280 ? '…' : ''}</div><button type="button" class="ghost" data-i="${i}">Utiliser ce résumé</button>${estFrancais(c.summary) ? '' : '<span class="mut"> · sera traduit en français</span>'}</div>`).join('') : `<span class="mut">Aucun résumé trouvé${f.limite ? ' (limite Google Books atteinte, réessaie plus tard)' : ''}.</span>`;
     e2.querySelectorAll('button[data-i]').forEach(bt => bt.onclick = async () => { bt.disabled = true; bt.textContent = 'Traduction…'; const fr = await enFrancais(list[+bt.dataset.i].summary); if (!fr) { bt.disabled = false; bt.textContent = 'Utiliser ce résumé'; return toast('Traduction impossible pour le moment : résumé non enregistré'); } b.summary = fr.slice(0, 4000); save(); reopen(); toast('Résumé enregistré (en français)'); });
@@ -1788,17 +1794,21 @@ function editBookDialog(b) {
   };
 }
 function editSeries(s) {
-  const own = ownedTomes(s.id);
+  const own = ownedTomes(s.id), tomesSerie = state.books.filter(b => b.seriesId === s.id).sort((a, c) => (a.tome || 9999) - (c.tome || 9999));
   open(`<h2 style="margin-top:0">${esc(s.name)}</h2><p class="mut">Tomes possédés : ${own.join(', ') || 'aucun'}</p>${progressLine(s)}
   <label>Nom</label><input id="s-name" value="${esc(s.name)}">
   <label>Statut de la série</label><select id="s-pub"><option value="">— non précisé (sorties suivies)</option>${Object.entries(PUB).map(([k, l]) => `<option value="${k}" ${s.pubStatus === k ? 'selected' : ''}>${l}${k === 'ongoing' ? ' (sorties suivies)' : k === 'finished' ? ' (plus de sorties à venir)' : ' (ignorée)'}</option>`).join('')}</select>${window.PS_COL === false ? '<div class="alert" style="margin-top:6px">⚠ Pour garder ce statut, lance une fois dans Supabase (SQL Editor) : <code>alter table ml_series add column if not exists pub_status text;</code></div>' : ''}
   <label>Nombre total de tomes (laisser vide si inconnu / en cours)</label><input id="s-tot" type="number" min="1" value="${s.total || ''}">
+  <label>Résumé de la série <span class="mut">(le même pour tous les tomes)</span></label><textarea id="s-sum" rows="6" style="width:100%" placeholder="Aucun résumé : clique sur « Chercher » ou écris-le ici.">${esc(s.summary || '')}</textarea><button type="button" class="ghost" id="s-sum-find" style="margin:6px 0">🔍 Chercher le résumé (Wikipédia)</button><div class="mut" id="s-sum-st"></div>
+  <h2>Tomes de la série (${tomesSerie.length})</h2><div id="s-tomes">${tomesSerie.map(b => `<div class="card" data-bk="${b.id}" style="padding:8px 12px;cursor:pointer">${esc(b.title || '')} <span class="mut">${b.tome ? 'T' + b.tome : ''}${b.status === 'read' ? ' · lu' : b.status === 'reading' ? ' · en cours' : ''}</span></div>`).join('') || '<div class="mut">Aucun tome dans la bibliothèque.</div>'}</div>
   <h2>Annoncer un tome</h2><p class="mut">Pour noter une sortie que tu connais (éditeur, site, réseaux) et qui n’apparaît pas automatiquement.</p>
   <div class="row"><div style="flex:.5"><label>Tome n°</label><input id="a-t" type="number" min="1"></div><div><label>Date de sortie</label><input id="a-d" type="date"></div><div style="flex:.6"><label>&nbsp;</label><button class="ghost" id="a-ok">Ajouter</button></div></div>
   <div class="chips" id="a-list">${(s.found || []).filter(f => f.manual).map(f => `<span class="chip soon">T${f.tome} · ${esc(f.date || 'date ?')} <a href="#" data-del="${f.tome}" style="color:inherit">✕</a></span>`).join('')}</div>
   <h2>Compléter</h2><button class="ghost" id="s-full">⟳ Compléter cette série (infos, couvertures, nombre de tomes, sorties)</button><div class="mut" id="s-prog" style="margin-top:6px"></div>
   <div class="row" style="margin-top:14px"><button class="primary" id="ok">Enregistrer</button><button class="ghost" id="ko">Annuler</button></div>`);
   $('#ko').onclick = close;
+  document.querySelectorAll('#s-tomes [data-bk]').forEach(c => c.onclick = () => { close(); openFiche(c.dataset.bk); });
+  $('#s-sum-find').onclick = async () => { const st = $('#s-sum-st'); st.textContent = 'Recherche sur Wikipédia…'; try { const w = await wikiSummary(($('#s-name').value || s.name).trim()); if (w) { $('#s-sum').value = w; st.textContent = 'Résumé trouvé : clique sur Enregistrer pour le garder.'; } else st.textContent = 'Rien trouvé sur Wikipédia pour cette série : écris le résumé à la main.'; } catch (e) { st.textContent = 'Recherche impossible pour le moment.'; } };
   $('#s-full').onclick = async () => { await enrichSeriesFull(s, $('#s-prog')); $('#s-tot').value = s.total || ''; render(); };
   $('#a-ok').onclick = () => {
     const t = +$('#a-t').value; if (!t) return toast('Indique le numéro du tome');
@@ -1806,7 +1816,7 @@ function editSeries(s) {
     save(); close(); render(); toast(`Tome ${t} annoncé`);
   };
   document.querySelectorAll('#a-list [data-del]').forEach(a => a.onclick = e => { e.preventDefault(); s.found = s.found.filter(f => !(f.manual && f.tome === +a.dataset.del)); save(); close(); render(); });
-  $('#ok').onclick = () => { s.name = $('#s-name').value.trim() || s.name; s.total = +$('#s-tot').value || null; s.pubStatus = $('#s-pub').value; save(); close(); render(); };
+  $('#ok').onclick = () => { s.name = $('#s-name').value.trim() || s.name; s.total = +$('#s-tot').value || null; s.pubStatus = $('#s-pub').value; s.summary = $('#s-sum').value.trim(); save(); close(); render(); };
 }
 
 /* ---------- Démarrage ---------- */

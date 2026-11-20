@@ -7,12 +7,13 @@ let sb = null, cloudUser = null, synced = { books: new Map(), series: new Map(),
 const T = { books: 'ml_books', series: 'ml_series', sessions: 'ml_sessions', settings: 'ml_settings' }; // tables préfixées : cohabitent avec d'autres appli dans le même projet
 const MAPS = {
   books: [['id', 'id', 't'], ['title', 'title', 't'], ['authors', 'authors', 't'], ['seriesId', 'series_id', 't'], ['tome', 'tome', 'i'], ['isbn', 'isbn', 't'], ['cover', 'cover', 't'], ['status', 'status', 't'], ['rating', 'rating', 'r'], ['pages', 'pages', 'i'], ['page', 'page', 'i'], ['startDate', 'start_date', 'd'], ['endDate', 'end_date', 'd'], ['publisher', 'publisher', 't'], ['pubdate', 'pubdate', 't'], ['tags', 'tags', 't'], ['review', 'review', 't'], ['summary', 'summary', 't'], ['kind', 'kind', 't'], ['calibreId', 'calibre_id', 'i'], ['fav', 'fav', 'i'], ['extra', 'extra', 'o'], ['loan', 'loan', 't'], ['addedAt', 'added_at', 'ts']],
-  series: [['id', 'id', 't'], ['name', 'name', 't'], ['total', 'total', 'i'], ['found', 'found', 'j'], ['checkedAt', 'checked_at', 'ts'], ['cover', 'cover', 't'], ['pubStatus', 'pub_status', 't']],
+  series: [['id', 'id', 't'], ['name', 'name', 't'], ['total', 'total', 'i'], ['found', 'found', 'j'], ['checkedAt', 'checked_at', 'ts'], ['cover', 'cover', 't'], ['pubStatus', 'pub_status', 't'], ['summary', 'summary', 't']],
   sessions: [['id', 'id', 't'], ['bookId', 'book_id', 't'], ['date', 'day', 'd'], ['pages', 'pages', 'i']]
 };
 function toRow(x, tbl) {
   const r = {};
   for (const [k, c, t] of MAPS[tbl]) {
+    if (c === 'summary' && tbl === 'series' && window.SUM_COL === false) continue; // colonne résumé de série pas encore créée
     if (c === 'pub_status' && window.PS_COL === false) continue; // colonne pas encore créée dans Supabase : on n'envoie rien
     let v = x[k];
     if (v === '' || v === undefined || v === null) v = null;
@@ -111,6 +112,7 @@ async function pullAndMerge() {
   lastPull = Date.now(); setSync('Chargement…', 'wait');
   try {
     window.PS_COL = !(await sb.from(T.series).select('pub_status').limit(1)).error;
+    window.SUM_COL = !(await sb.from(T.series).select('summary').limit(1)).error;
     const [bs, ss, se, st] = await Promise.all([pullAll('books'), pullAll('series'), pullAll('sessions'), sb.from(T.settings).select('goal,sync_info').maybeSingle().then(r => r.error ? sb.from(T.settings).select('goal').maybeSingle() : r)]);
     if (st.error) throw st.error;
     const cloud = { books: bs.map(r => fromRow(r, 'books')), series: ss.map(r => fromRow(r, 'series')), sessions: se.map(r => fromRow(r, 'sessions')) };

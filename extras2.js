@@ -72,8 +72,8 @@ function vStale() {
 
 /* 4. Fiches à compléter */
 function vFiches() {
-  const bs = ownedBooks2(), crit = [['cover', 'Sans couverture', b => !coverOf(b)], ['pubdate', 'Sans date de parution', b => !b.pubdate], ['kind', 'Sans type', b => !b.kind], ['pages', 'Sans nombre de pages', b => !b.pages], ['summary', 'Sans résumé', b => !b.summary], ['authors', 'Sans auteur', b => !b.authors], ['isbn', 'Sans ISBN', b => !b.isbn]];
-  const todo = bs.filter(b => b.isbn && (!b.cover || !b.pubdate || !b.pages || !b.summary || !b.authors));
+  const bs = ownedBooks2(), crit = [['cover', 'Sans couverture', b => !coverOf(b)], ['pubdate', 'Sans date de parution', b => !b.pubdate], ['kind', 'Sans type', b => !b.kind], ['pages', 'Sans nombre de pages', b => !b.pages], ['summary', 'Sans résumé', b => !resumeOf(b)], ['authors', 'Sans auteur', b => !b.authors], ['isbn', 'Sans ISBN', b => !b.isbn]];
+  const todo = bs.filter(b => b.isbn && (!b.cover || !b.pubdate || !b.pages || !resumeOf(b) || !b.authors));
   view.innerHTML = `<div class="row">${back2}<h2 style="flex:3;margin:0;text-align:center">🧰 Fiches à compléter</h2></div>
     <p class="mut">${bs.length} livres possédés. Plus les fiches sont complètes, plus les statistiques sont justes.</p>
     ${crit.map(([k, l, f]) => { const n = bs.filter(f).length; return `<div class="hb"><span class="hl" style="width:50%">${l}</span><div class="ht"><i style="width:${bs.length ? n / bs.length * 100 : 0}%"></i></div><b>${n}</b></div>`; }).join('')}

@@ -124,7 +124,7 @@ function selBar() {
 }
 
 /* ---------- À vérifier ---------- */
-const checkMissing = b => { const m = []; if (!coverOf(b)) m.push('couverture'); if (!(b.summary || '').trim()) m.push('résumé'); if (!(b.pubdate || '').trim()) m.push('année'); return m; };
+const checkMissing = b => { const m = []; if (!coverOf(b)) m.push('couverture'); if (!resumeOf(b)) m.push('résumé'); if (!(b.pubdate || '').trim()) m.push('année'); return m; };
 function needsCheck() { return state.books.filter(b => !isHidden(b) && !(b.extra && b.extra.removed) && checkMissing(b).length); }
 let checkF = 'all', checkLim = 60;
 function vCheck() {
