@@ -41,6 +41,12 @@ function save() {
   clearTimeout(saveT);
   saveT = setTimeout(() => { writeCache(); if (window.cloudPush) window.cloudPush(); }, 150);
 }
+/* Barre de lecture sous la couverture : avancement enregistré par le lecteur (extra.rd.p) */
+function barreLue(b) {
+  const p = b && b.extra && b.extra.rd && +b.extra.rd.p;
+  if (!(p > 0.01) || b.status === 'read') return '';
+  return `<div class="rdp" title="Lu à ${Math.round(p * 100)} %"><i style="width:${Math.min(100, Math.round(p * 100))}%"></i></div>`;
+}
 function toast(m, ms = 4000) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, ms); }
 
 /* ---------- Séries, tomes manquants, doublons ---------- */
@@ -504,7 +510,7 @@ function vLibrary() {
   const shownCount = layout === 'series' ? cnt : limit;
   const body = layout === 'series' ? seriesBody : layout === 'table'
     ? `<table class="tbl"><thead><tr><th></th><th>Titre</th><th>Auteur</th><th>Série</th><th>T.</th><th>Statut</th></tr></thead><tbody>${shown.map(b => `<tr data-id="${b.id}"><td>${coverOf(b) ? `<img class="mini" src="${esc(coverOf(b))}" alt="" loading="lazy">` : ''}</td><td>${hl(b.title)}${hlSnip(b)}${b.pubdate ? ` <span class="mut">(${esc(b.pubdate.slice(0, 4))})</span>` : ''}${b.kind ? ` <span class="chip">${KINDS[b.kind] || ''}</span>` : ''}${dups.has(b.id) ? ' <span class="chip miss">doublon</span>' : ''}</td><td>${esc(authorsText(b))}</td><td>${hl(sname(b.seriesId))}</td><td>${b.tome || ''}</td><td>${STATUS[b.status] || ''}</td></tr>`).join('')}</tbody></table>`
-    : `<div class="grid">${shown.map(b => `<div class="book" data-id="${b.id}">${b.tome ? `<span class="badge ${b.status === 'read' ? 'read' : ''}">T${b.tome}</span>` : ''}${dups.has(b.id) ? '<span class="badge dup">doublon</span>' : ''}${completeMark(b)}${claudeMark(b)}${cover(b)}<div class="t">${hl(b.title)}${b.seriesId ? `<div class="mut">${hl(sname(b.seriesId))}</div>` : ''}${hlSnip(b)}</div></div>`).join('')}</div>`;
+    : `<div class="grid">${shown.map(b => `<div class="book" data-id="${b.id}">${b.tome ? `<span class="badge ${b.status === 'read' ? 'read' : ''}">T${b.tome}</span>` : ''}${dups.has(b.id) ? '<span class="badge dup">doublon</span>' : ''}${completeMark(b)}${claudeMark(b)}${cover(b)}${barreLue(b)}<div class="t">${hl(b.title)}${b.seriesId ? `<div class="mut">${hl(sname(b.seriesId))}</div>` : ''}${hlSnip(b)}</div></div>`).join('')}</div>`;
   view.innerHTML = `
     <div class="card"><b>Objectif ${yr}</b> : ${readY} / ${state.goal.target} livres lus<div class="bar"><i style="width:${pct}%"></i></div></div>
     ${dups.size ? `<div class="alert">⚠ ${dups.size} livres en doublon. <a href="#" id="gotodup"><b>Les comparer et trancher →</b></a></div>` : ''}

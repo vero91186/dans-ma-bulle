@@ -544,3 +544,6 @@ body.fiche-on #totop,body.auth #totop{display:none}
 /* Recherche : mots cherchés surlignés dans le titre, la série et l'extrait du résumé */
 mark{background:#f5c542;color:#1b1f2a;border-radius:3px;padding:0 2px}
 .snip{font-size:.82em;color:var(--mut,#8b93a7);margin-top:3px;font-weight:400;line-height:1.35;white-space:normal}
+
+.book .rdp{position:absolute;left:0;right:0;height:4px;background:rgba(0,0,0,.35);margin-top:-4px;z-index:2}
+.book .rdp i{display:block;height:100%;background:var(--ac,#e84a6f)}

@@ -72,7 +72,7 @@ Les fichiers ne sont pas dans Supabase : ils sont servis depuis ta bibliothèque
    (Alternative : `--cert` et `--key` pour fournir son propre certificat.)
 3. **Sur la tablette** : Réglages > Lecteur > coller l'adresse et le jeton > « Tester la connexion ».
 
-Formats pris en charge : EPUB, CBZ, PDF. Les CBR (RAR), AZW3 et MOBI ne sont pas lisibles : convertis-les en CBZ / EPUB dans Calibre.
+Formats pris en charge : EPUB, CBZ, CBR, PDF. Les CBR sont lus dans le navigateur (libarchive). AZW3 et MOBI ne sont pas lisibles : convertis-les en CBZ / EPUB dans Calibre.
 Les bibliothèques du lecteur (epub.js, JSZip, pdf.js) sont dans `lib/` : rien ne se charge depuis Internet.
 
 ### Lire sans le PC : serveur sur le NAS
