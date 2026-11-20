@@ -135,6 +135,14 @@
     if (!b.calibreId) { toast('Ce livre n’est pas relié à Calibre.'); return; }
     const fmts = formatsLisibles(b), fmt = fmtVoulu && fmts.includes(fmtVoulu) ? fmtVoulu : fmts[0];
     if (!fmt) { toast('Aucun format lisible (EPUB, CBZ, PDF) pour ce livre.'); return; }
+    // Rappel Tailscale : test rapide du serveur avant d'ouvrir (un livre gardé hors-ligne s'ouvre quand même)
+    if (!(await enCache(b.calibreId, fmt))) {
+      if (httpBloque(srv())) { toast('Adresse http:// refusée depuis le site en https:// : utilise l’adresse https du serveur (Réglages > Lecteur).', 8000); return; }
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 4000);
+      try { await fetch(srv() + '/ping', { headers: { Authorization: 'Bearer ' + tok() }, signal: ctl.signal }); }
+      catch (e) { toast('Serveur injoignable : active TAILSCALE sur cet appareil (application Tailscale > Connecter), puis réessaie.', 9000); return; }
+      finally { clearTimeout(tm); }
+    }
     b.extra = b.extra && typeof b.extra === 'object' ? b.extra : {};
     const rdSave = b.extra.rd && b.extra.rd.f === fmt ? b.extra.rd : {};
     const P = prefs();
