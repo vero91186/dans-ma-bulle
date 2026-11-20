@@ -347,15 +347,9 @@ for c in calibre:
                          'pubdate': c['pubdate'], 'extra': dict({'format': 'Ebook'}, **({'fmt': fmt_txt(c['fm'])} if c['fm'] else {}), **({'added': c['added']} if c['added'] else {}), **({'asort': c['asort']} if c['asort'] else {})), 'tags': tags_new, 'pages': pages_du_livre(c), 'kind': genre_depuis_tags(c['tl'])})
         continue
     # Livre déjà sur le site : le SITE décide de tout. Calibre ne sert qu'à poser le lien calibre_id ; rien d'autre n'est repris de Calibre.
-    fmt_calibre = fmt_txt(c['fm'])   # formats lisibles (cbz, epub…) : seule info technique reprise de Calibre pour un livre déjà sur le site (sinon le lecteur ne trouve plus aucun format)
-    fmt_site = (b.get('extra') or {}).get('fmt') or None
-    if b.get('calibre_id') != c['cid'] or fmt_site != fmt_calibre:   # seuls le lien calibre_id et les formats sont posés : la série ne vient jamais de Calibre
+    if b.get('calibre_id') != c['cid']:   # seul le lien calibre_id est posé : la série ne vient jamais de Calibre
         ligne = {k: b.get(k) for k in ('id', 'title', 'authors', 'series_id', 'tome', 'publisher', 'isbn', 'pubdate', 'rating', 'tags', 'pages', 'kind', 'extra')}
         ligne['calibre_id'] = c['cid']
-        ex = dict(ligne.get('extra') or {})
-        if fmt_calibre: ex['fmt'] = fmt_calibre
-        else: ex.pop('fmt', None)
-        ligne['extra'] = ex
         maj.append(ligne)
 
 def envoyer(table, rows, taille=400, upsert=False):
