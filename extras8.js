@@ -173,3 +173,15 @@ if (typeof homeExtras === 'function') {
     } catch (e) {}
   };
 }
+
+/* Filtres Calibre : prévenir quand la synchro n'a pas encore envoyé la liste (ancienne version du script) au lieu d'afficher 0 */
+if (typeof vLibrary === 'function') {
+  const _vl8 = vLibrary;
+  vLibrary = function () {
+    _vl8();
+    try {
+      if ((flt.pend || flt.cal) && typeof window.SYNCRESTE !== 'number')
+        view.insertAdjacentHTML('afterbegin', '<div class="card" style="border-left:4px solid #b3261e;font-size:.9rem">⚠ Ce filtre n’est pas fiable pour l’instant : la synchro n’a pas encore envoyé la liste des livres à envoyer à Calibre. Mets à jour <b>sync_calibre.py</b> sur ton PC (dernière version de GitHub), puis relance la synchro.</div>');
+    } catch (e) {}
+  };
+}
