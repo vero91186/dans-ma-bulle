@@ -500,3 +500,40 @@ body.fiche-on #totop,body.auth #totop{display:none}
 
 /* Impression : pas de bouton flottant */
 @media print{#totop,.skip{display:none!important}}
+
+/* ---------- Allègement : barre du haut, filtres, accueil ---------- */
+/* Bibliothèque : la recherche passe sur sa propre ligne, les commandes dessous */
+.row:has(>#q){flex-wrap:wrap;gap:6px}
+.row:has(>#q)>#q{order:-1;flex:1 1 100%;min-height:46px;border-radius:999px;padding-inline:16px}
+.row:has(>#q)>*{flex:0 0 auto!important}
+.row:has(>#q)>#gb,.row:has(>#q)>#so{flex:1 1 80px!important;min-width:0;padding-inline:8px}
+.row:has(>#q)>button{min-width:38px;padding-inline:8px;white-space:nowrap}
+.row:has(>#q)>#fbtn{padding-inline:12px}
+/* Objectif annuel : une ligne fine au lieu d'une grande carte */
+.card:has(>.bar):not(#fp){padding:8px 12px;font-size:.85rem;color:var(--mut);box-shadow:none;background:transparent;border-style:dashed}
+.card:has(>.bar):not(#fp) b{color:var(--ink);font-weight:600}
+.card:has(>.bar):not(#fp) .bar{height:5px;margin-top:5px}
+/* Légende « fiche complète » : discrète, filtres sur une seule ligne défilante */
+.synleg{font-size:.76rem;margin:2px 0}
+.synleg .filters{flex-wrap:nowrap;overflow-x:auto;width:100%;margin-top:4px!important}
+.synleg .filters button{padding:2px 10px!important;min-height:30px;font-size:.76rem}
+.cnt{margin:4px 0 8px;font-size:.85rem}.cnt b{font-size:1.15rem}
+/* En-tête : sur mobile, l'état de synchro ne s'affiche qu'en cas de problème */
+@media(max-width:700px){#sync:not([data-s=err]){display:none}header{padding:8px 12px;gap:6px}}
+
+/* Accueil : alertes réduites à leur titre, raccourcis sur une ligne */
+#view>.alert{padding:8px 12px;margin-bottom:8px;border-radius:10px}
+#view>.alert>div:not(.row){display:none}
+#view>.alert .row{margin-top:6px!important}
+.shortcuts{flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:0 0 12px;padding-bottom:2px;scrollbar-width:none}
+.shortcuts::-webkit-scrollbar{display:none}
+.shortcuts button{flex:0 0 auto;min-height:36px;padding:5px 12px;border-radius:999px;font-size:.85rem}
+.home{gap:16px}
+.hnote{border:0;background:transparent;padding:2px 0;font-size:.78rem}
+.hnotes{gap:4px 14px}
+.hread,.hstats,.hmore{box-shadow:none}
+.hhead{margin-bottom:4px}
+.hhead h2{font-size:1rem}
+.hsortie{padding:6px 0}
+.hmore{padding:8px 12px}
+.home h2{font-weight:600}
