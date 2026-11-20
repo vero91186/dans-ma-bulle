@@ -703,6 +703,9 @@ if MODE_VC in ('apercu', 'ecrire'):
     open(os.path.join(HERE, 'rapport_vers_calibre.txt'), 'w', encoding='utf-8').write('\n'.join(rap))
     print('Vers Calibre : %d livre(s) à mettre à jour (détail dans rapport_vers_calibre.txt).' % len(chg))
     stats['vers_calibre'] = len(chg)
+    attente = [b['id'] for c, b, d in chg]   # livres du site dont les infos ne sont pas (encore) dans Calibre : lus par le site pour le décompte et le filtre
+    ok_ids = set()
+    stats['vers_calibre_reste'] = len(attente); stats['vers_calibre_ids'] = attente[:1500]
     if MODE_VC == 'ecrire' and chg:
         ouvert = False
         try:
@@ -739,7 +742,7 @@ if MODE_VC in ('apercu', 'ecrire'):
                                 if len(data) > 2000 and data[:3] in (b'\xff\xd8\xff', b'\x89PN', b'GIF', b'RIF'):
                                     api.set_cover({i: data}); covers_ok[b['id']] = (d['cover'], b.get('extra'))
                             except Exception as e: print('  couverture non écrite pour #%s : %s' % (i, str(e)[:80]))
-                        faits += 1
+                        faits += 1; ok_ids.add(b['id'])
                     except Exception as e:
                         echecs += 1; print('  échec #%s : %s' % (c['cid'], str(e)[:120]))
             finally:
@@ -749,6 +752,7 @@ if MODE_VC in ('apercu', 'ecrire'):
                 envoyer('ml_books', [{'id': k, 'extra': dict(ex or {}, calcov=u)} for k, (u, ex) in covers_ok.items()], upsert=True)
             print('Vers Calibre : %d livre(s) écrit(s), %d échec(s)%s. Rouvre Calibre pour les voir.' % (faits, echecs, ' ; il en reste %d (relance)' % (len(chg) - cap) if len(chg) > cap else ''))
             stats['vers_calibre_ecrits'] = faits
+            stats['vers_calibre_reste'] = len(attente) - len(ok_ids); stats['vers_calibre_ids'] = [x for x in attente if x not in ok_ids][:1500]
   except SystemExit: raise
   except Exception as e:
     print('Écriture vers Calibre impossible :', str(e)[:200])

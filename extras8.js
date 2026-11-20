@@ -159,21 +159,17 @@ vPlus = function () {
   view.querySelectorAll('[data-go10]').forEach(c => c.onclick = () => { tab = 'decouvrir'; render(); });
 };
 
-/* ---------- Décompte « reste à synchroniser » (livres de Calibre pas encore sur le site) ---------- */
-function resteASynchroniser() {
-  const total = +window.SYNCCAL || 0; if (!total) return null;
-  const lies = state.books.filter(b => b.calibreId && !(b.extra && b.extra.removed)).length;
-  return { total, lies, reste: Math.max(0, total - lies) };
-}
+/* ---------- Décompte « reste à synchroniser » : livres du site dont les infos ne sont pas encore écrites dans Calibre ---------- */
 if (typeof homeExtras === 'function') {
   const _hx8 = homeExtras;
   homeExtras = function () {
     _hx8();
     try {
-      const home = view.querySelector('.home'), r = resteASynchroniser(); if (!home || !r) return;
-      const txt = r.reste > 0 ? `📚 <b>${r.reste.toLocaleString('fr-FR')}</b> livre(s) de Calibre restent à synchroniser <span class="mut">(${r.lies.toLocaleString('fr-FR')} / ${r.total.toLocaleString('fr-FR')})</span>` : `📚 Calibre entièrement synchronisé <span class="mut">(${r.total.toLocaleString('fr-FR')} livres)</span>`;
+      const home = view.querySelector('.home'); if (!home || typeof window.SYNCRESTE !== 'number') return;
+      const n = window.SYNCRESTE;
+      const txt = n > 0 ? `📚 <b>${n.toLocaleString('fr-FR')}</b> livre(s) du site restent à synchroniser avec Calibre` : '📚 Site et Calibre sont à jour';
       home.insertAdjacentHTML('afterbegin', `<div class="mut" data-sync8 style="padding:6px 4px;font-size:.85rem;cursor:pointer">${txt}</div>`);
-      const d = home.querySelector('[data-sync8]'); if (d) d.onclick = () => { tab = 'health'; render(); };
+      const d = home.querySelector('[data-sync8]'); if (d) d.onclick = () => { tab = 'library'; Object.keys(flt).forEach(k => { flt[k] = false; }); flt.pend = true; render(); };
     } catch (e) {}
   };
 }
