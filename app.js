@@ -420,13 +420,49 @@ const SORTS = { serie: 'Série / tome', titre: 'Titre', auteur: 'Auteur', ajout:
 const SK = new WeakMap();
 /* ISBN : retrouvé avec ou sans tirets/espaces, en ISBN-13 comme en ISBN-10, en entier ou par ses derniers chiffres */
 const isbnKeys = v => { const r = String(v || '').replace(/[^0-9Xx]/g, ''); if (!r) return ''; let i13 = r.length === 10 ? isbn10to13(r) : r; const i10 = /^978\d{10}$/.test(i13) ? isbn10of(i13) : (r.length === 10 ? r : ''); return [r, i13, i10].filter(Boolean).map(x => x.toLowerCase()).filter((x, i, a) => a.indexOf(x) === i).join(' '); };
-const skey = b => { let s = SK.get(b); if (s === undefined) { s = norm(b.title + ' ' + b.authors + ' ' + (b.tags || '') + ' ' + isbnKeys(b.isbn) + ' ' + (b.publisher || '') + ' ' + (b.summary || '') + ' ' + (KINDS[b.kind] || '') + ' ' + (seriesById(b.seriesId)?.name || '')); SK.set(b, s); } return s; };
+const skey = b => { let s = SK.get(b); if (s === undefined) { s = norm(b.title + ' ' + b.authors + ' ' + (b.tags || '') + ' ' + isbnKeys(b.isbn) + ' ' + (b.publisher || '') + ' ' + resumeOf(b) + ' ' + (KINDS[b.kind] || '') + ' ' + (seriesById(b.seriesId)?.name || '')); SK.set(b, s); } return s; };
 /* Mots-clés : chaque mot doit se retrouver (titre, résumé, étiquettes, série…), avec des mots voisins (zombie → mort-vivant, infecté…) */
 const SYN_GROUPS = [['zombie', 'zombi', 'mort vivant', 'morts vivants', 'mort-vivant', 'morts-vivants', 'infecte', 'undead', 'walking dead'], ['vampire', 'dracula', 'nosferatu', 'suceur de sang'], ['fantome', 'spectre', 'revenant', 'hante', 'ghost'], ['sorcier', 'sorciere', 'magicien', 'magie', 'witch'], ['demon', 'diable', 'infernal'], ['monstre', 'creature', 'kaiju', 'bete'], ['robot', 'cyborg', 'android', 'androide', 'mecha'], ['detective', 'enquete', 'polar', 'meurtre', 'crime', 'thriller', 'tueur'], ['espace', 'spatial', 'galaxie', 'astronaute', 'planete', 'science-fiction', 'science fiction'], ['guerre', 'bataille', 'soldat', 'militaire', 'armee'], ['ecole', 'lycee', 'college', 'etudiant'], ['cuisine', 'cuisinier', 'gastronomie', 'restaurant'], ['apocalypse', 'post-apocalyptique', 'survivant', 'fin du monde', 'catastrophe'], ['loup-garou', 'loup garou', 'lycanthrope', 'werewolf'], ['pirate', 'corsaire', 'flibustier'], ['samourai', 'ninja', 'sabre', 'shogun'], ['amour', 'romance', 'romantique', 'sentimental'], ['horreur', 'epouvante', 'terreur', 'gore'], ['dragon', 'wyvern'], ['western', 'cow-boy', 'cowboy', 'far west'], ['super-heros', 'super heros', 'superheros', 'superhero', 'justicier'], ['sport', 'football', 'basket', 'tennis', 'boxe', 'volley']];
 const SYN = new Map(); SYN_GROUPS.forEach(g => g.forEach(w => { const n = norm(w); SYN.set(n, [...new Set(g.map(norm))]); }));
 const stemW = w => w.length > 4 ? w.replace(/(s|x)$/, '') : w;
 const kwMatch = (k, q) => { if (!q) return true; if (/^[0-9x ]+$/.test(q) && q.replace(/\s/g, '').length >= 6 && /\d{6}/.test(q.replace(/\s/g, ''))) { const d = q.replace(/\s/g, ''); return k.split(' ').some(t => t.includes(d)); } if (k.includes(q)) return true; return q.split(' ').filter(Boolean).every(w => { const s = stemW(w); return k.includes(w) || k.includes(s) || (SYN.get(w) || SYN.get(s) || []).some(x => k.includes(x)); }); };
 
+/* ---------- Surlignage des mots cherchés (titre, série, résumé) ---------- */
+const _nch = c => c.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function hlTerms() {
+  const out = new Set();
+  for (const w of norm(query).split(' ').filter(x => x.length >= 2)) { out.add(w); const st = stemW(w); if (st !== w && st.length >= 2) out.add(st); for (const x of (SYN.get(w) || SYN.get(st) || [])) if (x.length >= 3) out.add(x); }
+  return [...out].sort((a, b) => b.length - a.length);
+}
+/* Plages [début, fin[ du texte original qui correspondent aux mots cherchés (sans tenir compte des accents ni des majuscules) */
+function hlRanges(text, terms) {
+  let ns = '', map = [];
+  for (let i = 0; i < text.length; i++) { const n = _nch(text[i]); for (let k = 0; k < n.length; k++) { ns += n[k]; map.push(i); } }
+  const r = [];
+  for (const t of terms) { const tn = t.replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); if (!tn) continue; let p = 0; while ((p = ns.indexOf(tn, p)) >= 0) { r.push([map[p], map[p + tn.length - 1] + 1]); p += tn.length; } }
+  r.sort((a, b) => a[0] - b[0]);
+  const m = []; for (const x of r) { if (m.length && x[0] <= m[m.length - 1][1]) m[m.length - 1][1] = Math.max(m[m.length - 1][1], x[1]); else m.push([x[0], x[1]]); }
+  return m;
+}
+function hlHtml(text, ranges, from = 0, to = text.length) {
+  let out = '', pos = from;
+  for (const [a, b] of ranges) { if (b <= from || a >= to) continue; const x = Math.max(a, from), y = Math.min(b, to); out += esc(text.slice(pos, x)) + '<mark>' + esc(text.slice(x, y)) + '</mark>'; pos = y; }
+  return out + esc(text.slice(pos, to));
+}
+let _hlT = null, _hlQ = null;
+const hlGet = () => { if (_hlQ !== query) { _hlQ = query; _hlT = norm(query).length >= 2 ? hlTerms() : []; } return _hlT; };
+/* texte avec les mots cherchés surlignés (identique à esc() quand il n'y a pas de recherche) */
+const hl = text => { text = String(text || ''); const t = hlGet(); return t.length ? hlHtml(text, hlRanges(text, t)) : esc(text); };
+/* extrait du résumé autour du premier mot trouvé, seulement si le titre ne contient pas déjà le mot */
+function hlSnip(b) {
+  const t = hlGet(); if (!t.length) return '';
+  const sr = seriesById(b.seriesId), head = (b.title || '') + ' ' + (sr ? sr.name : '');
+  if (hlRanges(head, t).length) return '';
+  const sum = resumeOf(b); if (!sum) return '';
+  const r = hlRanges(sum, t); if (!r.length) return '';
+  const a = Math.max(0, r[0][0] - 60), z = Math.min(sum.length, r[0][0] + 110);
+  return `<div class="snip">${a > 0 ? '… ' : ''}${hlHtml(sum, r, a, z)}${z < sum.length ? ' …' : ''}</div>`;
+}
 const nActive = () => (filter !== 'all') + (kindF !== 'all') + Object.values(flt).filter(Boolean).length + !!authorF + !!pubF + !!tagF;
 function vLibrary() {
   const dups = dupKeys(), yr = state.goal.year, q = norm(query);
@@ -463,12 +499,12 @@ function vLibrary() {
   let shownGroups = [], cnt = 0;
   for (const g of groups) { if (cnt >= limit) break; shownGroups.push(g); cnt += g.books.length; }
   const tile = b => `<div class="t2" data-id="${b.id}">${completeMark(b)}${claudeMark(b)}<div class="cv2" data-open style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}">${coverOf(b) ? '' : esc(b.title)}</div>${b.tome ? `<span class="tn">T${b.tome}</span>` : isOne(b) ? '<span class="tn os">One-shot</span>' : ''}${dups.has(b.id) ? '<span class="tn dp">doublon</span>' : ''}<button class="stb ${b.status}" data-act="read" title="Marquer lu / non lu">${b.status === 'read' ? 'Lu' : '−'}</button><div class="tr"><button class="fv ${b.fav ? 'on' : ''}" data-act="fav" title="Favori">♥</button></div></div>`;
-  const seriesBody = `<div id="sb">${shownGroups.map(g => `<section class="grp" data-grp="${g.letter}"><h3>${esc(g.name)}</h3><div class="gb">${g.books.map(tile).join('')}</div></section>`).join('')}</div>
+  const seriesBody = `<div id="sb">${shownGroups.map(g => `<section class="grp" data-grp="${g.letter}"><h3>${hl(g.name)}</h3>${groupBy === 'serie' ? hlSnip(g.books[0]) : ''}<div class="gb">${g.books.map(tile).join('')}</div></section>`).join('')}</div>
     <div id="az">${[...new Set(groups.map(g => g.letter))].map(l => `<a href="#" data-az="${l}">${l}</a>`).join('')}</div>`;
   const shownCount = layout === 'series' ? cnt : limit;
   const body = layout === 'series' ? seriesBody : layout === 'table'
-    ? `<table class="tbl"><thead><tr><th></th><th>Titre</th><th>Auteur</th><th>Série</th><th>T.</th><th>Statut</th></tr></thead><tbody>${shown.map(b => `<tr data-id="${b.id}"><td>${coverOf(b) ? `<img class="mini" src="${esc(coverOf(b))}" alt="" loading="lazy">` : ''}</td><td>${esc(b.title)}${b.pubdate ? ` <span class="mut">(${esc(b.pubdate.slice(0, 4))})</span>` : ''}${b.kind ? ` <span class="chip">${KINDS[b.kind] || ''}</span>` : ''}${dups.has(b.id) ? ' <span class="chip miss">doublon</span>' : ''}</td><td>${esc(authorsText(b))}</td><td>${esc(sname(b.seriesId))}</td><td>${b.tome || ''}</td><td>${STATUS[b.status] || ''}</td></tr>`).join('')}</tbody></table>`
-    : `<div class="grid">${shown.map(b => `<div class="book" data-id="${b.id}">${b.tome ? `<span class="badge ${b.status === 'read' ? 'read' : ''}">T${b.tome}</span>` : ''}${dups.has(b.id) ? '<span class="badge dup">doublon</span>' : ''}${completeMark(b)}${claudeMark(b)}${cover(b)}<div class="t">${esc(b.title)}${b.seriesId ? `<div class="mut">${esc(sname(b.seriesId))}</div>` : ''}</div></div>`).join('')}</div>`;
+    ? `<table class="tbl"><thead><tr><th></th><th>Titre</th><th>Auteur</th><th>Série</th><th>T.</th><th>Statut</th></tr></thead><tbody>${shown.map(b => `<tr data-id="${b.id}"><td>${coverOf(b) ? `<img class="mini" src="${esc(coverOf(b))}" alt="" loading="lazy">` : ''}</td><td>${hl(b.title)}${hlSnip(b)}${b.pubdate ? ` <span class="mut">(${esc(b.pubdate.slice(0, 4))})</span>` : ''}${b.kind ? ` <span class="chip">${KINDS[b.kind] || ''}</span>` : ''}${dups.has(b.id) ? ' <span class="chip miss">doublon</span>' : ''}</td><td>${esc(authorsText(b))}</td><td>${hl(sname(b.seriesId))}</td><td>${b.tome || ''}</td><td>${STATUS[b.status] || ''}</td></tr>`).join('')}</tbody></table>`
+    : `<div class="grid">${shown.map(b => `<div class="book" data-id="${b.id}">${b.tome ? `<span class="badge ${b.status === 'read' ? 'read' : ''}">T${b.tome}</span>` : ''}${dups.has(b.id) ? '<span class="badge dup">doublon</span>' : ''}${completeMark(b)}${claudeMark(b)}${cover(b)}<div class="t">${hl(b.title)}${b.seriesId ? `<div class="mut">${hl(sname(b.seriesId))}</div>` : ''}${hlSnip(b)}</div></div>`).join('')}</div>`;
   view.innerHTML = `
     <div class="card"><b>Objectif ${yr}</b> : ${readY} / ${state.goal.target} livres lus<div class="bar"><i style="width:${pct}%"></i></div></div>
     ${dups.size ? `<div class="alert">⚠ ${dups.size} livres en doublon. <a href="#" id="gotodup"><b>Les comparer et trancher →</b></a></div>` : ''}
