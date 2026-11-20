@@ -1184,6 +1184,7 @@ async function fillBook(b, opts) {
   if (b.isbn && !b.cover) { try { const u = await coverByISBN(b.isbn); if (u) b.cover = u; } catch (e) {} }
   if (b.isbn && !b.summary) { try { const t = await enFrancais(await summaryByISBN(b.isbn)); if (t) b.summary = t; } catch (e) {} }
   if (!b.cover) { try { const c = await coverByTitle(b); if (c) b.cover = c; } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; } }
+  if (!b.summary && (b.kind === 'roman' || !b.kind) && !b.seriesId && b.title && b.authors && !autInc(b.authors)) { try { const j = await fetch('/api/babelio?titre=' + encodeURIComponent(b.title) + '&auteur=' + encodeURIComponent(b.authors)).then(r => r.json()); if (j && j.ok && j.summary) b.summary = j.summary; } catch (e) {} }   // roman : Babelio (résumé de l'éditeur) via /api/babelio
   if (!b.summary && (b.kind === 'roman' || !b.kind) && !b.seriesId && b.title && b.authors && !autInc(b.authors)) { try { const w = await wikiRoman(b.title, b.authors); if (w) b.summary = w; } catch (e) {} }   // roman : Wikipédia (titre + auteur)
   if (!b.summary) { try { const sr = seriesById(b.seriesId), base = sr ? sr.name : b.title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim(); const w = base ? await wikiSummary(base) : null; if (w) b.summary = w; } catch (e) {} }
   if (!b.kind && /^(pika|ki-?oon|crunchyroll|akata|kana|mangetsu|kurokawa|kaz[ée]|meian|doki-?doki|tonkam|taifu|nobi ?nobi|noeve|omak[ée]|isan)/i.test(b.publisher || '')) b.kind = 'manga';
@@ -1650,6 +1651,8 @@ async function ficheCandidates(t, st) {
   } catch (ex) {}
   st('Wikipédia…');
   try { const w = await wikiSummary(t.base); if (w) add({ src: 'Wikipédia (série)', label: t.base, cover: '', summary: w }); } catch (ex) {}
+  st('Babelio…');
+  try { if (a1) { const j = await fetch('/api/babelio?titre=' + encodeURIComponent(t.base) + '&auteur=' + encodeURIComponent(t.auth)).then(r => r.json()); if (j && j.ok && j.summary) add({ src: 'Babelio', label: t.base, cover: '', summary: j.summary }); } } catch (ex) {}
   try { if (a1) { const w = await wikiRoman(t.base, t.auth); if (w) add({ src: 'Wikipédia (roman)', label: t.base, cover: '', summary: w }); } } catch (ex) {}
   st('Amazon…');
   try { const a10 = isbn10of(t.isbn); if (a10) { const u = `https://m.media-amazon.com/images/P/${a10}.01.LZZZZZZZ.jpg`, z = await imgSize(u); if (z && z[0] > 50) add({ src: 'Amazon (ISBN)', label: t.title, cover: u, summary: '' }); } } catch (ex) {}
