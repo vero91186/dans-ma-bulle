@@ -574,7 +574,7 @@
       m.groupe = groupe;
       const dern = groupe[groupe.length - 1];
       ctx.maj({ i }, n > 1 ? dern / (n - 1) : 1, (groupe.length === 2 ? `pages ${i + 1}-${dern + 1}` : `page ${i + 1}`) + ` / ${n}`, dern + 1, n);
-      src.precharger && src.precharger(dern + 1, dern + 2);
+      if (src.precharger) { src.precharger(dern + 1, dern + 3); if (i > 0) src.precharger(i - 1, i - 1); }   // 3 pages devant, 1 derrière : tourner la page est instantané
     }
     m.suiv = () => { const g = m.groupe || [i], f = g[g.length - 1] + 1; if (f >= n) { ctx.fin(); return; } hist.push(i); ctx.pagesLues += g.length; i = f; afficher(1); };
     m.prec = () => { if (i <= 0) return; if (hist.length) i = hist.pop(); else { let t = i - (double() ? 2 : 1); if (double() && t < debut()) t = i > debut() ? debut() : 0; i = Math.max(0, t); } afficher(-1); };
@@ -674,7 +674,7 @@
         return { url, w: im.naturalWidth, h: im.naturalHeight };
       }));
       cache.set(k, p);
-      if (cache.size > 8) { const vieux = [...cache.keys()].find(x => Math.abs(x - k) > 4); if (vieux != null) { cache.get(vieux).then(o => URL.revokeObjectURL(o.url)).catch(() => {}); cache.delete(vieux); } }
+      if (cache.size > 10) { const vieux = [...cache.keys()].find(x => Math.abs(x - k) > 4); if (vieux != null) { cache.get(vieux).then(o => URL.revokeObjectURL(o.url)).catch(() => {}); cache.delete(vieux); } }
       return p;
     };
     return moteurPages(ctx, stage, {
@@ -780,6 +780,30 @@
         const vb = document.getElementById('rd-vider'); if (vb) vb.onclick = async () => { await caches.delete(CACHE_LIVRES); toast('Livres hors-ligne retirés'); o.textContent = 'Aucun livre gardé hors-ligne sur cette tablette.'; }; }
     } catch (e) {}
   }
+
+  /* ---------- Bandeau d'alerte : serveur de lecture injoignable (Tailscale éteint ?) ---------- */
+  let derniereVerif = 0;
+  async function verifierServeur() {
+    if (!srv() || !tok() || document.hidden || cur || Date.now() - derniereVerif < 30000) return;
+    derniereVerif = Date.now();
+    const bandeau = document.getElementById('rd-alerte');
+    const montrer = txt => {
+      let d = bandeau || document.createElement('div');
+      d.id = 'rd-alerte'; d.setAttribute('role', 'alert');
+      d.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:60;background:#b3261e;color:#fff;padding:10px 12px;border-radius:10px;font-size:.9rem;display:flex;gap:10px;align-items:center;box-shadow:0 2px 10px rgba(0,0,0,.35)';
+      d.innerHTML = `<span style="flex:1">${E(txt)}</span><button style="background:none;border:0;color:#fff;font-size:1.2rem;min-width:36px;min-height:36px" aria-label="Fermer">✕</button>`;
+      d.querySelector('button').onclick = () => d.remove();
+      if (!d.parentNode) document.body.appendChild(d);
+    };
+    if (httpBloque(srv())) { montrer('Lecture impossible : l’adresse du serveur est en http://. Utilise l’adresse https (Réglages > Lecteur).'); return; }
+    if (navigator.onLine === false) return;   // hors réseau : les livres gardés hors-ligne restent lisibles, rien à signaler
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 5000);
+    try { await fetch(srv() + '/ping', { headers: { Authorization: 'Bearer ' + tok() }, signal: ctl.signal }); if (bandeau) bandeau.remove(); }
+    catch (e) { montrer('Serveur de lecture injoignable : active TAILSCALE (application Tailscale > Connecter) pour lire tes livres.'); }
+    finally { clearTimeout(tm); }
+  }
+  setTimeout(verifierServeur, 3000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) verifierServeur(); });
 
   window.lireLivre = lire; window.formatsLisibles = formatsLisibles;
 })();
