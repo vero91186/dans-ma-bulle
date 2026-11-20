@@ -795,7 +795,7 @@
       d.querySelector('button').onclick = () => d.remove();
       if (!d.parentNode) document.body.appendChild(d);
     };
-    if (httpBloque(srv())) { montrer('Lecture impossible : l’adresse du serveur est en http://. Utilise l’adresse https (Réglages > Lecteur).'); return; }
+    if (httpBloque(srv())) return;   // adresse http:// : pas de bandeau (le message ne s'affiche que si tu essaies de lire)
     if (navigator.onLine === false) return;   // hors réseau : les livres gardés hors-ligne restent lisibles, rien à signaler
     const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 5000);
     try { await fetch(srv() + '/ping', { headers: { Authorization: 'Bearer ' + tok() }, signal: ctl.signal }); if (bandeau) bandeau.remove(); }
