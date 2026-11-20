@@ -1104,6 +1104,33 @@ async function wikiSummary(nom) {
   }
   wikiCache.set(nn, res); return res;
 }
+/* Résumé d'un roman par Wikipédia en français (section Résumé / Intrigue / Argument) : titre ET auteur doivent correspondre */
+const wikiRomanCache = new Map();
+async function wikiRoman(titre, auteur) {
+  titre = String(titre || '').replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim();
+  const nn = norm(titre), a1 = norm(String(auteur || '').split(/[,&;]/)[0]); if (nn.length < 3 || !a1) return null;
+  const key = nn + '|' + a1; if (wikiRomanCache.has(key)) return wikiRomanCache.get(key);
+  const api = p => fetch('https://fr.wikipedia.org/w/api.php?format=json&origin=*&' + new URLSearchParams(p)).then(r => r.json());
+  const nomAut = a1.split(' ').filter(x => x.length > 2).pop() || a1;   // nom de famille (dernier mot) : « Victor Hugo » ou « Hugo, Victor » s'écrivent dans les deux sens
+  let res = null;
+  try {
+    const o = await api({ action: 'query', generator: 'search', gsrsearch: titre + ' roman ' + auteur, gsrlimit: 5, prop: 'description', gsrnamespace: 0 });
+    const pages = Object.values(o.query?.pages || {}).sort((a, c) => (a.index || 99) - (c.index || 99));
+    for (const p of pages) {
+      const pt = norm((p.title || '').replace(/\s*\([^)]*\)\s*$/, ''));
+      if (pt !== nn && !pt.startsWith(nn + ' ')) continue;
+      if (!/roman|nouvelle|conte|récit|recit|polar|thriller|saga|fantasy|science-fiction/i.test((p.description || '') + ' ' + (p.title || ''))) continue;
+      const x = await api({ action: 'query', prop: 'extracts', explaintext: 1, exsectionformat: 'wiki', pageids: p.pageid });
+      const txt = x.query?.pages?.[p.pageid]?.extract || '';
+      if (!norm(txt.slice(0, 1500) + ' ' + (p.description || '')).includes(nomAut)) continue;   // l'auteur doit apparaître dans l'introduction
+      const cut = (t, max) => { t = t.replace(/\[\d+\]/g, '').replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim(); if (t.length <= max) return t; const c = t.slice(0, max), k = Math.max(c.lastIndexOf('. '), c.lastIndexOf('! '), c.lastIndexOf('? ')); return k > 300 ? c.slice(0, k + 1) : c.replace(/\s+\S*$/, '') + '…'; };
+      const m = txt.match(/==\s*(Résumé|Synopsis|Intrigue|Argument|Histoire|Trame|Présentation de l'œuvre|Résumé de l'œuvre)[^=\n]*==\s*([\s\S]*?)(?=\n==[^=])/i);
+      if (m && m[2].trim().length > 120) { res = cut(m[2], 900); break; }
+      const intro = txt.split('\n==')[0].trim(); if (intro.length > 150) { res = cut(intro, 600); break; }
+    }
+  } catch (e) {}
+  wikiRomanCache.set(key, res); return res;
+}
 /* Tout livre d'une série : le titre est toujours « Nom de la série T01 » (tome sur 2 chiffres au moins) */
 function mangaTitle(b) {
   if (!b.seriesId || !b.tome) return b.title;
@@ -1157,6 +1184,7 @@ async function fillBook(b, opts) {
   if (b.isbn && !b.cover) { try { const u = await coverByISBN(b.isbn); if (u) b.cover = u; } catch (e) {} }
   if (b.isbn && !b.summary) { try { const t = await enFrancais(await summaryByISBN(b.isbn)); if (t) b.summary = t; } catch (e) {} }
   if (!b.cover) { try { const c = await coverByTitle(b); if (c) b.cover = c; } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; } }
+  if (!b.summary && (b.kind === 'roman' || !b.kind) && !b.seriesId && b.title && b.authors && !autInc(b.authors)) { try { const w = await wikiRoman(b.title, b.authors); if (w) b.summary = w; } catch (e) {} }   // roman : Wikipédia (titre + auteur)
   if (!b.summary) { try { const sr = seriesById(b.seriesId), base = sr ? sr.name : b.title.replace(/\s*[-–]?\s*(t(ome)?|vol(ume)?\.?)\s*\d+.*$/i, '').trim(); const w = base ? await wikiSummary(base) : null; if (w) b.summary = w; } catch (e) {} }
   if (!b.kind && /^(pika|ki-?oon|crunchyroll|akata|kana|mangetsu|kurokawa|kaz[ée]|meian|doki-?doki|tonkam|taifu|nobi ?nobi|noeve|omak[ée]|isan)/i.test(b.publisher || '')) b.kind = 'manga';
   if (!b.kind) {   // genre : étiquettes, catégories Google/BnF, éditeur, puis type de page Wikipédia
@@ -1622,6 +1650,7 @@ async function ficheCandidates(t, st) {
   } catch (ex) {}
   st('Wikipédia…');
   try { const w = await wikiSummary(t.base); if (w) add({ src: 'Wikipédia (série)', label: t.base, cover: '', summary: w }); } catch (ex) {}
+  try { if (a1) { const w = await wikiRoman(t.base, t.auth); if (w) add({ src: 'Wikipédia (roman)', label: t.base, cover: '', summary: w }); } } catch (ex) {}
   st('Amazon…');
   try { const a10 = isbn10of(t.isbn); if (a10) { const u = `https://m.media-amazon.com/images/P/${a10}.01.LZZZZZZZ.jpg`, z = await imgSize(u); if (z && z[0] > 50) add({ src: 'Amazon (ISBN)', label: t.title, cover: u, summary: '' }); } } catch (ex) {}
   st('Google Books (image)…');
