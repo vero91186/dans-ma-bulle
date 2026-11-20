@@ -21,19 +21,51 @@ function decVolume(i) {
     pages: v.pageCount || '', lang: v.language || '', summary: (v.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
   };
 }
+/* Open Library : recherche plein texte, livres en français */
+async function decOpenLibrary(mots, genre) {
+  const q = mots.join(' ') + (DEC_MOT_GENRE[genre] || '');
+  const r = await fetch('https://openlibrary.org/search.json?language=fre&limit=30&fields=key,title,author_name,first_publish_year,isbn,cover_i,publisher&q=' + encodeURIComponent(q));
+  const j = await r.json();
+  return (j.docs || []).filter(d => d.title).map(d => ({
+    id: 'ol:' + d.key, isbn: ((d.isbn || []).find(i => /^97[89]\d{10}$/.test(i)) || '').replace(/\D/g, ''), title: d.title, authors: (d.author_name || []).slice(0, 2).join(', '),
+    cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '', pubdate: d.first_publish_year ? String(d.first_publish_year) : '', publisher: (d.publisher || [])[0] || '', pages: '', lang: 'fr', summary: '', q: 1
+  }));
+}
+/* BnF : catalogue national (sujets RAMEAU comme « Zombies » ou « Uchronies » compris) */
+async function decBnf(mots, genre) {
+  const q = `bib.anywhere all "${(mots.join(' ') + (DEC_MOT_GENRE[genre] || '')).replace(/"/g, '')}" and bib.publicationdate >= "1990"`;
+  const url = `https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=dublincore&maximumRecords=30&query=${encodeURIComponent(q)}`;
+  const x = new DOMParser().parseFromString(await (await fetch(url)).text(), 'text/xml'), DC = 'http://purl.org/dc/elements/1.1/', out = [];
+  for (const rec of x.getElementsByTagNameNS('http://www.loc.gov/zing/srw/', 'recordData')) {
+    const g = t => [...rec.getElementsByTagNameNS(DC, t)].map(e => e.textContent.trim());
+    const titre = (g('title')[0] || '').replace(/\s*\/.*$/, '').trim(); if (!titre) continue;
+    const ids = g('identifier'), isbn = (ids.find(i => /^ISBN/i.test(i)) || '').replace(/\D/g, '');
+    out.push({ id: 'bnf:' + (ids.find(i => /^ark:|catalogue\.bnf/i.test(i)) || titre + isbn), isbn, title: titre, authors: (g('creator')[0] || '').replace(/\s*\(.*$/, '').replace(/,\s*/, ' ').trim(),
+      cover: isbn.length === 13 ? `https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false` : '', pubdate: (g('date')[0] || '').slice(0, 4), publisher: (g('publisher')[0] || '').replace(/\s*\(.*$/, ''), pages: '', lang: 'fr', summary: (g('description')[0] || ''), q: 1 });
+  }
+  return out;
+}
 async function decChercher(q, genre) {
   const mots = q.trim().split(/[\s,;+]+/).filter(Boolean), base = mots.join(' ') + (DEC_MOT_GENRE[genre] || '');
-  /* plusieurs requêtes : tous les mots ensemble, puis chaque mot associé aux autres (les combinaisons rares donnent peu de résultats) */
-  const requetes = [base];
-  if (mots.length >= 3) for (let k = 0; k < mots.length; k++) requetes.push(mots.filter((_, j) => j !== k).join(' ') + (DEC_MOT_GENRE[genre] || ''));
-  const vus = new Map(); let limite = false;
-  for (const r of requetes) {
-    try {
-      const j = await gbFetch('https://www.googleapis.com/books/v1/volumes?maxResults=30&printType=books&langRestrict=fr&q=' + encodeURIComponent(r));
-      (j.items || []).forEach(i => { const o = decVolume(i); if (o.title && !vus.has(o.id)) { o.score = (vus.size ? 0 : 0); o.q = r === base ? 2 : 1; vus.set(o.id, o); } else if (o.title && vus.has(o.id) && r === base) vus.get(o.id).q = 2; });
-    } catch (e) { if (String(e.message) === 'limite') limite = true; }
-  }
-  return { liste: [...vus.values()], limite, mots };
+  /* trois sources en parallèle ; si l'une est saturée ou en panne, les autres répondent */
+  const google = async () => {
+    const requetes = [base];
+    if (mots.length >= 3) for (let k = 0; k < mots.length; k++) requetes.push(mots.filter((_, j) => j !== k).join(' ') + (DEC_MOT_GENRE[genre] || ''));
+    const sortie = []; let limite = false;
+    for (const r of requetes) {
+      try {
+        const j = await gbFetch('https://www.googleapis.com/books/v1/volumes?maxResults=30&printType=books&langRestrict=fr&q=' + encodeURIComponent(r));
+        (j.items || []).forEach(i => { const o = decVolume(i); if (o.title) { o.q = r === base ? 2 : 1; sortie.push(o); } });
+      } catch (e) { if (String(e.message) === 'limite') limite = true; }
+    }
+    if (limite && !sortie.length) throw new Error('limite');
+    return sortie;
+  };
+  const rs = await Promise.allSettled([google(), decOpenLibrary(mots, genre), decBnf(mots, genre)]);
+  const vus = new Map();
+  rs.forEach(r => { if (r.status === 'fulfilled') r.value.forEach(o => { if (!vus.has(o.id)) vus.set(o.id, o); else if ((o.q || 0) > (vus.get(o.id).q || 0)) vus.get(o.id).q = o.q; }); });
+  const limite = rs[0].status === 'rejected' && String(rs[0].reason && rs[0].reason.message) === 'limite';
+  return { liste: [...vus.values()], limite, mots, sources: rs.filter(r => r.status === 'fulfilled').length };
 }
 function decFiltrer(liste, mots) {
   const a = decAchete(), vus = new Set(), sortie = [];
@@ -82,7 +114,7 @@ function vDecouvrir() {
       const r = await decChercher(decEtat.q, decEtat.genre);
       decEtat.liste = r.liste; decEtat.mots = r.mots;
       decEtat.res = decFiltrer(r.liste, r.mots);
-      decEtat.msg = decEtat.res.length ? '' : (r.limite ? 'Google Books est momentanément saturé : réessaie dans quelques minutes.' : 'Rien de nouveau pour ces mots-clés : essaie avec moins de mots ou d’autres synonymes.');
+      decEtat.msg = decEtat.res.length ? '' : (r.limite ? 'Google Books est momentanément saturé et les autres sources n’ont rien trouvé : réessaie dans quelques minutes.' : 'Rien de nouveau pour ces mots-clés : essaie avec moins de mots ou d’autres synonymes.');
     } catch (err) { decEtat.msg = 'Recherche impossible (pas de réseau ?).'; }
     vDecouvrir();
   };
