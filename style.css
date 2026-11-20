@@ -537,3 +537,6 @@ body.fiche-on #totop,body.auth #totop{display:none}
 .hsortie{padding:6px 0}
 .hmore{padding:8px 12px}
 .home h2{font-weight:600}
+
+/* Accueil : « Nouveautés du jour » masqué (retirer cette ligne pour le réafficher) */
+.hnews{display:none}
