@@ -1096,7 +1096,7 @@ async function wikiSummary(nom) {
       let x; try { x = await api({ action: 'query', prop: 'extracts', explaintext: 1, exsectionformat: 'wiki', pageids: p.pageid }); } catch (e) { continue; }
       const txt = x.query?.pages?.[p.pageid]?.extract || '';
       const m = txt.match(/==\s*(Synopsis|Résumé|Histoire|Intrigue|Trame|Présentation)[^=\n]*==\s*([\s\S]*?)(?=\n==[^=])/i);
-      const cut = (t, max) => { t = t.replace(/\[\d+\]/g, '').replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim(); if (t.length <= max) return t; const c = t.slice(0, max), k = Math.max(c.lastIndexOf('. '), c.lastIndexOf('! '), c.lastIndexOf('? ')); return k > 300 ? c.slice(0, k + 1) : c.replace(/\s+\S*$/, '') + '…'; };
+      const cut = (t, max) => { t = t.replace(/=+[^=\n]{1,80}=+/g, ' ').replace(/^[\s=]+/, '').replace(/\[\d+\]/g, '').replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim(); if (t.length <= max) return t; const c = t.slice(0, max), k = Math.max(c.lastIndexOf('. '), c.lastIndexOf('! '), c.lastIndexOf('? ')); return k > 300 ? c.slice(0, k + 1) : c.replace(/\s+\S*$/, '') + '…'; };
       if (m && m[2].trim().length > 120) { res = cut(m[2], 900); break; }
       const intro = txt.split('\n==')[0].trim(); if (intro.length > 150) { res = cut(intro, 600); break; }
     }
@@ -1123,7 +1123,7 @@ async function wikiRoman(titre, auteur) {
       const x = await api({ action: 'query', prop: 'extracts', explaintext: 1, exsectionformat: 'wiki', pageids: p.pageid });
       const txt = x.query?.pages?.[p.pageid]?.extract || '';
       if (!norm(txt.slice(0, 1500) + ' ' + (p.description || '')).includes(nomAut)) continue;   // l'auteur doit apparaître dans l'introduction
-      const cut = (t, max) => { t = t.replace(/\[\d+\]/g, '').replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim(); if (t.length <= max) return t; const c = t.slice(0, max), k = Math.max(c.lastIndexOf('. '), c.lastIndexOf('! '), c.lastIndexOf('? ')); return k > 300 ? c.slice(0, k + 1) : c.replace(/\s+\S*$/, '') + '…'; };
+      const cut = (t, max) => { t = t.replace(/=+[^=\n]{1,80}=+/g, ' ').replace(/^[\s=]+/, '').replace(/\[\d+\]/g, '').replace(/\s*\n\s*/g, ' ').replace(/\s+/g, ' ').trim(); if (t.length <= max) return t; const c = t.slice(0, max), k = Math.max(c.lastIndexOf('. '), c.lastIndexOf('! '), c.lastIndexOf('? ')); return k > 300 ? c.slice(0, k + 1) : c.replace(/\s+\S*$/, '') + '…'; };
       const m = txt.match(/==\s*(Résumé|Synopsis|Intrigue|Argument|Histoire|Trame|Présentation de l'œuvre|Résumé de l'œuvre)[^=\n]*==\s*([\s\S]*?)(?=\n==[^=])/i);
       if (m && m[2].trim().length > 120) { res = cut(m[2], 900); break; }
       const intro = txt.split('\n==')[0].trim(); if (intro.length > 150) { res = cut(intro, 600); break; }
@@ -1142,11 +1142,14 @@ function mangaTitle(b) {
 async function fillBook(b, opts) {
   if (/anilist\.co/.test(b.cover || '')) b.cover = '';   // image de série (souvent le tome 1) : on cherche la vraie couverture de ce tome
   const snap = () => JSON.stringify([b.cover, b.authors, b.pages, b.publisher, b.pubdate, b.summary, b.kind, b.title, b.seriesId, b.tome]), before = snap(); let cats = '';
+  /* Manga / BD / comics d'une série : le résumé est celui de la SÉRIE (Wikipédia), le même pour tous les tomes, plutôt qu'un résumé de tome souvent absent ou faux */
+  let serieRes = null;
+  if (b.seriesId && b.kind !== 'roman') { try { const sr0 = seriesById(b.seriesId); if (sr0 && sr0.name) serieRes = await wikiSummary(sr0.name); } catch (e) {} if (serieRes) b.summary = serieRes; }
   if (b.isbn) {
     const r = await lookupISBN(b.isbn);
     if (r) {
       if (!b.cover && r.cover) b.cover = r.cover; if (r.authors && !autInc(r.authors)) b.authors = r.authors; if (!b.pages && r.pages) b.pages = +r.pages;
-      if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (r.summary) { const fr = await enFrancais(r.summary); if (fr) b.summary = fr; }
+      if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (r.summary && !serieRes) { const fr = await enFrancais(r.summary); if (fr) b.summary = fr; }
       if (r.title && (/^ISBN /.test(b.title) || b.kind === 'roman')) b.title = r.title;
     }
   }
@@ -1156,7 +1159,7 @@ async function fillBook(b, opts) {
       const r = await infosByTitle(b);
       if (r) {
         if (r.categories) cats += ' ' + r.categories;
-        if (!b.cover && r.cover) b.cover = r.cover; if (r.summary) { const fr = await enFrancais(r.summary); if (fr) b.summary = fr; } if (!b.pages && r.pages) b.pages = +r.pages;
+        if (!b.cover && r.cover) b.cover = r.cover; if (r.summary && !serieRes) { const fr = await enFrancais(r.summary); if (fr) b.summary = fr; } if (!b.pages && r.pages) b.pages = +r.pages;
         if (!b.publisher && r.publisher) b.publisher = r.publisher; if (!b.pubdate && r.date) b.pubdate = r.date; if (r.authors && !autInc(r.authors)) b.authors = r.authors;
         if (!b.isbn && r.isbn && !state.books.some(x => x.id !== b.id && isbnNorm(x.isbn) === r.isbn)) b.isbn = r.isbn;
       }
@@ -1201,7 +1204,8 @@ async function fillBook(b, opts) {
     const m = String(b.title || '').match(/^(.{2,}?)\s*[-–:,#]?\s*(?:t(?:ome)?|vol(?:ume)?\.?|#)\s*0*(\d{1,3})\b/i);
     if (m && m[1].trim().length >= 2 && !/^(le|la|les|un|une|l')$/i.test(m[1].trim())) { const sr2 = getOrCreateSeries(m[1].trim().replace(/[\s\-–:,]+$/, '')); if (sr2) { b.seriesId = sr2.id; if (!b.tome) b.tome = +m[2]; } }
   }
-  if (b.seriesId && b.kind) state.books.forEach(x => { if (x.id !== b.id && x.seriesId === b.seriesId && !x.kind) x.kind = b.kind; });   // genre d'une série = genre de tous ses tomes
+  if (b.seriesId && b.kind) state.books.forEach(x => { if (x.id !== b.id && x.seriesId === b.seriesId && !x.kind) x.kind = b.kind; });
+  if (serieRes) state.books.forEach(x => { if (x.id !== b.id && x.seriesId === b.seriesId && !(x.summary || '').trim()) x.summary = serieRes; });   // les autres tomes sans résumé prennent celui de la série   // genre d'une série = genre de tous ses tomes
   return snap() !== before;
 }
 async function enrichBooks(list, el) {
