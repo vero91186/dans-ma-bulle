@@ -23,3 +23,26 @@
   });
   decorate();
 })();
+
+/* Confort : lien d'évitement et bouton « haut de page » */
+(function () {
+  const main = document.getElementById('view');
+  if (main && !document.querySelector('.skip')) {
+    main.setAttribute('tabindex', '-1');
+    const a = document.createElement('a');
+    a.className = 'skip'; a.href = '#view'; a.textContent = 'Aller au contenu';
+    a.addEventListener('click', e => { e.preventDefault(); main.focus(); });
+    document.body.insertBefore(a, document.body.firstChild);
+  }
+  if (document.getElementById('totop')) return;
+  const b = document.createElement('button');
+  b.id = 'totop'; b.type = 'button'; b.textContent = '↑';
+  b.setAttribute('aria-label', 'Remonter en haut de la page'); b.title = 'Haut de page';
+  b.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  document.body.appendChild(b);
+  let t = 0;
+  window.addEventListener('scroll', () => {
+    if (t) return;
+    t = setTimeout(() => { t = 0; b.classList.toggle('on', window.scrollY > 700); }, 120);
+  }, { passive: true });
+})();

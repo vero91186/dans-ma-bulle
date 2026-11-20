@@ -385,3 +385,118 @@ select:focus,input:focus,textarea:focus{outline:2px solid var(--pri);outline-off
 .book>.sm.ia,.t2>.sm.ia{top:auto;right:auto;bottom:6px;left:6px}
 
 @media (min-width:600px) and (max-width:899px){.grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
+
+/* ---------- Confort et ergonomie (v2) ---------- */
+:root{--r:12px;--sh:0 1px 2px rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.08);--sh2:0 2px 4px rgba(0,0,0,.12),0 10px 26px rgba(0,0,0,.18)}
+body{line-height:1.5;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h2{margin:22px 0 10px;font-size:1.1rem;letter-spacing:.005em}
+p{max-width:70ch}
+
+/* En-tête : léger flou, reste lisible au défilement */
+header{background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(10px);backdrop-filter:saturate(1.4) blur(10px)}
+#btn-add{border-radius:999px;padding:9px 16px;font-weight:600;box-shadow:var(--sh)}
+
+/* Boutons : cibles tactiles confortables, retour visuel net */
+button{transition:background-color .15s,border-color .15s,box-shadow .15s,transform .1s,opacity .15s}
+.primary,.ghost{min-height:40px}
+.primary:hover{filter:brightness(1.08)}
+.ghost:hover{background:color-mix(in srgb,var(--pri) 10%,transparent);border-color:var(--pri)}
+.primary:active,.ghost:active,.stb:active{transform:scale(.97)}
+.filters{padding-bottom:4px;scrollbar-width:thin}
+.filters button{min-height:36px;border-radius:999px;padding:5px 14px}
+@media(min-width:900px){.filters{flex-wrap:wrap;overflow:visible}}
+
+/* Champs : 16 px (évite le zoom automatique sur iPhone), hauteur confortable */
+input,select,textarea{font-size:1rem;min-height:42px;border-radius:10px;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 25%,transparent);outline:0}
+input[type=checkbox],input[type=radio]{min-height:0;accent-color:var(--pri)}
+textarea{line-height:1.45;resize:vertical}
+label{font-size:.82rem;font-weight:500}
+
+/* Navigation : icône + libellé */
+nav{box-shadow:0 -2px 12px rgba(0,0,0,.12)}
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 2px 9px;min-height:58px;line-height:1.15;position:relative}
+nav button .ic{font-size:1.3rem;line-height:1;filter:grayscale(.55);opacity:.8;transition:transform .15s,filter .15s,opacity .15s}
+nav button.active .ic{filter:none;opacity:1;transform:translateY(-1px) scale(1.08)}
+nav button .lb{font-size:.68rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+nav button:hover .ic{opacity:1}
+body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+@media(min-width:900px){
+  body{padding-bottom:0}
+  nav{box-shadow:none}
+  nav button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:46px;padding:10px 14px}
+  nav button .ic{font-size:1.15rem}
+  nav button .lb{font-size:.95rem;max-width:none}
+  nav button:hover:not(.active){background:color-mix(in srgb,var(--bd) 55%,transparent)}
+  nav button.active{background:color-mix(in srgb,var(--pri) 16%,transparent);color:var(--pri);font-weight:600}
+}
+@media(max-width:360px){nav button .lb{font-size:.62rem}}
+
+/* Cartes, tuiles et couvertures : relief doux, survol agréable */
+.card,.hread,.hstats,.hmore,.tile,.grp{box-shadow:var(--sh);border-radius:var(--r)}
+.book,.t2{transition:transform .15s,box-shadow .15s;border-radius:10px}
+.book .cv,.cv2,.hread .cv,.fcover{box-shadow:inset 0 0 0 1px rgba(127,127,127,.15)}
+@media(hover:hover){
+  .book:hover,.t2:hover{transform:translateY(-3px);box-shadow:var(--sh2)}
+  .hread:hover,.hsortie:hover,.hser:hover,.tbl tbody tr:hover td{background:color-mix(in srgb,var(--pri) 7%,var(--card))}
+  .tile[data-go]:hover,.hstats>div:hover{background:color-mix(in srgb,var(--pri) 7%,transparent)}
+}
+.t2 .tr{padding:4px 8px}
+.book .t{font-size:.8rem;padding:7px 9px}
+
+/* Séries : l'intitulé du groupe reste visible pendant le défilement */
+@supports (overflow:clip){.grp{overflow:clip}}
+.grp h3{position:sticky;top:56px;z-index:3;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background:color-mix(in srgb,var(--card) 82%,rgba(127,127,127,.25));text-transform:none;letter-spacing:.01em;font-size:.98rem;color:var(--ink);cursor:pointer;border-bottom:1px solid var(--bd)}
+.gb{gap:14px;padding:14px}
+
+/* Index alphabétique : plus facile à viser, discret */
+#az{background:color-mix(in srgb,var(--card) 80%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:var(--sh);padding:6px 3px}
+#az a{font-size:.74rem;padding:2px 6px;line-height:1.25;border-radius:6px}
+#az a:hover,#az a:active{background:var(--pri);color:#fff}
+
+/* Accueil */
+.home{gap:22px}
+.hnote{transition:background-color .15s,border-color .15s}
+.hnote:hover{border-color:var(--pri);color:var(--ink)}
+.hhead a{padding:6px 4px}
+.hhead a:hover{text-decoration:underline}
+.hread{align-items:center}
+
+/* Tableaux : lignes aérées, en-tête collant */
+.tbl th,.tbl td{padding:9px 10px}
+.tbl thead th{position:sticky;top:56px;background:var(--card);z-index:2}
+
+/* Fenêtres de dialogue : en bas d'écran sur mobile (accès au pouce) */
+dialog{box-shadow:var(--sh2);overscroll-behavior:contain}
+dialog::backdrop{background:rgba(8,12,20,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+@media(max-width:600px){
+  dialog[open]{margin:auto auto 0;width:100%;max-width:none;border-radius:18px 18px 0 0;max-height:88vh;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+}
+
+/* Notifications et barres flottantes */
+#toast{box-shadow:var(--sh2);max-width:90vw;text-align:center;bottom:calc(84px + env(safe-area-inset-bottom))}
+@media(min-width:900px){#toast{bottom:28px;left:calc(50% + 100px)}}
+#selbar{bottom:calc(58px + env(safe-area-inset-bottom))}
+@media(min-width:900px){#selbar{bottom:0}}
+
+/* Fiche d'un livre : lecture plus confortable */
+.fbody{padding-top:16px}
+.fcard textarea{min-height:120px}
+.fh button{min-height:40px}
+
+/* Statuts et pastilles : plus lisibles */
+.chip{padding:3px 11px}
+.badge,.tn{letter-spacing:.01em}
+
+/* Bouton « haut de page » (ajouté par a11y.js) */
+#totop{position:fixed;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:12;width:44px;height:44px;border-radius:50%;border:1px solid var(--bd);background:var(--card);color:var(--pri);font-size:1.25rem;line-height:1;box-shadow:var(--sh2);opacity:0;pointer-events:none;transform:translateY(8px)}
+#totop.on{opacity:1;pointer-events:auto;transform:none}
+@media(min-width:900px){#totop{bottom:24px;right:24px}}
+body.fiche-on #totop,body.auth #totop{display:none}
+
+/* Lien d'évitement (clavier) */
+.skip{position:absolute;left:8px;top:-60px;z-index:100;background:var(--pri);color:#fff;padding:10px 16px;border-radius:0 0 10px 10px;text-decoration:none;font-weight:600;transition:top .15s}
+.skip:focus{top:0}
+
+/* Impression : pas de bouton flottant */
+@media print{#totop,.skip{display:none!important}}
