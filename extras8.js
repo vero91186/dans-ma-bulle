@@ -158,3 +158,22 @@ vPlus = function () {
   view.insertAdjacentHTML('afterbegin', `<div class="card" data-go10="decouvrir" style="cursor:pointer"><b>🔎 Découvrir</b><div class="mut">Trouver des livres hors collection d'après tes envies (zombie, survie, uchronie…)</div></div>`);
   view.querySelectorAll('[data-go10]').forEach(c => c.onclick = () => { tab = 'decouvrir'; render(); });
 };
+
+/* ---------- Décompte « reste à synchroniser » (livres de Calibre pas encore sur le site) ---------- */
+function resteASynchroniser() {
+  const total = +window.SYNCCAL || 0; if (!total) return null;
+  const lies = state.books.filter(b => b.calibreId && !(b.extra && b.extra.removed)).length;
+  return { total, lies, reste: Math.max(0, total - lies) };
+}
+if (typeof homeExtras === 'function') {
+  const _hx8 = homeExtras;
+  homeExtras = function () {
+    _hx8();
+    try {
+      const home = view.querySelector('.home'), r = resteASynchroniser(); if (!home || !r) return;
+      const txt = r.reste > 0 ? `📚 <b>${r.reste.toLocaleString('fr-FR')}</b> livre(s) de Calibre restent à synchroniser <span class="mut">(${r.lies.toLocaleString('fr-FR')} / ${r.total.toLocaleString('fr-FR')})</span>` : `📚 Calibre entièrement synchronisé <span class="mut">(${r.total.toLocaleString('fr-FR')} livres)</span>`;
+      home.insertAdjacentHTML('afterbegin', `<div class="mut" data-sync8 style="padding:6px 4px;font-size:.85rem;cursor:pointer">${txt}</div>`);
+      const d = home.querySelector('[data-sync8]'); if (d) d.onclick = () => { tab = 'health'; render(); };
+    } catch (e) {}
+  };
+}

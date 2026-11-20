@@ -134,6 +134,7 @@ async function pullAndMerge() {
     syncedGoal = st.data && st.data.goal ? JSON.stringify(st.data.goal) : '';
     window.NEWS = (st.data && st.data.sync_info && st.data.sync_info.news) || {};
     window.SYNCAT = (st.data && st.data.sync_info && st.data.sync_info.at) || '';
+    window.SYNCCAL = (st.data && st.data.sync_info && st.data.sync_info.calibre) || 0;   // nombre de livres dans Calibre au dernier passage de la synchro
     window.MNAT = (st.data && st.data.sync_info && st.data.sync_info.manganews_at) || '';
     state.uid = cloudUser.id;
     if (state.dirty) await doPush(); else { writeCache(); setSync('☁ Synchronisé', 'ok'); }
