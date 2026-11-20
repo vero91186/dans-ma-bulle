@@ -1108,7 +1108,8 @@ async function wikiSummary(nom) {
 function mangaTitle(b) {
   if (!b.seriesId || !b.tome) return b.title;
   const sr = seriesById(b.seriesId); if (!sr || !sr.name) return b.title;
-  return sr.name.trim() + ' T' + String(b.tome).padStart(2, '0');
+  const nom = sr.name.replace(/(\S)\.+(?=\S)/g, '$1 ').replace(/\.+\s*$/, '').replace(/\s+/g, ' ').trim();   // « SOS.Love. » → « SOS Love » (points entre les mots retirés)
+  return nom + ' T' + String(b.tome).padStart(2, '0');
 }
 /* ---------- Compléter à la carte : un livre, une série, une sélection ---------- */
 async function fillBook(b, opts) {
