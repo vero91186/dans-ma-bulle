@@ -33,7 +33,12 @@ async function decOpenLibrary(mots, genre) {
 }
 /* BnF : catalogue national (sujets RAMEAU comme « Zombies » ou « Uchronies » compris) */
 async function decBnf(mots, genre) {
-  const q = `bib.anywhere all "${(mots.join(' ') + (DEC_MOT_GENRE[genre] || '')).replace(/"/g, '')}" and bib.publicationdate >= "1990"`;
+  const txt = mots.join(' ').replace(/"/g, '');
+  const [a, b] = await Promise.all([decBnfRequete(`bib.anywhere all "${txt + (DEC_MOT_GENRE[genre] || '')}" and bib.publicationdate >= "1990"`), decBnfRequete(`bib.subject all "${txt}" and bib.publicationdate >= "1990"`).catch(() => [])]);
+  b.forEach(o => { o.q = 2; });   // un livre dont le SUJET correspond aux mots-clés passe devant
+  return a.concat(b);
+}
+async function decBnfRequete(q) {
   const url = `https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=dublincore&maximumRecords=30&query=${encodeURIComponent(q)}`;
   const x = new DOMParser().parseFromString(await (await fetch(url)).text(), 'text/xml'), DC = 'http://purl.org/dc/elements/1.1/', out = [];
   for (const rec of x.getElementsByTagNameNS('http://www.loc.gov/zing/srw/', 'recordData')) {
@@ -45,9 +50,33 @@ async function decBnf(mots, genre) {
   }
   return out;
 }
+/* AniList : mangas classés par étiquettes (zombie, survie…) ; les mots-clés français sont traduits en étiquettes */
+const DEC_TAGS = { zombie: ['Zombie'], survie: ['Survival'], survivant: ['Survival'], uchronie: ['Alternate Universe'], apocalypse: ['Post-Apocalyptic'], apocalyptique: ['Post-Apocalyptic'], postapocalyptique: ['Post-Apocalyptic'],
+  dystopie: ['Dystopian'], dystopique: ['Dystopian'], temps: ['Time Loop', 'Time Manipulation'], vampire: ['Vampire'], cyberpunk: ['Cyberpunk'], steampunk: ['Steampunk'], guerre: ['War'], militaire: ['Military'],
+  detective: ['Detective'], enquete: ['Detective'], mythologie: ['Mythology'], magie: ['Magic'], gore: ['Gore'], ninja: ['Ninja'], samourai: ['Samurai'], pirate: ['Pirates'], espace: ['Space'], robot: ['Robots'],
+  fantome: ['Ghost'], demon: ['Demons'], dragon: ['Dragons'], politique: ['Politics'], historique: ['Historical'], isekai: ['Isekai'], reincarnation: ['Reincarnation'], vengeance: ['Revenge'], alien: ['Aliens'],
+  extraterrestre: ['Aliens'], mafia: ['Mafia'], assassin: ['Assassins'], espionnage: ['Espionage'], conspiration: ['Conspiracy'], catastrophe: ['Natural Disaster'], tragedie: ['Tragedy'] };
+function decTagsDe(mot) { const k = norm(mot).replace(/ /g, ''); return DEC_TAGS[k] || DEC_TAGS[k.replace(/s$/, '')] || null; }
+async function decAniList(mots, genre) {
+  if (genre && genre !== 'manga') return [];
+  const par = mots.map(m => ({ m, t: decTagsDe(m) })).filter(x => x.t); if (!par.length) return [];
+  const tags = [...new Set(par.flatMap(x => x.t))];
+  const requete = 'query($t:[String]){Page(perPage:50){media(type:MANGA,format_not_in:[NOVEL,ONE_SHOT],tag_in:$t,sort:POPULARITY_DESC,isAdult:false){id title{romaji english} synonyms startDate{year} volumes coverImage{large} description(asHtml:false) tags{name rank isMediaSpoiler} staff(perPage:2,sort:RELEVANCE){nodes{name{full}}}}}}';
+  const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query: requete, variables: { t: tags } }) });
+  const j = await r.json(), out = [];
+  ((j.data && j.data.Page && j.data.Page.media) || []).forEach(m => {
+    const noms = new Set((m.tags || []).filter(t => t.rank >= 50 && !t.isMediaSpoiler).map(t => t.name)), n = par.filter(x => x.t.some(t => noms.has(t))).length;
+    if (n < Math.max(1, par.length - 1)) return;   // il faut presque tous les thèmes demandés
+    const titre = (m.title.english || m.title.romaji || '').trim(); if (!titre) return;
+    out.push({ id: 'al:' + m.id, isbn: '', title: titre, alts: [m.title.romaji, m.title.english, ...(m.synonyms || [])].filter(Boolean), authors: ((m.staff && m.staff.nodes) || []).map(x => x.name.full).join(', '),
+      cover: (m.coverImage || {}).large || '', pubdate: (m.startDate || {}).year ? String(m.startDate.year) : '', publisher: '', pages: '', lang: '', kind: 'manga', src: 'AniList', tagN: n,
+      summary: '', infos: (m.volumes ? m.volumes + ' tomes · ' : '') + 'résumé en anglais sur AniList', q: 1 + n / 10 });
+  });
+  return out;
+}
 async function decChercher(q, genre) {
   const mots = q.trim().split(/[\s,;+]+/).filter(Boolean), base = mots.join(' ') + (DEC_MOT_GENRE[genre] || '');
-  /* trois sources en parallèle ; si l'une est saturée ou en panne, les autres répondent */
+  /* quatre sources en parallèle ; si l'une est saturée ou en panne, les autres répondent */
   const google = async () => {
     const requetes = [base];
     if (mots.length >= 3) for (let k = 0; k < mots.length; k++) requetes.push(mots.filter((_, j) => j !== k).join(' ') + (DEC_MOT_GENRE[genre] || ''));
@@ -61,7 +90,7 @@ async function decChercher(q, genre) {
     if (limite && !sortie.length) throw new Error('limite');
     return sortie;
   };
-  const rs = await Promise.allSettled([google(), decOpenLibrary(mots, genre), decBnf(mots, genre)]);
+  const rs = await Promise.allSettled([google(), decOpenLibrary(mots, genre), decBnf(mots, genre), decAniList(mots, genre)]);
   const vus = new Map();
   rs.forEach(r => { if (r.status === 'fulfilled') r.value.forEach(o => { if (!vus.has(o.id)) vus.set(o.id, o); else if ((o.q || 0) > (vus.get(o.id).q || 0)) vus.get(o.id).q = o.q; }); });
   const limite = rs[0].status === 'rejected' && String(rs[0].reason && rs[0].reason.message) === 'limite';
@@ -70,19 +99,20 @@ async function decChercher(q, genre) {
 function decFiltrer(liste, mots) {
   const a = decAchete(), vus = new Set(), sortie = [];
   liste.forEach(o => {
-    const nt = norm(o.title);
+    const nt = norm(o.title), alts = (o.alts || []).map(norm);
     if (o.lang && o.lang !== 'fr') return;
+    if (alts.some(t => a.titres.has(t) || a.series.some(sr => t === sr || t.startsWith(sr + ' ')))) return;
     if (o.isbn && a.isbns.has(o.isbn)) return;
     if (a.titres.has(nt)) return;
     if (decEtat.masquerSeries && a.series.some(s => nt.startsWith(s + ' ') || nt === s)) return;
     const cle = nt + '|' + norm(o.authors); if (vus.has(cle)) return; vus.add(cle);
     const texte = norm(o.title + ' ' + o.summary), n = mots.filter(m => texte.includes(norm(m))).length;
-    o.n = n; o.cherche = n; sortie.push(o);
+    o.n = Math.max(n, o.tagN || 0); sortie.push(o);
   });
   return sortie.sort((x, y) => (y.n - x.n) || (y.q - x.q) || String(y.pubdate).localeCompare(String(x.pubdate)));
 }
 function decAjouter(o) {
-  const kind = decEtat.genre || (/manga/i.test(o.title + o.publisher) ? 'manga' : '');
+  const kind = o.kind || decEtat.genre || (/manga/i.test(o.title + o.publisher) ? 'manga' : '');
   if (o.isbn && state.books.some(b => b.isbn && String(b.isbn).replace(/[^0-9X]/gi, '') === o.isbn)) { toast('Déjà dans ta bibliothèque'); return false; }
   undoBegin([]);
   state.books.push({ id: uid(), title: o.title, authors: o.authors, seriesId: null, tome: null, isbn: o.isbn || '', kind, publisher: o.publisher, pubdate: o.pubdate, pages: o.pages || null, cover: o.cover || '', summary: o.summary || '', status: 'wish', addedAt: new Date().toISOString(), extra: { src: { wish: 'Découvrir : ' + decEtat.q } } });
@@ -93,7 +123,7 @@ function decCarte(o, i) {
   return `<div class="card" style="display:flex;gap:12px;align-items:flex-start">
     ${o.cover ? `<img src="${esc(o.cover)}" alt="" loading="lazy" style="width:64px;border-radius:6px;flex:none">` : '<div style="width:64px;height:92px;background:var(--bd);border-radius:6px;flex:none"></div>'}
     <div style="flex:1;min-width:0"><b>${esc(o.title)}</b><div class="mut">${esc(o.authors || 'Auteur inconnu')}${o.pubdate ? ' · ' + esc(String(o.pubdate).slice(0, 4)) : ''}${o.publisher ? ' · ' + esc(o.publisher) : ''}</div>
-    ${o.summary ? `<div class="mut" style="margin-top:4px;font-size:.85rem">${esc(o.summary.length > 220 ? o.summary.slice(0, 220) + '…' : o.summary)}</div>` : ''}
+    ${o.summary ? `<div class="mut" style="margin-top:4px;font-size:.85rem">${esc(o.summary.length > 220 ? o.summary.slice(0, 220) + '…' : o.summary)}</div>` : (o.infos ? `<div class="mut" style="margin-top:4px;font-size:.85rem">${esc(o.infos)}</div>` : '')}
     <div style="margin-top:6px">${deja ? '<span class="mut">♡ déjà dans ta wishlist</span>' : `<button class="ghost" data-dec-add="${i}">♡ Ajouter à ma wishlist</button>`}</div></div></div>`;
 }
 function vDecouvrir() {
