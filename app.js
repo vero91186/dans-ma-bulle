@@ -362,7 +362,7 @@ let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date()
 const serieBook = b => !!(b.seriesId && b.kind !== 'roman' && seriesById(b.seriesId));
 const resumeOf = b => serieBook(b) ? ((seriesById(b.seriesId).summary || '').trim() || (b.summary || '').trim()) : (b.summary || '').trim();
 function fichManque(b) {
-  const m = []; if (!(b.cover || '').trim()) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!resumeOf(b)) m.push(serieBook(b) ? 'résumé de la série' : 'résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.kind) m.push('genre');
+  const m = []; if (!(b.cover || '').trim() || (b.extra && b.extra.coverKo === b.cover)) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!resumeOf(b)) m.push(serieBook(b) ? 'résumé de la série' : 'résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.kind) m.push('genre');
   return m;
 }
 /* Boutons « Bedetheque » et « BDfugue » sous le résumé des fiches BD / manga / comics : ouvrent la recherche du livre dans un nouvel onglet (ces sites bloquent la lecture automatique) */
@@ -1592,6 +1592,11 @@ function openFiche(id) {
     if (pv) { pv.disabled = k <= 0; pv.onclick = () => go(-1); }
     if (nx) { nx.disabled = k < 0 || k >= ids.length - 1; nx.onclick = () => go(1); } }
   const close2 = () => { el.remove(); document.body.classList.remove('fiche-on'); render(); };
+  /* Couverture enregistrée mais image introuvable / illisible : la fiche n'est plus « complète » et repart en recherche de couverture */
+  if (b.cover && !/^data:/.test(b.cover)) { const u = b.cover, t = new Image();
+    t.onload = () => { if (b.extra.coverKo === u) { delete b.extra.coverKo; save(); } };
+    t.onerror = () => { if (b.extra.coverKo !== u && document.getElementById('fiche') === el) { b.extra.coverKo = u; save(); toast('Couverture introuvable : fiche marquée incomplète'); const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; } };
+    t.src = u; }
   const ratingDOM = () => el.querySelectorAll('[data-star]').forEach(i => i.classList.toggle('f', (b.rating || 0) >= +i.dataset.star));
   el.querySelectorAll('[data-f]').forEach(inpEl => inpEl.onchange = () => {
     const k = inpEl.dataset.f, v = inpEl.value.trim();
