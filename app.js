@@ -1563,7 +1563,7 @@ function openFiche(id) {
         ${row('ISBN', inp('isbn', b.isbn) + '<button type="button" class="ghost" id="f-isbn-find" title="Chercher l’ISBN">🔍</button>')}
         <div id="isbn-res"></div>
         ${row('Étiquettes', inp('tags', b.tags))}
-        <div class="mut" style="text-align:center;font-size:.75rem;margin-top:6px">${fichManque(b).length ? `<b>Fiche incomplète</b> : manque ${fichManque(b).join(', ')}` : '<span class="sm ok">✓</span> <b>Fiche complète</b>'}<br>Sources : BnF, Google Books, Open Library, Wikipédia${b.calibreId ? ` · Numéro Calibre : ${b.calibreId}` : ''}</div>
+        <div class="mut" style="text-align:center;font-size:.75rem;margin-top:6px">${fichManque(b).length ? `<b>Fiche incomplète</b> : manque ${fichManque(b).join(', ')}` : '<span class="sm ok">✓</span> <b>Fiche complète</b>'}${['bd', 'comics', 'manga'].includes(b.kind) ? (q => `<br>Chercher sur : <a href="https://www.bedetheque.com/search/tout?RechTexte=${q}" target="_blank" rel="noopener">Bedetheque</a> · <a href="https://www.bdfugue.com/catalogsearch/result/?q=${q}" target="_blank" rel="noopener">BDfugue</a>`)(encodeURIComponent(((sr ? sr.name : b.title) + (sr && b.tome ? ' ' + b.tome : '')).trim())) : ''}<br>Sources : BnF, Google Books, Open Library, Wikipédia${b.calibreId ? ` · Numéro Calibre : ${b.calibreId}` : ''}</div>
       </div>
       <div class="fcard"><div class="fch">👤 AUTEUR <span class="fa"><button class="ghost" id="f-bib" title="Tout ce qu'il a écrit : cocher ce que tu as, wishlist pour le reste">📚 Bibliographie</button><button class="ghost" id="f-books">Voir ses livres ›</button></span></div>
         ${row('Auteur(s)', inp('authors', b.authors))}
