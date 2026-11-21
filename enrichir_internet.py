@@ -16,14 +16,16 @@ def norm(s):
     return re.sub(r'[^a-z0-9]+', ' ', s).strip()
 
 def call(method, path, body=None, token=None, extra=None):
-    h = {'apikey': KEY, 'Content-Type': 'application/json'}
+    h = {'apikey': KEY, 'Content-Type': 'application/json', 'Accept-Encoding': 'gzip'}   # réponses compressées : divise le trafic sortant Supabase (egress) par 5 à 10
     if token: h['Authorization'] = 'Bearer ' + token
     if extra: h.update(extra)
     req = urllib.request.Request(URL + path, method=method, headers=h,
                                  data=json.dumps(body).encode('utf-8') if body is not None else None)
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
-            t = r.read().decode('utf-8'); return json.loads(t) if t else None
+            raw = r.read()
+            if r.headers.get('Content-Encoding') == 'gzip': raw = __import__('gzip').decompress(raw)
+            t = raw.decode('utf-8'); return json.loads(t) if t else None
     except urllib.error.HTTPError as e:
         sys.exit('Erreur Supabase %s %s : %s' % (e.code, path, e.read().decode('utf-8', 'replace')[:400]))
 
