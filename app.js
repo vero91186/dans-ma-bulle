@@ -368,7 +368,7 @@ function fichManque(b) {
 /* Boutons « Bedetheque » et « BDfugue » sous le résumé des fiches BD / manga / comics : ouvrent la recherche du livre dans un nouvel onglet (ces sites bloquent la lecture automatique) */
 const liensRecherche = (b, sr) => {
   if (!['bd', 'comics', 'manga'].includes(b.kind)) return '';
-  const q = encodeURIComponent(((sr ? sr.name : b.title) + (sr && b.tome ? ' ' + b.tome : '')).trim());
+  const q = encodeURIComponent((sr ? sr.name : b.title || '').trim());   // nom de la série seul : ajouter le tome fait échouer la recherche
   const bt = (nom, u) => `<button type="button" class="ghost" style="margin:6px 6px 6px 0" onclick="window.open('${u}', '_blank', 'noopener')">🔍 ${nom}</button>`;
   return bt('Chercher sur Bedetheque', 'https://www.bedetheque.com/search/tout?RechTexte=' + q) + bt('Chercher sur BDfugue', 'https://www.bdfugue.com/catalogsearch/result/?q=' + q);
 };
