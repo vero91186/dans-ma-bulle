@@ -1550,7 +1550,7 @@ function openFiche(id) {
       <div class="fcover" id="f-cv" style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}">${coverOf(b) ? '' : esc(b.title)}</div>
       <div class="tr"><button class="fv ${b.fav ? 'on' : ''}" id="f-fav">♥</button></div>
       <label>Couverture (adresse de l’image)</label>${inp('cover', b.cover, 'https://…')}
-      <button type="button" class="ghost" id="f-cv-find" style="margin-top:6px">🔍 Chercher une couverture</button>${b.cover ? '<button type="button" class="ghost danger" id="f-cv-del" style="margin:6px 0 0 6px" title="Supprimer la couverture de cette fiche">🗑 Supprimer</button>' : ''}<div id="cv-res"></div>
+      <button type="button" class="ghost" id="f-cv-find" style="margin-top:6px">🔍 Chercher une couverture</button><button type="button" class="ghost" id="f-cv-paste" style="margin:6px 0 0 6px" title="Coller une image copiée (ou Ctrl+V)">📋 Coller</button>${b.cover ? '<button type="button" class="ghost danger" id="f-cv-del" style="margin:6px 0 0 6px" title="Supprimer la couverture de cette fiche">🗑 Supprimer</button>' : ''}<div id="cv-res"></div>
       <div class="fcard"><div class="fch">✎ MÉMO</div><textarea data-f="review" rows="8" placeholder="Impression générale, ressenti…">${esc(b.review || '')}</textarea></div>
       <label>Page actuelle</label>${inp('page', b.page, '', 'type="number" min="0"')}
     </div>
@@ -1674,6 +1674,42 @@ function openFiche(id) {
   $('#f-del').onclick = () => { if (confirm('Supprimer ce livre ?')) { state.books = state.books.filter(z => z.id !== b.id); state.sessions = state.sessions.filter(z => z.bookId !== b.id); save(); close2(); } };
 }
 
+/* ---------- Coller une couverture : Ctrl+V sur une fiche ouverte, ou bouton « Coller » ---------- */
+/* L'image est réduite (520 px de haut max) et enregistrée dans la fiche en JPEG : pas d'hébergement ni de clé nécessaires. */
+function imgToCover(blob) {
+  return new Promise((ok, ko) => {
+    const u = URL.createObjectURL(blob), im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 520 / im.height), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', 0.85));
+    };
+    im.onerror = () => { URL.revokeObjectURL(u); ko(new Error('image illisible')); };
+    im.src = u;
+  });
+}
+async function poserCouverture(blob) {
+  const cv = document.querySelector('#fiche [data-f="cover"]') || (document.getElementById('f-cv')?.tagName === 'INPUT' ? document.getElementById('f-cv') : null);
+  if (!cv) return false;
+  try { cv.value = await imgToCover(blob); } catch (e) { toast('Image illisible'); return true; }
+  cv.dispatchEvent(new Event('change')); toast('Couverture collée'); return true;
+}
+if (!window._pasteCover) {
+  window._pasteCover = true;
+  document.addEventListener('paste', e => {
+    const it = [...(e.clipboardData?.items || [])].find(i => i.kind === 'file' && /^image\//.test(i.type)); if (!it) return;
+    if (!document.querySelector('#fiche [data-f="cover"]') && document.getElementById('f-cv')?.tagName !== 'INPUT') return;
+    e.preventDefault(); poserCouverture(it.getAsFile());
+  });
+  document.addEventListener('click', async e => {
+    if (!e.target.closest || !e.target.closest('#f-cv-paste')) return;
+    try {
+      for (const item of await navigator.clipboard.read()) { const t = item.types.find(x => /^image\//.test(x)); if (t) { await poserCouverture(await item.getType(t)); return; } }
+      toast('Aucune image dans le presse-papiers : copie d’abord une image');
+    } catch (err) { toast('Colle avec Ctrl+V (le bouton n’est pas autorisé ici)'); }
+  });
+}
+
 /* ---------- Chercher une couverture / un résumé depuis la fiche ---------- */
 function ficheTerms() { // ce qui est saisi dans la fiche en ce moment
   const g = (id, f) => ($('#' + id) || document.querySelector('[data-f="' + f + '"]') || {}).value || '';
@@ -1791,7 +1827,7 @@ function editBookDialog(b) {
   <label>Résumé</label><textarea id="f-sum" rows="5">${esc(b.summary || '')}</textarea>
   <button type="button" class="ghost" id="f-sum-find" style="margin-top:6px">🔍 Chercher un résumé</button>${liensRecherche(b, seriesById(b.seriesId))}<div id="sum-res"></div>
   <label>Couverture (URL)</label><input id="f-cv" value="${esc(b.cover || '')}">
-  <button type="button" class="ghost" id="f-cv-find" style="margin-top:6px">🔍 Chercher une couverture</button><div id="cv-res"></div>
+  <button type="button" class="ghost" id="f-cv-find" style="margin-top:6px">🔍 Chercher une couverture</button><button type="button" class="ghost" id="f-cv-paste" style="margin:6px 0 0 6px" title="Coller une image copiée (ou Ctrl+V)">📋 Coller</button><div id="cv-res"></div>
   <div class="row"><div><label>Page actuelle</label><input id="f-page" type="number" min="0" value="${b.page || ''}"></div><input id="f-loan" type="hidden" value="${esc(b.loan || '')}"></div>
   <label>Étiquettes</label><input id="f-tags" value="${esc(b.tags || '')}">
   <label>Avis / notes de lecture</label><textarea id="f-rv" rows="4">${esc(b.review || '')}</textarea>
