@@ -447,3 +447,18 @@ if cfg.get('internet', True) and os.environ.get('ISBN', '1') != '0':
         print('ISBN manquants : %d livre(s) cherché(s), %d ISBN trouvé(s), %d erreur(s).' % (len(cibles), trouves, erreurs))
     except SystemExit as e:
         print('ISBN : arrêt (%s)' % str(e)[:160])
+
+def _auteur_inconnu(a):
+    parts = [p for p in re.split(r'\s*[,;&]\s*', a or '') if p.strip()]
+    ph = ('inconnu', 'inconnue', 'unknown', 'anonyme', 'anonymous', 'auteur inconnu', 'unknown author', 'na', 'n a')
+    return not parts or any(re.sub(r'[^a-zà-ÿ ]', '', p.lower()).strip() in ph for p in parts)
+
+# ---------- Série : un tome sans auteur reprend celui du tome 1 (quand il est renseigné) ----------
+try:
+    _liv = lire('ml_books', 'id,series_id,tome,authors')
+    _t1 = {b['series_id']: b['authors'] for b in _liv if b.get('series_id') and b.get('tome') == 1 and not _auteur_inconnu(b.get('authors'))}
+    _lot = [{'id': b['id'], 'authors': _t1[b['series_id']]} for b in _liv if b.get('series_id') in _t1 and b.get('tome') != 1 and _auteur_inconnu(b.get('authors'))]
+    if _lot: envoyer('ml_books', _lot, upsert=True)
+    print('Auteurs de série : %d tome(s) complété(s) d’après le tome 1.' % len(_lot))
+except Exception as e:
+    print('Auteurs de série : ignoré (%s)' % str(e)[:120])

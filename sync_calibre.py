@@ -759,6 +759,16 @@ if MODE_VC in ('apercu', 'ecrire'):
   except Exception as e:
     print('Écriture vers Calibre impossible :', str(e)[:200])
 
+# ---------- Série : un tome sans auteur reprend celui du tome 1 (quand il est renseigné) ----------
+try:
+    _liv = lire('ml_books', 'id,series_id,tome,authors')
+    _t1 = {b['series_id']: b['authors'] for b in _liv if b.get('series_id') and b.get('tome') == 1 and not auteur_inconnu(b.get('authors'))}
+    _lot = [{'id': b['id'], 'authors': _t1[b['series_id']]} for b in _liv if b.get('series_id') in _t1 and b.get('tome') != 1 and auteur_inconnu(b.get('authors'))]
+    if _lot: envoyer('ml_books', _lot, upsert=True)
+    print('Auteurs de série : %d tome(s) complété(s) d’après le tome 1.' % len(_lot))
+except Exception as e:
+    print('Auteurs de série : ignoré (%s)' % str(e)[:120])
+
 # ---------- Export des séries vers export_series/series.csv (à m'envoyer pour chercher les dates de sortie) ----------
 try:
     try:
