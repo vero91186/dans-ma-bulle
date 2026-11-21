@@ -365,6 +365,13 @@ function fichManque(b) {
   const m = []; if (!(b.cover || '').trim()) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!resumeOf(b)) m.push(serieBook(b) ? 'résumé de la série' : 'résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.kind) m.push('genre');
   return m;
 }
+/* Boutons « Bedetheque » et « BDfugue » sous le résumé des fiches BD / manga / comics : ouvrent la recherche du livre dans un nouvel onglet (ces sites bloquent la lecture automatique) */
+const liensRecherche = (b, sr) => {
+  if (!['bd', 'comics', 'manga'].includes(b.kind)) return '';
+  const q = encodeURIComponent(((sr ? sr.name : b.title) + (sr && b.tome ? ' ' + b.tome : '')).trim());
+  const bt = (nom, u) => `<button type="button" class="ghost" style="margin:6px 6px 6px 0" onclick="window.open('${u}', '_blank', 'noopener')">🔍 ${nom}</button>`;
+  return bt('Chercher sur Bedetheque', 'https://www.bedetheque.com/search/tout?RechTexte=' + q) + bt('Chercher sur BDfugue', 'https://www.bdfugue.com/catalogsearch/result/?q=' + q);
+};
 const completeMark = b => fichManque(b).length ? '' : '<span class="sm ok" title="Fiche complète" aria-label="Fiche complète">✓</span>';
 /* Pastille ✦ : une recherche automatique (Claude) a déjà examiné la fiche, même si rien n'a été ajouté */
 const rechercheDate = b => { const e = b.extra || {}; return ['cman', 'cbd', 'crom', 'cgen'].map(k => e[k]).filter(Boolean).sort().pop() || ''; };
@@ -1548,7 +1555,7 @@ function openFiche(id) {
     </div>
     <div class="fright">
       <div class="fcard" id="f-sumcard"><div class="fch">📖 RÉSUMÉ</div>
-        ${serieBook(b) ? `<div id="f-sumbox"><div class="mut" style="margin-bottom:4px">Résumé de la série « ${esc(sr.name)} » (le même pour tous les tomes)</div><div style="white-space:pre-wrap">${esc(sr.summary || '') || '<span class="mut">Aucun résumé de série pour l’instant.</span>'}</div><button type="button" class="ghost" id="f-sum-serie" style="margin:6px 0">✎ ${sr.summary ? 'Modifier' : 'Ajouter'} le résumé de la série</button></div></div>` : `<div id="f-sumbox"><textarea data-f="summary" rows="8" style="width:100%;min-height:9em" placeholder="Aucun résumé pour l’instant : clique sur « Chercher un résumé » ou écris-le ici.">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button><div id="sum-res"></div></div></div>`}
+        ${serieBook(b) ? `<div id="f-sumbox"><div class="mut" style="margin-bottom:4px">Résumé de la série « ${esc(sr.name)} » (le même pour tous les tomes)</div><div style="white-space:pre-wrap">${esc(sr.summary || '') || '<span class="mut">Aucun résumé de série pour l’instant.</span>'}</div><button type="button" class="ghost" id="f-sum-serie" style="margin:6px 0">✎ ${sr.summary ? 'Modifier' : 'Ajouter'} le résumé de la série</button>${liensRecherche(b, sr)}</div></div>` : `<div id="f-sumbox"><textarea data-f="summary" rows="8" style="width:100%;min-height:9em" placeholder="Aucun résumé pour l’instant : clique sur « Chercher un résumé » ou écris-le ici.">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button>${liensRecherche(b, sr)}<div id="sum-res"></div></div></div>`}
       <div class="fcard"><div class="fch">ⓘ INFORMATIONS <span class="fa"><button class="ghost" id="f-sync" title="Compléter via l’ISBN ou le titre">⟳</button><button class="ghost" id="f-sum">Résumé ›</button></span></div>
         ${provenance(b)}
         <label class="valrow"><input type="checkbox" id="f-one" ${isOne(b) ? 'checked' : ''}> <b>📕 One-shot</b> <span class="mut">Volume unique : pas de série ni de tome à classer.</span></label>
@@ -1563,7 +1570,7 @@ function openFiche(id) {
         ${row('ISBN', inp('isbn', b.isbn) + '<button type="button" class="ghost" id="f-isbn-find" title="Chercher l’ISBN">🔍</button>')}
         <div id="isbn-res"></div>
         ${row('Étiquettes', inp('tags', b.tags))}
-        <div class="mut" style="text-align:center;font-size:.75rem;margin-top:6px">${fichManque(b).length ? `<b>Fiche incomplète</b> : manque ${fichManque(b).join(', ')}` : '<span class="sm ok">✓</span> <b>Fiche complète</b>'}${['bd', 'comics', 'manga'].includes(b.kind) ? (q => `<br>Chercher sur : <a href="https://www.bedetheque.com/search/tout?RechTexte=${q}" target="_blank" rel="noopener">Bedetheque</a> · <a href="https://www.bdfugue.com/catalogsearch/result/?q=${q}" target="_blank" rel="noopener">BDfugue</a>`)(encodeURIComponent(((sr ? sr.name : b.title) + (sr && b.tome ? ' ' + b.tome : '')).trim())) : ''}<br>Sources : BnF, Google Books, Open Library, Wikipédia${b.calibreId ? ` · Numéro Calibre : ${b.calibreId}` : ''}</div>
+        <div class="mut" style="text-align:center;font-size:.75rem;margin-top:6px">${fichManque(b).length ? `<b>Fiche incomplète</b> : manque ${fichManque(b).join(', ')}` : '<span class="sm ok">✓</span> <b>Fiche complète</b>'}<br>Sources : BnF, Google Books, Open Library, Wikipédia${b.calibreId ? ` · Numéro Calibre : ${b.calibreId}` : ''}</div>
       </div>
       <div class="fcard"><div class="fch">👤 AUTEUR <span class="fa"><button class="ghost" id="f-bib" title="Tout ce qu'il a écrit : cocher ce que tu as, wishlist pour le reste">📚 Bibliographie</button><button class="ghost" id="f-books">Voir ses livres ›</button></span></div>
         ${row('Auteur(s)', inp('authors', b.authors))}
@@ -1781,7 +1788,7 @@ function editBookDialog(b) {
   <button type="button" class="ghost" id="f-isbn-find" style="margin-top:6px">🔍 Chercher l’ISBN</button><div id="isbn-res"></div>
   <div class="row"><div><label>Date de parution</label><input id="f-pd" value="${esc(frDate(b.pubdate))}" placeholder="2012 ou 05/10/2012"></div><div><label>Éditeur</label><input id="f-pub" value="${esc(b.publisher || '')}"></div></div>
   <label>Résumé</label><textarea id="f-sum" rows="5">${esc(b.summary || '')}</textarea>
-  <button type="button" class="ghost" id="f-sum-find" style="margin-top:6px">🔍 Chercher un résumé</button><div id="sum-res"></div>
+  <button type="button" class="ghost" id="f-sum-find" style="margin-top:6px">🔍 Chercher un résumé</button>${liensRecherche(b, seriesById(b.seriesId))}<div id="sum-res"></div>
   <label>Couverture (URL)</label><input id="f-cv" value="${esc(b.cover || '')}">
   <button type="button" class="ghost" id="f-cv-find" style="margin-top:6px">🔍 Chercher une couverture</button><div id="cv-res"></div>
   <div class="row"><div><label>Page actuelle</label><input id="f-page" type="number" min="0" value="${b.page || ''}"></div><input id="f-loan" type="hidden" value="${esc(b.loan || '')}"></div>
