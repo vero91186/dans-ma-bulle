@@ -369,7 +369,7 @@ function fichManque(b) {
 const liensRecherche = (b, sr) => {
   if (!['bd', 'comics', 'manga'].includes(b.kind)) return '';
   const q = encodeURIComponent((sr ? sr.name : b.title || '').trim());   // nom de la série seul : ajouter le tome fait échouer la recherche
-  const bt = (nom, u) => `<button type="button" class="ghost" style="margin:6px 6px 6px 0" onclick="window.open('${u}', '_blank', 'noopener')">🔍 ${nom}</button>`;
+  const bt = (nom, u) => `<a class="ghost" href="${u}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin:6px 6px 6px 0;padding:8px 14px;border:1px solid var(--line, #3a4a63);border-radius:10px;color:inherit;text-decoration:none">🔍 ${nom}</a>`;
   return bt('Chercher sur Bedetheque', 'https://www.bedetheque.com/search/tout?RechTexte=' + q) + bt('Chercher sur BDfugue', 'https://www.bdfugue.com/catalogsearch/result/?q=' + q);
 };
 const completeMark = b => fichManque(b).length ? '' : '<span class="sm ok" title="Fiche complète" aria-label="Fiche complète">✓</span>';
