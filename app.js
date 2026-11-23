@@ -1572,6 +1572,8 @@ function openFiche(id) {
         <div id="isbn-res"></div>
         ${row('Étiquettes', inp('tags', b.tags))}
         <div class="mut" style="text-align:center;font-size:.75rem;margin-top:6px">${fichManque(b).length ? `<b>Fiche incomplète</b> : manque ${fichManque(b).join(', ')}` : '<span class="sm ok">✓</span> <b>Fiche complète</b>'}<br>Sources : BnF, Google Books, Open Library, Wikipédia${b.calibreId ? ` · Numéro Calibre : ${b.calibreId}` : ''}</div>
+        <details class="mut" style="text-align:center;margin-top:8px"><summary class="ghost" style="cursor:pointer;display:inline-block;padding:6px 12px">🔎 Recherche externe</summary>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px">${(() => { const dg = (b.isbn || '').replace(/\D/g, ''), k = encodeURIComponent((dg.length >= 10 ? dg : [b.title, (b.authors || '').split(/[,&;]/)[0]].join(' ')).trim()); return [['Amazon', 'https://www.amazon.fr/s?k=' + k], ['Fnac', 'https://www.fnac.com/SearchResult/ResultList.aspx?Search=' + k], ['Decitre', 'https://www.decitre.fr/rechercher/result?q=' + k], ['Babelio', 'https://www.babelio.com/resrecherche.php?Recherche=' + k], ['Google', 'https://www.google.com/search?q=' + k]].map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener" class="ghost" style="padding:6px 12px">${n}</a>`).join(''); })()}</div></details>
       </div>
       <div class="fcard"><div class="fch">👤 AUTEUR <span class="fa"><button class="ghost" id="f-bib" title="Tout ce qu'il a écrit : cocher ce que tu as, wishlist pour le reste">📚 Bibliographie</button><button class="ghost" id="f-books">Voir ses livres ›</button></span></div>
         ${row('Auteur(s)', inp('authors', b.authors))}
