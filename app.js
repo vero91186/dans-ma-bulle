@@ -1533,6 +1533,10 @@ function openFiche(id) {
   let el = document.getElementById('fiche');
   if (!el) { el = document.createElement('div'); el.id = 'fiche'; document.body.appendChild(el); document.body.classList.add('fiche-on'); }
   const x = b.extra, sr = seriesById(b.seriesId), sw = { toread: 'Non lu', reading: 'En cours', read: 'Lu', wish: 'Souhaité' };
+  if (sr && autInc(b.authors)) {   // tome sans auteur : on reprend celui de la série s'il est unique
+    const ca = new Set(state.books.filter(o => o.id !== b.id && o.seriesId === b.seriesId && !autInc(o.authors)).map(o => o.authors));
+    if (ca.size === 1) { b.authors = [...ca][0]; save(); }
+  }
   const row = (label, inner) => `<div class="fr"><span class="fl">${label}</span>${inner}</div>`;
   const inp = (k, v, ph, extra = '') => `<input data-f="${k}" value="${esc(v ?? '')}" placeholder="${esc(ph || '')}" ${extra}>`;
   const ex = (k, ph, lst) => inp('x.' + k, x[k], ph, lst ? `list="dl-${k}"` : '') + (lst ? `<datalist id="dl-${k}">${lst.map(v => `<option value="${esc(v)}">`).join('')}</datalist>` : '');
@@ -1615,6 +1619,10 @@ function openFiche(id) {
     if (k === 'kind' && v && b.seriesId) {   // le genre d'une série s'applique à tous ses tomes
       const autres = state.books.filter(x => x.id !== b.id && x.seriesId === b.seriesId && x.kind !== v);
       if (autres.length) { autres.forEach(x => { x.kind = v; }); toast(`Genre « ${KINDS[v] || v} » appliqué aux ${autres.length} autre(s) tome(s) de la série`); }
+    }
+    if (k === 'authors' && v && b.seriesId && !autInc(v)) {   // l'auteur d'une série s'applique aux tomes sans auteur
+      const autres = state.books.filter(x => x.id !== b.id && x.seriesId === b.seriesId && autInc(x.authors));
+      if (autres.length) { autres.forEach(x => { x.authors = v; }); toast(`Auteur « ${v} » appliqué aux ${autres.length} autre(s) tome(s) de la série`); }
     }
     save();
     if (['title', 'loan', 'x.borrowedFrom', 'startDate', 'endDate', 'cover', 'series'].includes(k)) { const sc = el.scrollTop; openFiche(b.id); el.scrollTop = sc; }
