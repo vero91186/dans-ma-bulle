@@ -27,6 +27,21 @@ if os.path.isdir(src):
 if not os.path.isfile(src):
     sys.exit('metadata.db introuvable : ' + src)
 
+# Verrou anti-doublon : deux synchros lancées en même temps (tâche planifiée + ouverture de session + veille) créaient chacune les mêmes nouveaux livres.
+# Si une autre synchro tourne déjà (verrou de moins de 3 h), celle-ci s'arrête sans rien écrire.
+import atexit, time
+_verrou = os.path.join(tempfile.gettempdir(), 'dans_ma_bulle_sync.lock')
+try:
+    if os.path.exists(_verrou) and time.time() - os.path.getmtime(_verrou) > 3 * 3600:
+        os.remove(_verrou)   # verrou périmé (synchro précédente interrompue)
+    _fd = os.open(_verrou, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    os.write(_fd, str(os.getpid()).encode()); os.close(_fd)
+    atexit.register(lambda: os.path.exists(_verrou) and os.remove(_verrou))
+except FileExistsError:
+    sys.exit('Une autre synchronisation est déjà en cours : celle-ci est annulée (pas de doublons).')
+except OSError:
+    pass   # verrou impossible à poser : on continue comme avant
+
 def skey(s):
     s = unicodedata.normalize('NFD', str(s or '').lower())
     return re.sub(r'\s+', ' ', ''.join(c for c in s if not unicodedata.combining(c))).strip()  # garde la ponctuation : « Harmony » != « <harmony/> »
