@@ -1,0 +1,73 @@
+/* Import d'une fiche depuis une page de librairie (BDfugue) via un signet.
+   Le signet lit la page déjà ouverte dans le navigateur (aucune requête serveur,
+   donc pas bloqué par BDfugue) et rouvre l'appli avec la fiche pré-remplie. */
+(() => {
+  const APP = location.origin + location.pathname;
+  /* ----- Code du signet (s'exécute sur la page BDfugue) ----- */
+  const BM = function (APP) {
+    try {
+      var T = function (s) { return String(s || '').replace(/\s+/g, ' ').trim(); };
+      var L = {};
+      document.querySelectorAll('dt,th,.label,[class*="label"]').forEach(function (e) {
+        var k = T(e.textContent).replace(/\s*:\s*$/, '');
+        if (k && k.length < 40 && e.nextElementSibling && !(k in L)) L[k] = T(e.nextElementSibling.textContent);
+      });
+      var meta = function (p) { var m = document.querySelector('meta[property="' + p + '"]'); return m ? m.content : ''; };
+      var dec = function (s) { var t = document.createElement('textarea'); t.innerHTML = s || ''; return t.value; };
+      var get = function (re) { for (var k in L) if (re.test(k)) return L[k]; return ''; };
+      var h1 = document.querySelector('h1');
+      var title = T(h1 ? h1.textContent : dec(meta('og:title')));
+      var isbn = get(/^R[ée]f[ée]rence|^ISBN|^EAN/i).replace(/[^0-9X]/gi, '');
+      if (!/^97[89]\d{10}$/.test(isbn)) { var m = document.body.innerText.match(/97[89]\d{10}/); isbn = m ? m[0] : ''; }
+      var auth = get(/^Auteur/i).replace(/\([^)]*\)/g, '').split('/').map(T).filter(Boolean).join(', ');
+      var MOIS = { janvier: 1, 'février': 2, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, 'août': 8, aout: 8, septembre: 9, octobre: 10, novembre: 11, 'décembre': 12, decembre: 12 };
+      var pd = get(/^Parution|^Date/i), date = '';
+      var d = pd.toLowerCase().match(/(\d{1,2})\s+([a-zéûè]+)\s+(\d{4})/);
+      if (d && MOIS[d[2]]) date = d[3] + '-' + ('0' + MOIS[d[2]]).slice(-2) + '-' + ('0' + d[1]).slice(-2);
+      else { var y = pd.match(/\d{4}/); if (y) date = y[0]; }
+      var genre = get(/^Genre/i).toLowerCase();
+      var kind = /manga/.test(genre) ? 'manga' : /comics/.test(genre) ? 'comics' : 'bd';
+      var serie = get(/^S[ée]rie/i), tome = '';
+      var tm = title.match(/^(.*?)\s+(?:tome|t\.?)\s*(\d+)\s*$/i);
+      if (tm) { if (!serie) serie = tm[1]; tome = tm[2]; }
+      var pages = (get(/^Pages|^Nombre de pages/i).match(/\d+/) || [''])[0];
+      var data = { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: T(dec(meta('og:description'))), cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, src: location.href };
+      var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      window.open(APP + '#import=' + b64, '_blank');
+    } catch (e) { alert('Import impossible sur cette page : ' + e.message); }
+  };
+  const bmCode = 'javascript:(' + BM.toString().replace(/\s*\n\s*/g, ' ') + ')(' + JSON.stringify(APP) + ');void 0';
+
+  /* ----- Réception dans l'appli ----- */
+  const unb64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return JSON.parse(decodeURIComponent(escape(atob(s)))); };
+  const recevoir = async () => {
+    const m = /^#import=([\w-]+)$/.exec(location.hash); if (!m) return;
+    let d; try { d = unb64(m[1]); } catch (_) { return; }
+    history.replaceState(null, '', location.pathname + location.search);
+    for (let i = 0; i < 40 && !(state.books && state.books.length); i++) await new Promise(r => setTimeout(r, 250));
+    await new Promise(r => setTimeout(r, 600));
+    const S = x => String(x || '').slice(0, x === d.summary ? 4000 : 400);
+    const nm = S(d.series).trim().toLowerCase();
+    const sr = nm ? state.series.find(s => s.name.trim().toLowerCase() === nm) : null;
+    editBookDialog({ id: null, title: S(d.title), authors: S(d.authors), publisher: S(d.publisher), isbn: S(d.isbn), pubdate: S(d.pubdate), summary: S(d.summary), cover: S(d.cover), kind: KINDS[d.kind] ? d.kind : 'bd', status: 'toread', seriesId: sr ? sr.id : null, tome: +d.tome || null, pages: +d.pages || null });
+    const ser = document.getElementById('f-ser'); if (ser && !ser.value && d.series) ser.value = S(d.series);
+    const tm = document.getElementById('f-tome'); if (tm && !tm.value && d.tome) tm.value = d.tome;
+    if (typeof toast === 'function') toast('Fiche importée : vérifie puis enregistre');
+  };
+  if (document.readyState === 'complete') recevoir(); else window.addEventListener('load', recevoir);
+  window.addEventListener('hashchange', recevoir);
+
+  /* ----- Bloc dans Réglages ----- */
+  const bloc = () => {
+    const imp = document.getElementById('impres'); if (!imp || document.getElementById('bm-box')) return;
+    const box = document.createElement('div'); box.id = 'bm-box'; box.style.cssText = 'margin-top:16px';
+    box.innerHTML = '<h2>Importer depuis BDfugue</h2><p class="mut">1. Glisse ce bouton dans ta barre de favoris (ou copie le code pour créer un favori à la main).<br>2. Ouvre un livre sur BDfugue, clique sur le favori : la fiche s’ouvre ici, pré-remplie. Tu vérifies puis tu enregistres.</p>'
+      + '<div class="row"><a id="bm-link" class="primary" style="display:inline-block;padding:8px 14px;border-radius:8px;text-decoration:none;flex:0;white-space:nowrap">📚 Importer dans Dans ma bulle</a><button class="ghost" id="bm-copy" style="flex:0;white-space:nowrap">Copier le code</button></div>';
+    imp.insertAdjacentElement('afterend', box);
+    const a = document.getElementById('bm-link'); a.setAttribute('href', bmCode); a.onclick = e => { e.preventDefault(); toast && toast('Glisse ce bouton dans ta barre de favoris'); };
+    document.getElementById('bm-copy').onclick = async () => { try { await navigator.clipboard.writeText(bmCode); toast('Code copié'); } catch (_) { prompt('Copie ce code :', bmCode); } };
+  };
+  const q = () => requestAnimationFrame(bloc);
+  const go = () => { bloc(); new MutationObserver(q).observe(document.body, { childList: true, subtree: true }); };
+  if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
+})();
