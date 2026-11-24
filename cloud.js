@@ -16,7 +16,7 @@ function toRow(x, tbl) {
     if (c === 'summary' && tbl === 'series' && window.SUM_COL === false) continue; // colonne résumé de série pas encore créée
     if (c === 'pub_status' && window.PS_COL === false) continue; // colonne pas encore créée dans Supabase : on n'envoie rien
     let v = x[k];
-    if (v === '' || v === undefined || v === null) v = null;
+    if (v === '' || v === undefined || v === null) v = t === 'o' ? {} : null;
     else if (t === 'i') { v = Math.round(+v); if (!isFinite(v)) v = null; }
     else if (t === 'r') { v = Math.round(+v * 2) / 2; if (!(v >= 0 && v <= 5)) v = null; }
     else if (t === 'd') { const d = new Date(v + 'T00:00:00Z'); v = /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(d) && d.toISOString().slice(0, 10) === v ? v : null; }
