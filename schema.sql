@@ -135,3 +135,11 @@ alter table ml_series add column if not exists pub_status text;
 
 -- Résumé général d'une série (manga / BD / comics) : les tomes n'ont plus de résumé propre
 alter table ml_series add column if not exists summary text;
+
+-- Chargement incrémental (économie de bande passante) : date de modification des livres
+alter table public.ml_books add column if not exists updated_at timestamptz not null default now();
+create or replace function public.ml_touch() returns trigger language plpgsql set search_path = public as $$
+begin new.updated_at := now(); return new; end $$;
+drop trigger if exists ml_books_touch on public.ml_books;
+create trigger ml_books_touch before insert or update on public.ml_books for each row execute function public.ml_touch();
+create index if not exists ml_books_user_updated on public.ml_books (user_id, updated_at);

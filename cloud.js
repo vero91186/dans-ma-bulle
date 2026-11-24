@@ -102,6 +102,35 @@ async function pullAll(tbl) {
   }
   return all;
 }
+/* Chargement incrémental des livres : on ne télécharge que les fiches modifiées depuis la dernière visite (colonne updated_at),
+   puis on vérifie les suppressions avec la liste des id seulement. En cas d'écart : rechargement complet. */
+async function pullSince(tbl, since) {
+  const all = []; let from = 0;
+  for (;;) {
+    const { data, error } = await sb.from(T[tbl]).select('*').gt('updated_at', since).order('updated_at').order('id').range(from, from + 999);
+    if (error) throw error; all.push(...data); if (data.length < 1000) break; from += 1000;
+  }
+  return all;
+}
+async function cloudIds(tbl) {
+  const all = []; let from = 0;
+  for (;;) {
+    const { data, error } = await sb.from(T[tbl]).select('id').order('id').range(from, from + 999);
+    if (error) throw error; all.push(...data.map(r => r.id)); if (data.length < 1000) break; from += 1000;
+  }
+  return all;
+}
+const maxUpd = rows => rows.reduce((m, r) => (r.updated_at && r.updated_at > m ? r.updated_at : m), '');
+async function pullBooksIncremental() {
+  const c = state.cursor, since = new Date(Date.parse(c.b) - 120000).toISOString();   // petit chevauchement de sécurité (2 min)
+  const rows = await pullSince('books', since);
+  const map = new Map(state.books.map(x => [x.id, x]));
+  rows.forEach(r => map.set(r.id, fromRow(r, 'books')));
+  const ids = new Set(await cloudIds('books'));   // liste des id seulement (~300 Ko) : détecte les suppressions
+  for (const id of [...map.keys()]) if (!ids.has(id)) map.delete(id);
+  if (map.size !== ids.size) throw new Error('cache incohérent');
+  return { books: [...map.values()], b: maxUpd(rows) > c.b ? maxUpd(rows) : c.b };
+}
 let lastPull = Date.now();
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !sb || !cloudUser || state.dirty || pushing) return;
@@ -113,9 +142,13 @@ async function pullAndMerge() {
   try {
     window.PS_COL = !(await sb.from(T.series).select('pub_status').limit(1)).error;
     window.SUM_COL = !(await sb.from(T.series).select('summary').limit(1)).error;
-    const [bs, ss, se, st] = await Promise.all([pullAll('books'), pullAll('series'), pullAll('sessions'), sb.from(T.settings).select('goal,sync_info').maybeSingle().then(r => r.error ? sb.from(T.settings).select('goal').maybeSingle() : r)]);
+    let incr = null;
+    if (!state.dirty && state.uid === cloudUser.id && state.cursor && state.cursor.b && state.books.length && Date.now() - (state.cursor.full || 0) < 7 * 864e5) {
+      try { incr = await pullBooksIncremental(); } catch (e) { console.warn('Chargement incrémental impossible, rechargement complet', e); incr = null; }
+    }
+    const [bs, ss, se, st] = await Promise.all([incr ? Promise.resolve([]) : pullAll('books'), pullAll('series'), pullAll('sessions'), sb.from(T.settings).select('goal,sync_info').maybeSingle().then(r => r.error ? sb.from(T.settings).select('goal').maybeSingle() : r)]);
     if (st.error) throw st.error;
-    const cloud = { books: bs.map(r => fromRow(r, 'books')), series: ss.map(r => fromRow(r, 'series')), sessions: se.map(r => fromRow(r, 'sessions')) };
+    const cloud = { books: incr ? incr.books : bs.map(r => fromRow(r, 'books')), series: ss.map(r => fromRow(r, 'series')), sessions: se.map(r => fromRow(r, 'sessions')) };
     const snap = tbl => new Map(cloud[tbl].map(x => [x.id, JSON.stringify(toRow(x, tbl))]));
     const empty = !cloud.books.length && !cloud.series.length;
     if (empty) {
@@ -127,6 +160,7 @@ async function pullAndMerge() {
       synced = { books: snap('books'), series: snap('series'), sessions: snap('sessions') }; // modifications locales non envoyées : elles priment
     } else {
       state.books = cloud.books; state.series = cloud.series; state.sessions = cloud.sessions;
+      state.cursor = incr ? { b: incr.b, full: state.cursor.full } : (maxUpd(bs) ? { b: maxUpd(bs), full: Date.now() } : undefined);   // repère du prochain chargement incrémental
       if (st.data && st.data.goal && st.data.goal.year) state.goal = st.data.goal;
       synced = { books: snap('books'), series: snap('series'), sessions: snap('sessions') };
       state.dirty = false;
