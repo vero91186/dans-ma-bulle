@@ -119,13 +119,38 @@ try:
 except Exception as e:
     print('Automatisation non configurée :', e)
 
-def lire(table, cols):
+def _lire_brut(table, cols):
     out, start = [], 0
     while True:
         r = call('GET', '/rest/v1/%s?select=%s&order=id&offset=%d&limit=1000' % (table, cols, start), token=tok)
         out += r
         if len(r) < 1000: return out
         start += 1000
+
+# Économie de bande passante Supabase : la table est lue UNE seule fois par passage (toutes les colonnes utiles d'un coup),
+# les lectures suivantes réutilisent cette copie. Toute écriture (POST/DELETE) sur la table invalide la copie.
+_appel_brut = call
+_copie = {}
+def call(method, path, body=None, token=None, extra=None):
+    if method != 'GET':
+        for _t in ('ml_books', 'ml_series', 'ml_sessions'):
+            if '/rest/v1/' + _t in path: _copie.pop(_t, None)
+    return _appel_brut(method, path, body, token, extra)
+COLS_COMPLETES = {
+    'ml_books': 'id,calibre_id,title,authors,isbn,series_id,tome,publisher,pubdate,rating,tags,kind,extra,status,review,start_date,end_date,page,pages,fav,loan,cover,summary',
+    'ml_series': 'id,name,total,found,pub_status',
+}
+def lire(table, cols):
+    want = [c.strip() for c in cols.split(',')]
+    full = COLS_COMPLETES.get(table)
+    if not full or not set(want) <= set(full.split(',')):
+        return _lire_brut(table, cols)
+    if table not in _copie:
+        try:
+            _copie[table] = _lire_brut(table, full)
+        except SystemExit:   # colonne absente (ancienne base) : lecture directe des seules colonnes demandées
+            return _lire_brut(table, cols)
+    return __import__('copy').deepcopy([{c: r.get(c) for c in want if c in r} for r in _copie[table]])   # copie indépendante (les valeurs imbriquées comme « extra » peuvent être modifiées par l'appelant)
 
 def uid(): return uuid.uuid4().hex[:8]
 PUB_MANGA = re.compile(r'\b(kana|ki oon|pika|kurokawa|kaze|ototo|doki doki|tonkam|akata|meian|mangetsu|nobi nobi|vega|taifu|crunchyroll|noeve|isan|glenat manga|soleil manga|panini manga|shonen|shojo|seinen)\b')
