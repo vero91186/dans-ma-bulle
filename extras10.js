@@ -53,7 +53,9 @@
       }
       var data = bab || { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: sm, cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, src: location.href };
       var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      window.open(APP + '#import=' + b64, '_blank');
+      var url = APP + '#import=' + b64, w = null;
+      try { w = window.open(url, '_blank'); } catch (e2) {}
+      if (!w) { var a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
     } catch (e) { alert('Import impossible sur cette page : ' + e.message); }
   };
   const bmCode = 'javascript:(' + BM.toString().replace(/\s*\n\s*/g, ' ') + ')(' + JSON.stringify(APP) + ');void 0';
