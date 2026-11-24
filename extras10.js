@@ -34,7 +34,24 @@
       var pages = (get(/^Pages|^Nombre de pages/i).match(/\d+/) || [''])[0];
       var de = document.querySelector('.description,[itemprop=description],#description'), sm = T(dec(meta('og:description'))), se = de ? T(de.textContent) : '';
       if (se.length > sm.length) sm = se;
-      var data = { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: sm, cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, src: location.href };
+      var bab = null;
+      if (/babelio\.com$/.test(location.hostname)) {
+        var ld = null;
+        document.querySelectorAll('script[type="application/ld+json"]').forEach(function (x) { try { var j = JSON.parse(x.textContent); (j['@graph'] || [j]).forEach(function (o) { if (o['@type'] === 'Book' && !ld) ld = o; }); } catch (e) {} });
+        ld = ld || {};
+        var bt = T(ld.name || (h1 ? h1.textContent : ''));
+        var bsn = '';
+        document.querySelectorAll('a[href*="/serie/"]').forEach(function (a) { var t = T(a.textContent); if (!bsn && t && !/^Voir/i.test(t)) bsn = t; });
+        var bt2 = bt.match(/^(.*?),?\s+tome\s*(\d+)\s*(?::.*)?$/i), btome = '', bser = bsn;
+        if (bt2) { btome = bt2[2]; if (!bser) bser = bt2[1]; }
+        var bau = (ld.author || []); if (!Array.isArray(bau)) bau = [bau];
+        var bsum = T(ld.description || ''), bd = document.querySelector('#d_bio'); if (bd && T(bd.textContent).length > bsum.length) bsum = T(bd.textContent).replace(/\s*…?\s*(Voir plus|Lire la suite|Voir moins)\s*$/i, '');
+        var bg = Array.prototype.map.call(document.querySelectorAll('a[href^="/livres-/"]'), function (a) { return a.textContent.toLowerCase(); }).join(' | ');
+        var bk = /manga|webtoon/.test(bg) ? 'manga' : /comics|super-?h[ée]ros/.test(bg) ? 'comics' : /bande dessin|\bbd\b/.test(bg) && !/roman/.test(bg) ? 'bd' : 'roman';
+        var bp = (document.body.innerText.match(/(\d{2,4})\s+pages/i) || [])[1] || '';
+        bab = { title: bser && btome ? bser + ' T' + btome : bt, authors: bau.map(function (a) { return a.name; }).join(', '), publisher: T((ld.publisher || {}).name || ''), isbn: String(ld.isbn || '').replace(/\D/g, ''), pubdate: ld.datePublished || '', summary: bsum, cover: (ld.image || meta('og:image')).replace('_SX195_', '_SL500_'), kind: bk, series: bser, tome: btome, pages: bp, src: location.href };
+      }
+      var data = bab || { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: sm, cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, src: location.href };
       var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       window.open(APP + '#import=' + b64, '_blank');
     } catch (e) { alert('Import impossible sur cette page : ' + e.message); }
@@ -84,7 +101,7 @@
   const bloc = () => {
     const imp = document.getElementById('impres'); if (!imp || document.getElementById('bm-box')) return;
     const box = document.createElement('div'); box.id = 'bm-box'; box.style.cssText = 'margin-top:16px';
-    box.innerHTML = '<h2>Importer depuis BDfugue</h2><p class="mut">1. Glisse ce bouton dans ta barre de favoris (ou copie le code pour créer un favori à la main).<br>2. Ouvre un livre sur BDfugue, clique sur le favori : la fiche s’ouvre ici, pré-remplie. Tu vérifies puis tu enregistres.</p>'
+    box.innerHTML = '<h2>Importer depuis BDfugue ou Babelio</h2><p class="mut">1. Glisse ce bouton dans ta barre de favoris (ou copie le code pour créer un favori à la main).<br>2. Ouvre un livre sur BDfugue ou Babelio, clique sur le favori : la fiche s’ouvre ici, pré-remplie. Tu vérifies puis tu enregistres.</p>'
       + '<div class="row"><a id="bm-link" class="primary" style="display:inline-block;padding:8px 14px;border-radius:8px;text-decoration:none;flex:0;white-space:nowrap">📚 Importer dans Dans ma bulle</a><button class="ghost" id="bm-copy" style="flex:0;white-space:nowrap">Copier le code</button></div>';
     imp.insertAdjacentElement('afterend', box);
     const a = document.getElementById('bm-link'); a.setAttribute('href', bmCode); a.onclick = e => { e.preventDefault(); toast && toast('Glisse ce bouton dans ta barre de favoris'); };
