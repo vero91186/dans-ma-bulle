@@ -55,7 +55,12 @@
     /* Livre déjà présent (même ISBN, ou même titre/auteur/tome) : on complète les champs vides de sa fiche */
     const cand = { id: null, title: S(d.title), isbn: S(d.isbn), authors: S(d.authors), tome: +d.tome || null };
     const nI = typeof isbnNorm === 'function' ? isbnNorm : x => String(x || '').replace(/\D/g, '');
-    const ex = state.books.find(x => cand.isbn && x.isbn && nI(x.isbn) === nI(cand.isbn)) || findDuplicate(cand);
+    /* titre « simplifié » : sans accents ni article initial, pluriels ignorés ; il faut aussi un auteur en commun */
+    const tk = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(les?|la|l'|un|une|des)\s*/, '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).map(w => w.replace(/s$/, '')).join(' ');
+    const ak = a => new Set(String(a || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z]+/).filter(w => w.length > 2));
+    const ca = ak(cand.authors), ct = tk(cand.title);
+    const flou = x => ct && tk(x.title) === ct && (!(+x.tome || 0) || (+x.tome || 0) === (cand.tome || 0)) && [...ak(x.authors)].some(w => ca.has(w));
+    const ex = state.books.find(x => cand.isbn && x.isbn && nI(x.isbn) === nI(cand.isbn)) || findDuplicate(cand) || state.books.find(flou);
     if (ex) {
       const ajout = [], fill = (k, v, nom) => { if (v && !String(ex[k] || '').trim()) { ex[k] = v; ajout.push(nom); } };
       fill('summary', S(d.summary), 'résumé'); fill('pubdate', S(d.pubdate), 'date de parution'); fill('publisher', S(d.publisher), 'éditeur');
