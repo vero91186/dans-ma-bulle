@@ -36,7 +36,7 @@
       if (se.length > sm.length) sm = se;
       var data = { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: sm, cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, src: location.href };
       var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      window.open(APP + '#import=' + b64, '_blank');
+      location.href = APP + '#import=' + b64;
     } catch (e) { alert('Import impossible sur cette page : ' + e.message); }
   };
   const bmCode = 'javascript:(' + BM.toString().replace(/\s*\n\s*/g, ' ') + ')(' + JSON.stringify(APP) + ');void 0';
