@@ -52,6 +52,21 @@
     const S = x => String(x || '').slice(0, x === d.summary ? 4000 : 400);
     const nm = S(d.series).trim().toLowerCase();
     const sr = nm ? state.series.find(s => s.name.trim().toLowerCase() === nm) : null;
+    /* Livre déjà présent (même ISBN, ou même titre/auteur/tome) : on complète les champs vides de sa fiche */
+    const cand = { id: null, title: S(d.title), isbn: S(d.isbn), authors: S(d.authors), tome: +d.tome || null };
+    const nI = typeof isbnNorm === 'function' ? isbnNorm : x => String(x || '').replace(/\D/g, '');
+    const ex = state.books.find(x => cand.isbn && x.isbn && nI(x.isbn) === nI(cand.isbn)) || findDuplicate(cand);
+    if (ex) {
+      const ajout = [], fill = (k, v, nom) => { if (v && !String(ex[k] || '').trim()) { ex[k] = v; ajout.push(nom); } };
+      fill('summary', S(d.summary), 'résumé'); fill('pubdate', S(d.pubdate), 'date de parution'); fill('publisher', S(d.publisher), 'éditeur');
+      fill('cover', S(d.cover), 'couverture'); fill('authors', S(d.authors), 'auteur'); fill('isbn', S(d.isbn), 'ISBN'); fill('kind', KINDS[d.kind] ? d.kind : '', 'type');
+      if (!ex.pages && +d.pages) { ex.pages = +d.pages; ajout.push('pages'); }
+      if (!ex.seriesId && d.series) { const sr2 = getOrCreateSeries(S(d.series)); ex.seriesId = sr2.id; ajout.push('série'); if (!ex.tome && +d.tome) ex.tome = +d.tome; }
+      if (ajout.length) { save(); if (typeof render === 'function') render(); }
+      openFiche(ex.id);
+      toast(ajout.length ? 'Fiche existante complétée : ' + ajout.join(', ') : 'Déjà dans ta bibliothèque : rien à compléter');
+      return;
+    }
     editBookDialog({ id: null, title: S(d.title), authors: S(d.authors), publisher: S(d.publisher), isbn: S(d.isbn), pubdate: S(d.pubdate), summary: S(d.summary), cover: S(d.cover), kind: KINDS[d.kind] ? d.kind : 'bd', status: 'toread', seriesId: sr ? sr.id : null, tome: +d.tome || null, pages: +d.pages || null });
     const ser = document.getElementById('f-ser'); if (ser && !ser.value && d.series) ser.value = S(d.series);
     const tm = document.getElementById('f-tome'); if (tm && !tm.value && d.tome) tm.value = d.tome;
