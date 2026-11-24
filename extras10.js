@@ -21,17 +21,20 @@
       if (!/^97[89]\d{10}$/.test(isbn)) { var m = document.body.innerText.match(/97[89]\d{10}/); isbn = m ? m[0] : ''; }
       var auth = get(/^Auteur/i).replace(/\([^)]*\)/g, '').split('/').map(T).filter(Boolean).join(', ');
       var MOIS = { janvier: 1, 'février': 2, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, 'août': 8, aout: 8, septembre: 9, octobre: 10, novembre: 11, 'décembre': 12, decembre: 12 };
-      var pd = get(/^Parution|^Date/i), date = '';
+      var pd = get(/^Parution|^Date|^Sortie/i), date = '';
+      if (!/\d{4}/.test(pd)) { var bm = document.body.innerText.match(/(?:Parution|Date de parution|Sortie)\s*:?\s*(\d{1,2}\s+[A-Za-zéûè]+\s+\d{4})/i); if (bm) pd = bm[1]; }
       var d = pd.toLowerCase().match(/(\d{1,2})\s+([a-zéûè]+)\s+(\d{4})/);
       if (d && MOIS[d[2]]) date = d[3] + '-' + ('0' + MOIS[d[2]]).slice(-2) + '-' + ('0' + d[1]).slice(-2);
       else { var y = pd.match(/\d{4}/); if (y) date = y[0]; }
       var genre = get(/^Genre/i).toLowerCase();
       var kind = /manga/.test(genre) ? 'manga' : /comics/.test(genre) ? 'comics' : 'bd';
       var serie = get(/^S[ée]rie/i), tome = '';
-      var tm = title.match(/^(.*?)\s+(?:tome|t\.?)\s*(\d+)\s*$/i);
+      var tm = title.match(/^(.*?)\s+(?:tome|t\.?)\s*(\d+)(?:\s*[-:–].*)?$/i);
       if (tm) { if (!serie) serie = tm[1]; tome = tm[2]; }
       var pages = (get(/^Pages|^Nombre de pages/i).match(/\d+/) || [''])[0];
-      var data = { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: T(dec(meta('og:description'))), cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, src: location.href };
+      var de = document.querySelector('.description,[itemprop=description],#description'), sm = T(dec(meta('og:description'))), se = de ? T(de.textContent) : '';
+      if (se.length > sm.length) sm = se;
+      var data = { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: sm, cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, src: location.href };
       var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       window.open(APP + '#import=' + b64, '_blank');
     } catch (e) { alert('Import impossible sur cette page : ' + e.message); }
