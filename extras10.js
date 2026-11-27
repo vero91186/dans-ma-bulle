@@ -120,6 +120,10 @@
   const recevoir = async () => {
     const m = /^#import=([\w-]+)$/.exec(location.hash); if (!m) return;
     let d; try { d = unb64(m[1]); } catch (_) { return; }
+    /* Onglet BDfugue ouvert depuis la fiche : l'import est transmis à l'onglet d'origine (même site) et cet onglet se ferme, au lieu d'en laisser un de plus */
+    try { const o = window.opener; if (o && !o.closed && o.location.origin === location.origin && o !== window) {
+      o.location.hash = m[1] ? '#import=' + m[1] : ''; try { o.focus(); } catch (_) {} window.close();
+      setTimeout(() => { try { document.body.innerHTML = '<p style="padding:24px;font:16px sans-serif">Import transmis à l’onglet de ta bibliothèque : tu peux fermer cet onglet.</p>'; } catch (_) {} }, 400); return; } } catch (_) {}
     history.replaceState(null, '', location.pathname + location.search);
     for (let i = 0; i < 40 && !(state.books && state.books.length); i++) await new Promise(r => setTimeout(r, 250));
     await new Promise(r => setTimeout(r, 600));
@@ -207,6 +211,8 @@
       return save0.apply(this, arguments);
     };
   }
+  /* Recherche BDfugue : ouverte par script (window.open) pour que l'onglet puisse se refermer tout seul après l'import */
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[target^="ml-bdf-"]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); window.open(a.href, a.getAttribute('target')); });
   if (document.readyState === 'complete') recevoir(); else window.addEventListener('load', recevoir);
   window.addEventListener('hashchange', recevoir);
 
