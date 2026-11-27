@@ -4,20 +4,20 @@
 (() => {
   const APP = location.origin + location.pathname;
   /* ----- Code du signet (s'exécute sur la page BDfugue) ----- */
-  const BM = function (APP) {
-    try {
+  /* Lecture d'une page produit BDfugue (page ouverte ou page téléchargée) -> données de la fiche */
+  function parse(doc, url, TXT) {
       var T = function (s) { return String(s || '').replace(/\s+/g, ' ').trim(); };
       var L = {};
-      document.querySelectorAll('dt,th,.label,[class*="label"]').forEach(function (e) {
+      doc.querySelectorAll('dt,th,.label,[class*="label"]').forEach(function (e) {
         var k = T(e.textContent).replace(/\s*:\s*$/, '');
         if (k && k.length < 40 && e.nextElementSibling && !(k in L)) L[k] = T(e.nextElementSibling.textContent);
       });
-      var meta = function (p) { var m = document.querySelector('meta[property="' + p + '"]'); return m ? m.content : ''; };
-      var dec = function (s) { var t = document.createElement('textarea'); t.innerHTML = s || ''; return t.value; };
+      var meta = function (p) { var m = doc.querySelector('meta[property="' + p + '"]'); return m ? m.content : ''; };
+      var dec = function (s) { var t = doc.createElement('textarea'); t.innerHTML = s || ''; return t.value; };
       var get = function (re) { for (var k in L) if (re.test(k)) return L[k]; return ''; };
       /* « tuiles » de la fiche (Parution / Pages / Format / Genre) : un libellé suivi de sa valeur dans le même bloc */
       var tv = function (re) {
-        var els = document.querySelectorAll('div,span,p,dt,th,strong,b,label,h2,h3,h4'), first = '';
+        var els = doc.querySelectorAll('div,span,p,dt,th,strong,b,label,h2,h3,h4'), first = '';
         for (var i = 0; i < els.length; i++) {
           var e = els[i]; if (e.children.length) continue;
           var t = T(e.textContent); if (!t || t.length > 25 || !re.test(t)) continue;
@@ -33,7 +33,7 @@
       };
       /* repli : lecture ligne à ligne du texte de la page (« Genre » puis ses valeurs), seulement près des libellés Parution / Pages */
       var tl = function (lab) {
-        var L = document.body.innerText.split('\n').map(T).filter(Boolean), re = new RegExp('^' + lab + '$', 'i');
+        var L = TXT.split('\n').map(T).filter(Boolean), re = new RegExp('^' + lab + '$', 'i');
         for (var i = 0; i < L.length; i++) {
           if (!re.test(L[i])) continue;
           var near = L.slice(Math.max(0, i - 10), i + 10).join(' | ');
@@ -47,10 +47,10 @@
         }
         return '';
       };
-      var h1 = document.querySelector('h1');
+      var h1 = doc.querySelector('h1');
       var title = T(h1 ? h1.textContent : dec(meta('og:title')));
       var isbn = get(/^R[ée]f[ée]rence|^ISBN|^EAN/i).replace(/[^0-9X]/gi, '');
-      if (!/^97[89]\d{10}$/.test(isbn)) { var m = document.body.innerText.match(/97[89]\d{10}/); isbn = m ? m[0] : ''; }
+      if (!/^97[89]\d{10}$/.test(isbn)) { var m = TXT.match(/97[89]\d{10}/); isbn = m ? m[0] : ''; }
       /* « Manuel Garcia (Dessin) / Dijjo Lima (Couleurs) / Richard D. Nolane (Scénario) » : un rôle par nom */
       var aut = [], ill = [], tra = [], autAll = [];
       get(/^Auteur/i).split('/').map(T).filter(Boolean).forEach(function (p) {
@@ -66,19 +66,19 @@
       var auth = aut.join(', '), illus = ill.join(', '), trad = tra.join(', ');
       /* prix affiché sur la page */
       var price = meta('product:price:amount') || meta('og:price:amount') || '';
-      if (!price) { var pe = document.querySelector('[itemprop=price]'); price = pe ? (pe.getAttribute('content') || pe.textContent) : ''; }
-      if (!price) { var pb = document.querySelector('.product-info-main .price, .price-box .price, .price-final_price .price, .price'); price = pb ? pb.textContent : ''; }
-      if (!price) { var pm = (document.querySelector('.product-info-main') || document.body).innerText.match(/(\d{1,3}(?:[.,]\d{1,2}))\s*€/); price = pm ? pm[1] : ''; }
+      if (!price) { var pe = doc.querySelector('[itemprop=price]'); price = pe ? (pe.getAttribute('content') || pe.textContent) : ''; }
+      if (!price) { var pb = doc.querySelector('.product-info-main .price, .price-box .price, .price-final_price .price, .price'); price = pb ? pb.textContent : ''; }
+      if (!price) { var pm = (doc.querySelector('.product-info-main') || doc.body).textContent.match(/(\d{1,3}(?:[.,]\d{1,2}))\s*€/); price = pm ? pm[1] : ''; }
       price = (String(price).replace(/\s/g, '').match(/\d+(?:[.,]\d{1,2})?/) || [''])[0].replace(',', '.');
       var MOIS = { janvier: 1, 'février': 2, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, 'août': 8, aout: 8, septembre: 9, octobre: 10, novembre: 11, 'décembre': 12, decembre: 12 };
       var pd = get(/^Parution|^Date|^Sortie/i) || tv(/^Parution$/i), date = '';
-      if (!/\d{4}/.test(pd)) { var bm = document.body.innerText.match(/(?:Parution|Date de parution|Sortie)\s*:?\s*(\d{1,2}(?:er)?\s+[A-Za-zéûè]+\.?\s+\d{4})/i); if (bm) pd = bm[1]; }
+      if (!/\d{4}/.test(pd)) { var bm = TXT.match(/(?:Parution|Date de parution|Sortie)\s*:?\s*(\d{1,2}(?:er)?\s+[A-Za-zéûè]+\.?\s+\d{4})/i); if (bm) pd = bm[1]; }
       var d = pd.toLowerCase().match(/(\d{1,2})(?:er)?\s+([a-zéûè]+)\.?\s+(\d{4})/);
       var mm = d ? (MOIS[d[2]] || { janv: 1, 'févr': 2, fevr: 2, avr: 4, juil: 7, sept: 9, oct: 10, nov: 11, 'déc': 12, dec: 12 }[d[2].replace(/\.$/, '')]) : 0;
       if (d && mm) date = d[3] + '-' + ('0' + mm).slice(-2) + '-' + ('0' + d[1]).slice(-2);
       else { var y = pd.match(/\d{4}/); if (y) date = y[0]; }
       /* genre : champ Genre/Catégorie, fil d'Ariane de la page, puis adresse ; vide si inconnu (la fiche garde alors son genre) */
-      var bc = document.querySelector('.breadcrumbs, [class*=breadcrumb], nav[aria-label*=Ariane]'), gen = tv(/^Genre$/i) || tl('Genre') || get(/^Genre$/i), gtxt = (gen + ' ' + get(/^Cat[ée]gorie|^Univers|^Rayon/i) + ' ' + (bc ? bc.textContent : '') + ' ' + location.pathname).toLowerCase();
+      var bc = doc.querySelector('.breadcrumbs, [class*=breadcrumb], nav[aria-label*=Ariane]'), gen = tv(/^Genre$/i) || tl('Genre') || get(/^Genre$/i), gtxt = (gen + ' ' + get(/^Cat[ée]gorie|^Univers|^Rayon/i) + ' ' + (bc ? bc.textContent : '') + ' ' + new URL(url).pathname).toLowerCase();
       var kind = /manga|webtoon|manhwa|manhua/.test(gtxt) ? 'manga' : /comics?\b|\bcomic\b/.test(gtxt) ? 'comics' : /bande[- ]dessin|\bbd\b|\bbds\b|roman graphique/.test(gtxt) ? 'bd' : '';
       var serie = get(/^S[ée]rie/i), tome = '';
       var tm = title.match(/^(.*?)\s+(?:tome|t\.?)\s*(\d+)(?:\s*[-:–].*)?$/i);
@@ -92,14 +92,21 @@
         if (sub.indexOf(w) < 0 && sub.length < 3) sub.push(w);
       });
       var pages = ((get(/^Pages|^Nombre de pages/i) || tv(/^Pages$/i)).match(/\d+/) || [''])[0];
-      var de = document.querySelector('.description,[itemprop=description],#description'), sm = T(dec(meta('og:description'))), se = de ? T(de.textContent) : '';
+      var de = doc.querySelector('.description,[itemprop=description],#description'), sm = T(dec(meta('og:description'))), se = de ? T(de.textContent) : '';
       if (se.length > sm.length) sm = se;
-      var data = { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: sm, cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, illus: illus, trad: trad, price: price, sub: sub.join(', '), genraw: gen, src: location.href };
+      var data = { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: sm, cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, illus: illus, trad: trad, price: price, sub: sub.join(', '), genraw: gen, src: url };
+    return data;
+  }
+  const BM = function (APP, parse) {
+    try {
+      var data = parse(document, location.href, document.body.innerText);
       var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       location.href = APP + '#import=' + b64;
     } catch (e) { alert('Import impossible sur cette page : ' + e.message); }
   };
-  const bmCode = 'javascript:(' + BM.toString().replace(/\s*\n\s*/g, ' ') + ')(' + JSON.stringify(APP) + ');void 0';
+  const compact = f => f.toString().replace(/\s*\n\s*/g, ' ');
+  const bmCode = 'javascript:(' + compact(BM) + ')(' + JSON.stringify(APP) + ',' + compact(parse) + ');void 0';
+  window._bdfParseSrc = compact(parse);
 
   /* ----- Réception dans l'appli ----- */
   const unb64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return JSON.parse(decodeURIComponent(escape(atob(s)))); };
