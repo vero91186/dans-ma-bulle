@@ -1591,14 +1591,12 @@ function openFiche(id) {
         ${row('Sous-genre', ex('subgenre', 'Fantastique, polar, humour…'))}
         ${b.extra && b.extra.bdfugue ? `<div class="mut" style="margin:4px 2px 10px">🅱 Complétée avec BDfugue le ${esc(frDate(b.extra.bdfugue))}${b.extra.bdfInfo ? ' · ' + esc(b.extra.bdfInfo) : ''}</div>` : ''}
         ${row('Format', inp('x.format', x.format || '', 'Broché, poche, ebook…', 'list="dl-format"') + `<datalist id="dl-format">${FORMATS.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}
-        ${row('Édition', ex('edition', 'Collector, nouvelle édition…'))}
         ${row('Publication', inp('pubdate', frDate(b.pubdate), 'JJ/MM/AAAA'))}
         ${row('Éditeur', inp('publisher', b.publisher))}
         ${row('Pages', inp('pages', b.pages, '', 'type="number" min="0"'))}
         ${row('Prix', ex('price', '15,90'))}
         ${row('ISBN', inp('isbn', b.isbn) + '<button type="button" class="ghost" id="f-isbn-find" title="Chercher l’ISBN">🔍</button>')}
         <div id="isbn-res"></div>
-        ${row('Étiquettes', inp('tags', b.tags))}
         <div class="mut" style="text-align:center;font-size:.75rem;margin-top:6px">${fichManque(b).length ? `<b>Fiche incomplète</b> : manque ${fichManque(b).join(', ')}` : '<span class="sm ok">✓</span> <b>Fiche complète</b>'}<br>Sources : BnF, Google Books, Open Library, Wikipédia${b.calibreId ? ` · Numéro Calibre : ${b.calibreId}` : ''}</div>
       </div>
       <div class="fcard"><div class="fch">👤 AUTEUR <span class="fa"><button class="ghost" id="f-bib" title="Tout ce qu'il a écrit : cocher ce que tu as, wishlist pour le reste">📚 Bibliographie</button><button class="ghost" id="f-books">Voir ses livres ›</button></span></div>
