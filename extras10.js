@@ -152,6 +152,8 @@
       if (+d.pages && ex.pages !== +d.pages) { ex.pages = +d.pages; ajout.push('pages'); }
       /* livre de série : le titre suit la règle « Série T01 » ; corrigé d'après BDfugue s'il est faux (faute de frappe, T1 au lieu de T01…) */
       if (S(d.series).trim() && cand.tome) { const bon = S(d.series).trim() + ' T' + String(cand.tome).padStart(2, '0'); if (ex.title !== bon) { ex.title = bon; ajout.push('titre'); } }
+      /* one-shot (pas de numéro de tome) : le titre est celui de BDfugue */
+      if (!cand.tome && S(d.title).trim() && ex.title !== S(d.title).trim()) { ex.title = S(d.title).trim(); ajout.push('titre'); }
       if (!ex.seriesId && d.series) { const sr2 = getOrCreateSeries(S(d.series)); ex.seriesId = sr2.id; ajout.push('série'); if (!ex.tome && +d.tome) ex.tome = +d.tome; }
       /* cohérence de la série : si son nom était faux (« Antartica » → « Antarctica »), on le corrige et tous ses tomes suivent (« Série T01 », « T02 »…) */
       const nomBon = S(d.series).trim(), serEx = ex.seriesId && typeof seriesById === 'function' ? seriesById(ex.seriesId) : null;
