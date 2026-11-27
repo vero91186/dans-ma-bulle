@@ -84,12 +84,19 @@
       var tm = title.match(/^(.*?)\s+(?:tome|t\.?)\s*(\d+)(?:\s*[-:–].*)?$/i);
       if (tm) { if (!serie) serie = tm[1]; tome = tm[2]; }
       /* sous-genre (« Fantastique »…) : valeurs du champ Genre / fil d'Ariane, sans le type (BD, manga, comics), le titre ni l'accueil */
+      /* sous-genres uniformes : première lettre en majuscule, variantes d'écriture ramenées à une seule (Shojo, Shonen, Science-Fiction…) */
+      var nsg = function (w) {
+        var l = w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+        var A = { 'sf': 'Science-Fiction', 'sci-fi': 'Science-Fiction', 'scifi': 'Science-Fiction', 'science fiction': 'Science-Fiction', 'science-fiction': 'Science-Fiction', 'shojo': 'Shojo', 'shoujo': 'Shojo', 'shonen': 'Shonen', 'shounen': 'Shonen', 'seinen': 'Seinen', 'josei': 'Josei', 'polar': 'Polar', 'policier': 'Polar', 'humoristique': 'Humour', 'humour': 'Humour', 'historique': 'Historique', 'fantastique': 'Fantastique', 'fantasy': 'Fantasy' };
+        if (A[l]) return A[l];
+        return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+      };
       var sub = [], gparts = gen.split(/[\/,>|;»]+/);   /* uniquement la tuile « Genre » (le fil d'Ariane contient des libellés promo : « Ex-Libris exclusifs… ») */
       gparts.forEach(function (w) {
         w = T(w.replace(/\b(bds?|mangas?|comics?|webtoons?|bandes?[- ]dessin[ée]es?|romans? graphiques?)\b/gi, ' ')); var l = w.toLowerCase();
         if (!w || w.length > 40 || /^(accueil|home|bd|bds|bande|manga|mangas|comics?|romans?|livres?|nouveaut|toutes?|tous|webtoon)/.test(l) || /bande[- ]dessin|roman graphique/.test(l)) return;
         if (title && title.toLowerCase().indexOf(l) === 0) return;
-        if (sub.indexOf(w) < 0 && sub.length < 3) sub.push(w);
+        w = nsg(w); if (sub.indexOf(w) < 0 && sub.length < 3) sub.push(w);
       });
       var pages = ((get(/^Pages|^Nombre de pages/i) || tv(/^Pages$/i)).match(/\d+/) || [''])[0];
       var de = doc.querySelector('.description,[itemprop=description],#description'), sm = T(dec(meta('og:description'))), se = de ? T(de.textContent) : '';
