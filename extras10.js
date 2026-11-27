@@ -179,6 +179,8 @@
       /* le genre d'une série s'applique à tous ses tomes */
       if (KINDS[d.kind] && ex.seriesId) { let nk = 0; state.books.forEach(x => { if (x !== ex && x.seriesId === ex.seriesId && x.kind !== d.kind) { x.kind = d.kind; nk++; } }); if (nk) ajout.push('genre des ' + nk + ' autre(s) tome(s)'); }
       const plus = {}; if (S(d.illus)) plus.illus = S(d.illus); if (S(d.trad)) plus.trad = S(d.trad); if (S(d.price)) plus.price = S(d.price); if (S(d.sub)) plus.subgenre = S(d.sub);
+      /* sous-genre déjà renseigné (sur la fiche ou sur un tome de la série) : l'import n'y touche pas ; il ne complète que s'il manque */
+      { const deja = [ex].concat(ex.seriesId ? state.books.filter(x => x.seriesId === ex.seriesId) : []).some(x => x.extra && String(x.extra.subgenre || '').trim()); if (deja) delete plus.subgenre; }
       Object.entries(plus).forEach(([k, v]) => { if (String((ex.extra || {})[k] || '') !== v) ajout.push({ illus: 'illustrateur', trad: 'traducteur', price: 'prix', subgenre: 'sous-genre' }[k]); });
       ex.extra = Object.assign({}, ex.extra, plus, { bdfugue: new Date().toISOString().slice(0, 10), bdfInfo: 'Genre lu : « ' + S(d.genraw) + ' »' });   /* repère « fiche BDfugue » (filtre de la Bibliothèque) */
       if (typeof save === 'function') { save(); if (typeof render === 'function') render(); }
@@ -198,6 +200,7 @@
       const n = window._bdfNew;
       if (n && Date.now() - n.at < 30 * 60 * 1000) {
         const b = state.books.find(x => !(x.extra && x.extra.bdfugue) && ((n.isbn && x.isbn === n.isbn) || (n.title && x.title === n.title)));
+        if (b && n.plus && n.plus.subgenre) { const sg = [b].concat(b.seriesId ? state.books.filter(x => x.seriesId === b.seriesId) : []).map(x => x.extra && String(x.extra.subgenre || '').trim()).find(Boolean); if (sg) n.plus = Object.assign({}, n.plus, { subgenre: sg }); else if (b.seriesId) state.books.forEach(x => { if (x !== b && x.seriesId === b.seriesId) x.extra = Object.assign({}, x.extra, { subgenre: n.plus.subgenre }); }); }
         if (b) { b.extra = Object.assign({}, b.extra, n.plus, { bdfugue: new Date().toISOString().slice(0, 10), bdfInfo: n.info || '' }); window._bdfNew = null; }
       }
       return save0.apply(this, arguments);
