@@ -348,20 +348,32 @@ except SystemExit as e:
     raise
 print(len(en_ligne), 'livres déjà en ligne')
 par_cid = {b['calibre_id']: b for b in en_ligne if b.get('calibre_id')}
-libres_isbn, libres_titre = {}, {}      # fiches pas encore reliées à un livre Calibre
+libres_isbn, libres_titre, libres_souple = {}, {}, {}      # fiches pas encore reliées à un livre Calibre
+_RE_TOME = re.compile(r'(?:[\s,:\-–(]+(?:t(?:ome)?|vol(?:ume)?|n[°o]?|#)\.?\s*0*(\d{1,3})\)?\s*$)|(?:[\s\-–]+0*(\d{1,3})\s*$)', re.I)
+def titre_et_tome(titre, tome=None):
+    """« Antartica T01 » / « Antartica - Tome 1 » / « Antartica 1 » -> ('antartica', 1). Sans numéro : (titre normalisé, tome donné ou None)."""
+    t = (titre or '').strip(); m = _RE_TOME.search(t)
+    if m and norm(t[:m.start()]):
+        return norm(t[:m.start()]), int(m.group(1) or m.group(2))
+    return norm(t), (int(tome) if tome else None)
+def cle_souple(titre, tome=None):
+    base, n = titre_et_tome(titre, tome)
+    return base + '|' + (str(n) if n else '')
 for b in en_ligne:
     if b.get('calibre_id'): continue
     if b['isbn']: libres_isbn.setdefault(b['isbn'], []).append(b)
     libres_titre.setdefault(norm(b['title']) + '|' + norm(b['authors']), []).append(b)
+    libres_souple.setdefault(cle_souple(b['title'], b.get('tome')), []).append(b)   # même livre malgré « T01 » ajouté au titre par le site
 def prendre(liste, b):
     if b in liste: liste.remove(b)
 def reliee(c):
     """Fiche en ligne correspondant à ce livre Calibre (par numéro, sinon par ISBN, sinon par titre+auteur)."""
     if c['cid'] in par_cid: return par_cid[c['cid']]
-    for lst in (libres_isbn.get(c['isbn']) if c['isbn'] else None, libres_titre.get(norm(c['title']) + '|' + norm(c['authors']))):
+    for lst in (libres_isbn.get(c['isbn']) if c['isbn'] else None, libres_titre.get(norm(c['title']) + '|' + norm(c['authors'])),
+                libres_souple.get(cle_souple(c['title'], c.get('tome')))):
         if lst:
             b = lst[0]
-            for d in (libres_isbn.get(b['isbn'], []), libres_titre.get(norm(b['title']) + '|' + norm(b['authors']), [])): prendre(d, b)
+            for d in (libres_isbn.get(b['isbn'], []), libres_titre.get(norm(b['title']) + '|' + norm(b['authors']), []), libres_souple.get(cle_souple(b['title'], b.get('tome')), [])): prendre(d, b)
             return b
     return None
 

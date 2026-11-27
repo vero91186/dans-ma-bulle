@@ -941,6 +941,13 @@ function toStatus(s) {
   return null;
 }
 const bookKey = b => b.isbn || (norm(b.title) + '|' + norm(b.authors) + '|' + (b.tome || ''));
+// Clé souple : « Antartica T01 », « Antartica - Tome 1 » et « Antartica » (tome 1) désignent le même livre → pas de doublon à l'import
+function softKey(b) {
+  let t = String(b.title || '').trim(), n = b.tome || null;
+  const m = /(?:[\s,:\-–(]+(?:t(?:ome)?|vol(?:ume)?|n[°o]?|#)\.?\s*0*(\d{1,3})\)?\s*$)|(?:[\s\-–]+0*(\d{1,3})\s*$)/i.exec(t);
+  if (m && norm(t.slice(0, m.index))) { n = parseInt(m[1] || m[2], 10); t = t.slice(0, m.index); }
+  return norm(t) + '|' + (n || '');
+}
 function rowToBook(h, r, maxRating) {
   const g = k => { for (const a of NCOLS[k]) { const i = h.indexOf(a); if (i >= 0 && r[i] != null && String(r[i]).trim() !== '') return String(r[i]).trim(); } return ''; };
   let title = g('title'), series = g('series'), tome = parseFloat(g('tome').replace(',', '.'));
@@ -985,10 +992,10 @@ async function importFile(file, out) {
     const mr = ri >= 0 ? Math.max(0, ...rows.slice(1).map(r => parseFloat(String(r[ri]).replace(',', '.')) || 0)) : 0;
     list = rows.slice(1).map(r => rowToBook(h, r, mr));
   }
-  const keys = new Set(state.books.map(bookKey)); let added = 0, skipped = 0, noIsbn = 0; const sBefore = state.series.length;
+  const keys = new Set(state.books.map(bookKey)), soft = new Set(state.books.map(softKey)); let added = 0, skipped = 0, noIsbn = 0; const sBefore = state.series.length;
   for (const nb of list) {
     if (!nb.title && !nb.isbn) continue;
-    const k = bookKey(nb); if (keys.has(k)) { skipped++; continue; } keys.add(k);
+    const k = bookKey(nb), sk = nb.title ? softKey(nb) : null; if (keys.has(k) || (sk && soft.has(sk))) { skipped++; continue; } keys.add(k); if (sk) soft.add(sk);
     const { seriesName, seriesId, id, ...rest } = nb; const s = seriesName ? getOrCreateSeries(seriesName) : null;
     state.books.push({ ...rest, id: uid(), addedAt: new Date().toISOString(), title: rest.title || 'ISBN ' + rest.isbn, seriesId: s?.id || null }); added++;
     if (!rest.isbn) noIsbn++;
