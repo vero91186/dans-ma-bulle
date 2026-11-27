@@ -1609,7 +1609,7 @@ function openFiche(id) {
       </div>
       <div class="fcard"><div class="fch">▭ SÉRIE <span class="fa"><button class="ghost" id="f-serfull">⟳ Compléter la série</button><button class="ghost" id="f-tomes">Voir les tomes ›</button></span></div>${sr ? `<div style="padding:0 6px">${progressLine(sr)}</div>` : ''}<div class="mut" id="f-serp" style="padding:0 6px 6px"></div>
         ${row('Série', `<input data-f="series" list="dl-ser" value="${esc(sr?.name || '')}"><datalist id="dl-ser">${state.series.slice(0, 3000).map(s => `<option value="${esc(s.name)}">`).join('')}</datalist>`)}
-        ${row('Tome', inp('tome', b.tome, '', 'type="number" min="1"'))}
+        ${row('Tome', inp('tome', b.tome ? String(b.tome).padStart(2, '0') : '', '', 'type="text" inputmode="numeric" pattern="[0-9]*"'))}
       </div>
     </div>
    </div>
@@ -1859,7 +1859,7 @@ function editBookDialog(b) {
   <label>Titre</label><input id="f-title" value="${esc(b.title)}">
   <label>Type</label><select id="f-kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
   <label>Auteur(s)</label><input id="f-auth" value="${esc(b.authors)}">
-  <div class="row"><div><label>Série</label><input id="f-ser" list="sl" value="${esc(s?.name || '')}"><datalist id="sl">${state.series.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist></div><div style="flex:.5"><label>Tome n°</label><input id="f-tome" type="number" min="1" value="${b.tome || ''}"></div></div>
+  <div class="row"><div><label>Série</label><input id="f-ser" list="sl" value="${esc(s?.name || '')}"><datalist id="sl">${state.series.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist></div><div style="flex:.5"><label>Tome n°</label><input id="f-tome" type="text" inputmode="numeric" pattern="[0-9]*" value="${b.tome ? String(b.tome).padStart(2, '0') : ''}"></div></div>
   <div class="row"><div><label>Statut</label><select id="f-st">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${b.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div><input id="f-rt" type="hidden" value="${b.rating || ''}"></div>
   <div class="row"><div><label>Début</label><input id="f-sd" type="date" value="${b.startDate || ''}"></div><div><label>Fin</label><input id="f-ed" type="date" value="${b.endDate || ''}"></div></div>
   <div class="row"><div><label>ISBN</label><input id="f-isbn" value="${esc(b.isbn || '')}"></div><div><label>Pages</label><input id="f-pg" type="number" value="${b.pages || ''}"></div></div>
@@ -1874,7 +1874,7 @@ function editBookDialog(b) {
   <label>Avis / notes de lecture</label><textarea id="f-rv" rows="4">${esc(b.review || '')}</textarea>
   <div class="row" style="margin-top:14px"><button class="primary" id="ok">Enregistrer</button><button class="ghost" id="ko">Annuler</button>${isNew ? '' : '<button class="ghost danger" id="del">Supprimer</button>'}</div>`);
   const tt = $('#f-title'), tm = $('#f-tome');
-  if (isNew && !b.tome) { const g = guessTome(b.title); if (g) { tm.value = g; } }
+  if (isNew && !b.tome) { const g = guessTome(b.title); if (g) { tm.value = String(g).padStart(2, '0'); } }
   $('#f-st').onchange = e => { const t = new Date().toISOString().slice(0, 10); if (e.target.value === 'reading' && !$('#f-sd').value) $('#f-sd').value = t; if (e.target.value === 'read') { if (!$('#f-ed').value) $('#f-ed').value = t; } };
   let found = null, foundKey = '';
   const runFind = async (resEl, draw) => {
