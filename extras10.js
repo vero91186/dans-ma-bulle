@@ -95,16 +95,29 @@
       }
       /* livre de série : la fiche affiche le résumé de la série, pas celui du tome */
       if (ex.seriesId && typeof seriesById === 'function') { const s3 = seriesById(ex.seriesId); const r3 = String(ex.summary || '').trim(); if (s3 && !String(s3.summary || '').trim() && r3) { s3.summary = r3; ajout.push('résumé de la série'); } }
-      if (ajout.length) { save(); if (typeof render === 'function') render(); }
+      ex.extra = Object.assign({}, ex.extra, { bdfugue: new Date().toISOString().slice(0, 10) });   /* repère « fiche BDfugue » (filtre de la Bibliothèque) */
+      if (typeof save === 'function') { save(); if (typeof render === 'function') render(); }
       openFiche(ex.id);
       toast(ajout.length ? 'Fiche existante mise à jour d\'après BDfugue : ' + ajout.join(', ') : 'Déjà dans ta bibliothèque : rien à compléter');
       return;
     }
+    window._bdfNew = { isbn: S(d.isbn), title: S(d.title), at: Date.now() };   /* la fiche créée sera repérée « BDfugue » à son enregistrement */
     editBookDialog({ id: null, title: S(d.title), authors: S(d.authors), publisher: S(d.publisher), isbn: S(d.isbn), pubdate: S(d.pubdate), summary: S(d.summary), cover: S(d.cover), kind: KINDS[d.kind] ? d.kind : 'bd', status: 'toread', seriesId: sr ? sr.id : null, tome: +d.tome || null, pages: +d.pages || null });
     const ser = document.getElementById('f-ser'); if (ser && !ser.value && d.series) ser.value = S(d.series);
     const tm = document.getElementById('f-tome'); if (tm && !tm.value && d.tome) tm.value = d.tome;
     if (typeof toast === 'function') toast('Fiche importée : vérifie puis enregistre');
   };
+  if (typeof save === 'function' && !window._bdfSaveWrap) {
+    window._bdfSaveWrap = true; const save0 = save;
+    save = function () {
+      const n = window._bdfNew;
+      if (n && Date.now() - n.at < 30 * 60 * 1000) {
+        const b = state.books.find(x => !(x.extra && x.extra.bdfugue) && ((n.isbn && x.isbn === n.isbn) || (n.title && x.title === n.title)));
+        if (b) { b.extra = Object.assign({}, b.extra, { bdfugue: new Date().toISOString().slice(0, 10) }); window._bdfNew = null; }
+      }
+      return save0.apply(this, arguments);
+    };
+  }
   if (document.readyState === 'complete') recevoir(); else window.addEventListener('load', recevoir);
   window.addEventListener('hashchange', recevoir);
 
