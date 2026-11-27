@@ -19,7 +19,25 @@
       var title = T(h1 ? h1.textContent : dec(meta('og:title')));
       var isbn = get(/^R[ée]f[ée]rence|^ISBN|^EAN/i).replace(/[^0-9X]/gi, '');
       if (!/^97[89]\d{10}$/.test(isbn)) { var m = document.body.innerText.match(/97[89]\d{10}/); isbn = m ? m[0] : ''; }
-      var auth = get(/^Auteur/i).replace(/\([^)]*\)/g, '').split('/').map(T).filter(Boolean).join(', ');
+      /* « Manuel Garcia (Dessin) / Dijjo Lima (Couleurs) / Richard D. Nolane (Scénario) » : un rôle par nom */
+      var aut = [], ill = [], tra = [], autAll = [];
+      get(/^Auteur/i).split('/').map(T).filter(Boolean).forEach(function (p) {
+        var m = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(p), nom = T(m ? m[1] : p), role = (m ? m[2] : '').toLowerCase();
+        if (!nom) return; autAll.push(nom);
+        var r = false;
+        if (/sc[ée]nar|texte|histoire|auteur|story/.test(role)) { aut.push(nom); r = true; }
+        if (/dessin|illustr|couleur|colori|encr|graphi|crayonn|art\b/.test(role)) { ill.push(nom); r = true; }
+        if (/tradu/.test(role)) { tra.push(nom); r = true; }
+        if (!m) { aut.push(nom); r = true; }
+      });
+      if (!aut.length && !ill.length && !tra.length) aut = autAll;
+      var auth = aut.join(', '), illus = ill.join(', '), trad = tra.join(', ');
+      /* prix affiché sur la page */
+      var price = meta('product:price:amount') || meta('og:price:amount') || '';
+      if (!price) { var pe = document.querySelector('[itemprop=price]'); price = pe ? (pe.getAttribute('content') || pe.textContent) : ''; }
+      if (!price) { var pb = document.querySelector('.product-info-main .price, .price-box .price, .price-final_price .price, .price'); price = pb ? pb.textContent : ''; }
+      if (!price) { var pm = (document.querySelector('.product-info-main') || document.body).innerText.match(/(\d{1,3}(?:[.,]\d{1,2}))\s*€/); price = pm ? pm[1] : ''; }
+      price = (String(price).replace(/\s/g, '').match(/\d+(?:[.,]\d{1,2})?/) || [''])[0].replace(',', '.');
       var MOIS = { janvier: 1, 'février': 2, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, 'août': 8, aout: 8, septembre: 9, octobre: 10, novembre: 11, 'décembre': 12, decembre: 12 };
       var pd = get(/^Parution|^Date|^Sortie/i), date = '';
       if (!/\d{4}/.test(pd)) { var bm = document.body.innerText.match(/(?:Parution|Date de parution|Sortie)\s*:?\s*(\d{1,2}\s+[A-Za-zéûè]+\s+\d{4})/i); if (bm) pd = bm[1]; }
@@ -34,7 +52,7 @@
       var pages = (get(/^Pages|^Nombre de pages/i).match(/\d+/) || [''])[0];
       var de = document.querySelector('.description,[itemprop=description],#description'), sm = T(dec(meta('og:description'))), se = de ? T(de.textContent) : '';
       if (se.length > sm.length) sm = se;
-      var data = { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: sm, cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, src: location.href };
+      var data = { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: sm, cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, illus: illus, trad: trad, price: price, src: location.href };
       var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       location.href = APP + '#import=' + b64;
     } catch (e) { alert('Import impossible sur cette page : ' + e.message); }
@@ -95,13 +113,15 @@
       }
       /* livre de série : la fiche affiche le résumé de la série, pas celui du tome */
       if (ex.seriesId && typeof seriesById === 'function') { const s3 = seriesById(ex.seriesId); const r3 = String(ex.summary || '').trim(); if (s3 && !String(s3.summary || '').trim() && r3) { s3.summary = r3; ajout.push('résumé de la série'); } }
-      ex.extra = Object.assign({}, ex.extra, { bdfugue: new Date().toISOString().slice(0, 10) });   /* repère « fiche BDfugue » (filtre de la Bibliothèque) */
+      const plus = {}; if (S(d.illus)) plus.illus = S(d.illus); if (S(d.trad)) plus.trad = S(d.trad); if (S(d.price)) plus.price = S(d.price);
+      Object.entries(plus).forEach(([k, v]) => { if (String((ex.extra || {})[k] || '') !== v) ajout.push({ illus: 'illustrateur', trad: 'traducteur', price: 'prix' }[k]); });
+      ex.extra = Object.assign({}, ex.extra, plus, { bdfugue: new Date().toISOString().slice(0, 10) });   /* repère « fiche BDfugue » (filtre de la Bibliothèque) */
       if (typeof save === 'function') { save(); if (typeof render === 'function') render(); }
       openFiche(ex.id);
       toast(ajout.length ? 'Fiche existante mise à jour d\'après BDfugue : ' + ajout.join(', ') : 'Déjà dans ta bibliothèque : rien à compléter');
       return;
     }
-    window._bdfNew = { isbn: S(d.isbn), title: S(d.title), at: Date.now() };   /* la fiche créée sera repérée « BDfugue » à son enregistrement */
+    window._bdfNew = { isbn: S(d.isbn), title: S(d.title), at: Date.now(), plus: Object.fromEntries([['illus', S(d.illus)], ['trad', S(d.trad)], ['price', S(d.price)]].filter(e => e[1])) };   /* la fiche créée sera repérée « BDfugue » à son enregistrement */
     editBookDialog({ id: null, title: S(d.title), authors: S(d.authors), publisher: S(d.publisher), isbn: S(d.isbn), pubdate: S(d.pubdate), summary: S(d.summary), cover: S(d.cover), kind: KINDS[d.kind] ? d.kind : 'bd', status: 'toread', seriesId: sr ? sr.id : null, tome: +d.tome || null, pages: +d.pages || null });
     const ser = document.getElementById('f-ser'); if (ser && !ser.value && d.series) ser.value = S(d.series);
     const tm = document.getElementById('f-tome'); if (tm && !tm.value && d.tome) tm.value = d.tome;
@@ -113,7 +133,7 @@
       const n = window._bdfNew;
       if (n && Date.now() - n.at < 30 * 60 * 1000) {
         const b = state.books.find(x => !(x.extra && x.extra.bdfugue) && ((n.isbn && x.isbn === n.isbn) || (n.title && x.title === n.title)));
-        if (b) { b.extra = Object.assign({}, b.extra, { bdfugue: new Date().toISOString().slice(0, 10) }); window._bdfNew = null; }
+        if (b) { b.extra = Object.assign({}, b.extra, n.plus, { bdfugue: new Date().toISOString().slice(0, 10) }); window._bdfNew = null; }
       }
       return save0.apply(this, arguments);
     };
