@@ -44,8 +44,9 @@
       var d = pd.toLowerCase().match(/(\d{1,2})\s+([a-zéûè]+)\s+(\d{4})/);
       if (d && MOIS[d[2]]) date = d[3] + '-' + ('0' + MOIS[d[2]]).slice(-2) + '-' + ('0' + d[1]).slice(-2);
       else { var y = pd.match(/\d{4}/); if (y) date = y[0]; }
-      var genre = get(/^Genre/i).toLowerCase();
-      var kind = /manga/.test(genre) ? 'manga' : /comics/.test(genre) ? 'comics' : 'bd';
+      /* genre : champ Genre/Catégorie, fil d'Ariane de la page, puis adresse ; vide si inconnu (la fiche garde alors son genre) */
+      var bc = document.querySelector('.breadcrumbs, [class*=breadcrumb], nav[aria-label*=Ariane]'), gtxt = (get(/^Genre|^Cat[ée]gorie|^Univers|^Rayon/i) + ' ' + (bc ? bc.textContent : '') + ' ' + location.pathname).toLowerCase();
+      var kind = /manga|webtoon|manhwa|manhua/.test(gtxt) ? 'manga' : /comics?\b|\bcomic\b/.test(gtxt) ? 'comics' : /bande[- ]dessin|\bbd\b|\bbds\b|roman graphique/.test(gtxt) ? 'bd' : '';
       var serie = get(/^S[ée]rie/i), tome = '';
       var tm = title.match(/^(.*?)\s+(?:tome|t\.?)\s*(\d+)(?:\s*[-:–].*)?$/i);
       if (tm) { if (!serie) serie = tm[1]; tome = tm[2]; }
@@ -113,6 +114,8 @@
       }
       /* livre de série : la fiche affiche le résumé de la série, pas celui du tome */
       if (ex.seriesId && typeof seriesById === 'function') { const s3 = seriesById(ex.seriesId); const r3 = String(ex.summary || '').trim(); if (s3 && !String(s3.summary || '').trim() && r3) { s3.summary = r3; ajout.push('résumé de la série'); } }
+      /* le genre d'une série s'applique à tous ses tomes */
+      if (KINDS[d.kind] && ex.seriesId) { let nk = 0; state.books.forEach(x => { if (x !== ex && x.seriesId === ex.seriesId && x.kind !== d.kind) { x.kind = d.kind; nk++; } }); if (nk) ajout.push('genre des ' + nk + ' autre(s) tome(s)'); }
       const plus = {}; if (S(d.illus)) plus.illus = S(d.illus); if (S(d.trad)) plus.trad = S(d.trad); if (S(d.price)) plus.price = S(d.price);
       Object.entries(plus).forEach(([k, v]) => { if (String((ex.extra || {})[k] || '') !== v) ajout.push({ illus: 'illustrateur', trad: 'traducteur', price: 'prix' }[k]); });
       ex.extra = Object.assign({}, ex.extra, plus, { bdfugue: new Date().toISOString().slice(0, 10) });   /* repère « fiche BDfugue » (filtre de la Bibliothèque) */
