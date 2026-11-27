@@ -36,6 +36,9 @@ async function writeCache() {
   }
   catch (e) { try { localStorage.setItem('meslivres', JSON.stringify(state)); } catch (_) {} }
 }
+/* Tomes d'une même série, même si la série existe en plusieurs fiches (« Harmony » / « <harmony/> », « Les mémés » / « #Les mémés »…) : comparaison sur le nom sans accents ni signes */
+const serieKey = b => { const sr = b.seriesId ? (state.series.find(x => x.id === b.seriesId) || null) : null; return sr ? String(sr.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '') : ''; };
+window.sameSerie = b => { if (!b.seriesId) return []; const k = serieKey(b); return state.books.filter(x => x !== b && x.seriesId && (x.seriesId === b.seriesId || (k && serieKey(x) === k))); };
 function save() {
   saveVer++; if (typeof cloudOn !== 'undefined' && cloudOn) state.dirty = true;
   clearTimeout(saveT);
@@ -1640,7 +1643,7 @@ function openFiche(id) {
       if (autres.length) { autres.forEach(x => { x.kind = v; }); toast(`Genre « ${KINDS[v] || v} » appliqué aux ${autres.length} autre(s) tome(s) de la série`); }
     }
     if (k === 'x.subgenre' && b.seriesId) {   // le sous-genre s'applique à toute la série
-      const autres = state.books.filter(x => x.id !== b.id && x.seriesId === b.seriesId && (x.extra && x.extra.subgenre || '') !== v);
+      const autres = window.sameSerie(b).filter(x => (x.extra && x.extra.subgenre || '') !== v);
       if (autres.length) { autres.forEach(x => { x.extra = Object.assign({}, x.extra); if (v) x.extra.subgenre = v; else delete x.extra.subgenre; }); toast(`Sous-genre appliqué aux ${autres.length} autre(s) tome(s) de la série`); }
     }
     if (k === 'authors' && v && b.seriesId && !autInc(v)) {   // l'auteur d'une série s'applique aux tomes sans auteur
