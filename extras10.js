@@ -15,6 +15,17 @@
       var meta = function (p) { var m = document.querySelector('meta[property="' + p + '"]'); return m ? m.content : ''; };
       var dec = function (s) { var t = document.createElement('textarea'); t.innerHTML = s || ''; return t.value; };
       var get = function (re) { for (var k in L) if (re.test(k)) return L[k]; return ''; };
+      /* « tuiles » de la fiche (Parution / Pages / Format / Genre) : un libellé suivi de sa valeur dans le même bloc */
+      var tv = function (re) {
+        var els = document.querySelectorAll('div,span,p,dt,th,strong,b,label,h2,h3,h4');
+        for (var i = 0; i < els.length; i++) {
+          var e = els[i]; if (e.children.length) continue;
+          var t = T(e.textContent); if (!t || t.length > 25 || !re.test(t)) continue;
+          var par = e.parentElement, v = T((par ? par.textContent : '').replace(t, ''));
+          if (v && v.length < 80) return v;
+        }
+        return '';
+      };
       var h1 = document.querySelector('h1');
       var title = T(h1 ? h1.textContent : dec(meta('og:title')));
       var isbn = get(/^R[ée]f[ée]rence|^ISBN|^EAN/i).replace(/[^0-9X]/gi, '');
@@ -39,26 +50,27 @@
       if (!price) { var pm = (document.querySelector('.product-info-main') || document.body).innerText.match(/(\d{1,3}(?:[.,]\d{1,2}))\s*€/); price = pm ? pm[1] : ''; }
       price = (String(price).replace(/\s/g, '').match(/\d+(?:[.,]\d{1,2})?/) || [''])[0].replace(',', '.');
       var MOIS = { janvier: 1, 'février': 2, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, 'août': 8, aout: 8, septembre: 9, octobre: 10, novembre: 11, 'décembre': 12, decembre: 12 };
-      var pd = get(/^Parution|^Date|^Sortie/i), date = '';
-      if (!/\d{4}/.test(pd)) { var bm = document.body.innerText.match(/(?:Parution|Date de parution|Sortie)\s*:?\s*(\d{1,2}\s+[A-Za-zéûè]+\s+\d{4})/i); if (bm) pd = bm[1]; }
-      var d = pd.toLowerCase().match(/(\d{1,2})\s+([a-zéûè]+)\s+(\d{4})/);
-      if (d && MOIS[d[2]]) date = d[3] + '-' + ('0' + MOIS[d[2]]).slice(-2) + '-' + ('0' + d[1]).slice(-2);
+      var pd = get(/^Parution|^Date|^Sortie/i) || tv(/^Parution$/i), date = '';
+      if (!/\d{4}/.test(pd)) { var bm = document.body.innerText.match(/(?:Parution|Date de parution|Sortie)\s*:?\s*(\d{1,2}(?:er)?\s+[A-Za-zéûè]+\.?\s+\d{4})/i); if (bm) pd = bm[1]; }
+      var d = pd.toLowerCase().match(/(\d{1,2})(?:er)?\s+([a-zéûè]+)\.?\s+(\d{4})/);
+      var mm = d ? (MOIS[d[2]] || { janv: 1, 'févr': 2, fevr: 2, avr: 4, juil: 7, sept: 9, oct: 10, nov: 11, 'déc': 12, dec: 12 }[d[2].replace(/\.$/, '')]) : 0;
+      if (d && mm) date = d[3] + '-' + ('0' + mm).slice(-2) + '-' + ('0' + d[1]).slice(-2);
       else { var y = pd.match(/\d{4}/); if (y) date = y[0]; }
       /* genre : champ Genre/Catégorie, fil d'Ariane de la page, puis adresse ; vide si inconnu (la fiche garde alors son genre) */
-      var bc = document.querySelector('.breadcrumbs, [class*=breadcrumb], nav[aria-label*=Ariane]'), gtxt = (get(/^Genre|^Cat[ée]gorie|^Univers|^Rayon/i) + ' ' + (bc ? bc.textContent : '') + ' ' + location.pathname).toLowerCase();
+      var bc = document.querySelector('.breadcrumbs, [class*=breadcrumb], nav[aria-label*=Ariane]'), gen = get(/^Genre|^Cat[ée]gorie|^Univers|^Rayon/i) || tv(/^Genre$/i), gtxt = (gen + ' ' + (bc ? bc.textContent : '') + ' ' + location.pathname).toLowerCase();
       var kind = /manga|webtoon|manhwa|manhua/.test(gtxt) ? 'manga' : /comics?\b|\bcomic\b/.test(gtxt) ? 'comics' : /bande[- ]dessin|\bbd\b|\bbds\b|roman graphique/.test(gtxt) ? 'bd' : '';
       var serie = get(/^S[ée]rie/i), tome = '';
       var tm = title.match(/^(.*?)\s+(?:tome|t\.?)\s*(\d+)(?:\s*[-:–].*)?$/i);
       if (tm) { if (!serie) serie = tm[1]; tome = tm[2]; }
       /* sous-genre (« Fantastique »…) : valeurs du champ Genre / fil d'Ariane, sans le type (BD, manga, comics), le titre ni l'accueil */
-      var sub = [], gparts = get(/^Genre|^Cat[ée]gorie|^Univers|^Rayon/i).split(/[\/,>|;»]+/).concat(bc ? bc.textContent.split(/[>|»\/]+/) : []);
+      var sub = [], gparts = gen.split(/[\/,>|;»]+/).concat(bc ? bc.textContent.split(/[>|»\/]+/) : []);
       gparts.forEach(function (w) {
-        w = T(w); var l = w.toLowerCase();
+        w = T(w.replace(/\b(bds?|mangas?|comics?|webtoons?|bandes?[- ]dessin[ée]es?|romans? graphiques?)\b/gi, ' ')); var l = w.toLowerCase();
         if (!w || w.length > 40 || /^(accueil|home|bd|bds|bande|manga|mangas|comics?|romans?|livres?|nouveaut|toutes?|tous|webtoon)/.test(l) || /bande[- ]dessin|roman graphique/.test(l)) return;
         if (title && title.toLowerCase().indexOf(l) === 0) return;
         if (sub.indexOf(w) < 0 && sub.length < 3) sub.push(w);
       });
-      var pages = (get(/^Pages|^Nombre de pages/i).match(/\d+/) || [''])[0];
+      var pages = ((get(/^Pages|^Nombre de pages/i) || tv(/^Pages$/i)).match(/\d+/) || [''])[0];
       var de = document.querySelector('.description,[itemprop=description],#description'), sm = T(dec(meta('og:description'))), se = de ? T(de.textContent) : '';
       if (se.length > sm.length) sm = se;
       var data = { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: sm, cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, illus: illus, trad: trad, price: price, sub: sub.join(', '), src: location.href };
