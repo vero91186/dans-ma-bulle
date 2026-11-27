@@ -307,7 +307,7 @@ const isoDate = d => { d = String(d || '').trim(); let m = /^(\d{1,2})[\/.\- ](\
   const go = () => { fix(document.body); new MutationObserver(q).observe(document.body, { childList: true, subtree: true, characterData: true }); };
   if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
 })();
-const KINDS = { manga: 'Manga', bd: 'BD', comics: 'Comics', roman: 'Roman', autre: 'Autre' };
+const KINDS = { manga: 'Manga', bd: 'BD', comics: 'Comics', rg: 'Roman graphique', roman: 'Roman', autre: 'Autre' };
 const PUB_MANGA = /\b(kana|ki oon|pika|kurokawa|kaze|ototo|doki doki|tonkam|akata|meian|mangetsu|nobi nobi|vega|taifu|crunchyroll|noeve|isan|glenat manga|soleil manga|panini manga|delcourt tonkam|shonen|shojo|seinen)\b/;
 const PUB_BD = /\b(dargaud|dupuis|lombard|casterman|delcourt|soleil|bamboo|vents d ouest|fluide glacial|futuropolis|dupuis|drakoo|rue de sevres|sarbacane)\b/;
 const PUB_COMICS = /\b(urban comics|panini comics|marvel|dc comics|image comics|dark horse|delcourt comics|hi comics|vestron)\b/;
@@ -362,12 +362,12 @@ let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date()
 const serieBook = b => !!(b.seriesId && b.kind !== 'roman' && seriesById(b.seriesId));
 const resumeOf = b => (b.summary || '').trim();   /* chaque tome a son propre résumé */
 function fichManque(b) {
-  const m = []; if (!(b.cover || '').trim() || (b.extra && b.extra.coverKo === b.cover)) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!resumeOf(b)) m.push('résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.kind) m.push('genre'); if (['bd', 'manga', 'comics'].includes(b.kind) && !(b.extra && String(b.extra.subgenre || '').trim())) m.push('sous-genre');
+  const m = []; if (!(b.cover || '').trim() || (b.extra && b.extra.coverKo === b.cover)) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!resumeOf(b)) m.push('résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.kind) m.push('genre'); if (['bd', 'manga', 'comics', 'rg'].includes(b.kind) && !(b.extra && String(b.extra.subgenre || '').trim())) m.push('sous-genre');
   return m;
 }
 /* Boutons « Bedetheque » et « BDfugue » sous le résumé des fiches BD / manga / comics : ouvrent la recherche du livre dans un nouvel onglet (ces sites bloquent la lecture automatique) */
 const liensRecherche = (b, sr) => {
-  if (!['bd', 'comics', 'manga'].includes(b.kind)) return '';
+  if (!['bd', 'comics', 'manga', 'rg'].includes(b.kind)) return '';
   const q = encodeURIComponent((sr ? sr.name : b.title || '').trim());   // nom de la série seul : ajouter le tome fait échouer la recherche
   const bt = (nom, u) => `<a class="ghost" href="${u}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin:6px 6px 6px 0;padding:8px 14px;border:1px solid var(--line, #3a4a63);border-radius:10px;color:inherit;text-decoration:none">🔍 ${nom}</a>`;
   return bt('Chercher sur Bedetheque', 'https://www.bedetheque.com/search/tout?RechTexte=' + q) + bt('Chercher sur BDfugue', 'https://www.bdfugue.com/catalogsearch/result/?q=' + q);
@@ -1240,7 +1240,7 @@ async function fillBook0(b, opts) {
       }
     } catch (e) { if (e.message !== 'limite') throw e; lastLimited = true; }
   }
-  if (opts && opts.bubble && ['bd', 'comics', 'manga'].includes(b.kind)) {   // Bubble (bubblebd.com) via la fonction /api/bubble : statut et nombre de tomes de la série, éditeur / date / pages de l'album
+  if (opts && opts.bubble && ['bd', 'comics', 'manga', 'rg'].includes(b.kind)) {   // Bubble (bubblebd.com) via la fonction /api/bubble : statut et nombre de tomes de la série, éditeur / date / pages de l'album
     try {
       const sr = seriesById(b.seriesId);
       if (sr && sr.name) {
@@ -1275,7 +1275,7 @@ async function fillBook0(b, opts) {
   }
   b.title = mangaTitle(b);
   b.enrichedAt = Date.now(); b.covTried = Date.now();
-  if (!b.seriesId && ['bd', 'comics', 'manga'].includes(b.kind)) {   // un tome trouvé sans série : la série est créée (ou retrouvée) d'après le titre « Nom - Tome 3 », « Nom T03 »…
+  if (!b.seriesId && ['bd', 'comics', 'manga', 'rg'].includes(b.kind)) {   // un tome trouvé sans série : la série est créée (ou retrouvée) d'après le titre « Nom - Tome 3 », « Nom T03 »…
     const m = String(b.title || '').match(/^(.{2,}?)\s*[-–:,#]?\s*(?:t(?:ome)?|vol(?:ume)?\.?|#)\s*0*(\d{1,3})\b/i);
     if (m && m[1].trim().length >= 2 && !/^(le|la|les|un|une|l')$/i.test(m[1].trim())) { const sr2 = getOrCreateSeries(m[1].trim().replace(/[\s\-–:,]+$/, '')); if (sr2) { b.seriesId = sr2.id; if (!b.tome) b.tome = +m[2]; } }
   }

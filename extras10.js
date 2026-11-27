@@ -79,7 +79,7 @@
       else { var y = pd.match(/\d{4}/); if (y) date = y[0]; }
       /* genre : champ Genre/Catégorie, fil d'Ariane de la page, puis adresse ; vide si inconnu (la fiche garde alors son genre) */
       var bc = doc.querySelector('.breadcrumbs, [class*=breadcrumb], nav[aria-label*=Ariane]'), gen = tv(/^Genre$/i) || tl('Genre') || get(/^Genre$/i), gtxt = (gen + ' ' + get(/^Cat[ée]gorie|^Univers|^Rayon/i) + ' ' + (bc ? bc.textContent : '') + ' ' + new URL(url).pathname).toLowerCase();
-      var kind = /manga|webtoon|manhwa|manhua/.test(gtxt) ? 'manga' : /comics?\b|\bcomic\b/.test(gtxt) ? 'comics' : /bande[- ]dessin|\bbd\b|\bbds\b|roman graphique/.test(gtxt) ? 'bd' : '';
+      var kind = /romans?\s+graphiques?/.test(gen.toLowerCase()) ? 'rg' : /manga|webtoon|manhwa|manhua/.test(gtxt) ? 'manga' : /comics?\b|\bcomic\b/.test(gtxt) ? 'comics' : /bande[- ]dessin|\bbd\b|\bbds\b|roman graphique/.test(gtxt) ? 'bd' : '';
       var serie = get(/^S[ée]rie/i), tome = '';
       var tm = title.match(/^(.*?)\s+(?:tome|t\.?)\s*(\d+)(?:\s*[-:–].*)?$/i);
       if (tm) { if (!serie) serie = tm[1]; tome = tm[2]; }
