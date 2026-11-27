@@ -53,7 +53,9 @@
     const nm = S(d.series).trim().toLowerCase();
     /* distance d'édition : « Antartica » ≈ « Antarctica » (faute de frappe) */
     const lev = (a, b) => { const m = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { let p = m[0]; m[0] = i; for (let j = 1; j <= b.length; j++) { const t = m[j]; m[j] = Math.min(m[j] + 1, m[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } } return m[b.length]; };
-    const proche = (a, b) => a && b && (a === b || (Math.min(a.length, b.length) >= 6 && lev(a, b) <= (Math.max(a.length, b.length) >= 10 ? 2 : 1)));
+    /* mots en commun : « All I Need is Kill » ≈ « All you Need is Kill » (au moins 3 mots, 70 % de mots communs) */
+    const motsCommuns = (a, b) => { const A = a.split(' ').filter(Boolean), B = b.split(' ').filter(Boolean); if (Math.min(A.length, B.length) < 3) return false; const n = A.filter(w => B.includes(w)).length; return n / Math.max(A.length, B.length) >= 0.7; };
+    const proche = (a, b) => a && b && (a === b || (Math.min(a.length, b.length) >= 6 && lev(a, b) <= (Math.max(a.length, b.length) >= 10 ? 2 : 1)) || motsCommuns(a, b));
     const nomSimple = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
     const sr = nm ? (state.series.find(s => s.name.trim().toLowerCase() === nm) || state.series.find(s => proche(nomSimple(s.name), nomSimple(nm)))) : null;
     /* Livre déjà présent (même ISBN, ou même titre/auteur/tome) : on complète les champs vides de sa fiche */
