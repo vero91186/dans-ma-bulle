@@ -427,6 +427,7 @@ let groupBy = 'serie'; try { groupBy = localStorage.getItem('ml_group') || 'seri
 let flt = { nofr: false, m_couverture: false, m_auteur: false, m_pages: false, m_resume: false, m_date: false, m_genre: false, m_sousgenre: false, incomplete: false, removed: false, hidden: false, fav: false, nocover: false, nosummary: false, noseries: false, dup: false, oneshot: false, ia: false, nia: false }, filterOpen = false;
 let authorF = '', pubF = '', tagF = '', NAVLIST = [], recent100 = false;
 const topValues = (get, n) => { const c = new Map(); for (const b of state.books) for (const v of get(b)) if (v) c.set(v, (c.get(v) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]).sort((a, b) => a.localeCompare(b, 'fr')); };
+const SOUSGENRES = ['Aventure', 'Aventure jeunesse', 'Biographie', 'Fantastique', 'Fantastique jeunesse', 'Fantasy', 'Historique', 'Horreur', 'Humour', 'Indépendante', 'Josei', 'Polar', 'Romance', 'Science-Fiction', 'Seinen', 'Shojo', 'Shonen', 'Slice of life', 'Sport', 'Super-héros', 'Thriller', 'Western'];
 const FLT = { incomplete: '⚠ Fiches incomplètes', removed: 'Retirés de Calibre', hidden: 'Masqués',  fav: '♥ Favoris', oneshot: '📕 One-shots', nocover: 'Sans couverture', nosummary: 'Sans résumé', nofr: 'Résumé pas en français', noseries: 'Sans série', dup: 'Doublons', ia: '✦ Déjà recherchés', nia: 'Jamais recherchés', cal: '📚 Synchronisés avec Calibre', pend: '⏳ À envoyer à Calibre', nocal: '✎ Pas dans Calibre', bdf: '🅱 Fiches BDfugue', nobdf: '⏳ Pas encore complétées avec BDfugue' };
 const setLayout = l => { layout = l; try { localStorage.setItem('ml_layout', l); } catch (e) {} };
 try { const th = localStorage.getItem('ml_theme') || 'dark'; if (th !== 'auto') document.documentElement.dataset.theme = th; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
@@ -1588,7 +1589,7 @@ function openFiche(id) {
         <label class="valrow"><input type="checkbox" id="f-one" ${isOne(b) ? 'checked' : ''}> <b>📕 One-shot</b> <span class="mut">Volume unique : pas de série ni de tome à classer.</span></label>
         ${row('Titre', inp('title', b.title))}
         ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
-        ${row('Sous-genre', ex('subgenre', 'Fantastique, polar, humour…'))}
+        ${row('Sous-genre', `<select data-f="x.subgenre"><option value="">—</option>${[...new Set(SOUSGENRES.concat(x.subgenre ? [x.subgenre] : []))].map(v => `<option value="${esc(v)}"${v === x.subgenre ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`)}
         ${b.extra && b.extra.bdfugue ? `<div class="mut" style="margin:4px 2px 10px">🅱 Complétée avec BDfugue le ${esc(frDate(b.extra.bdfugue))}${b.extra.bdfInfo ? ' · ' + esc(b.extra.bdfInfo) : ''}</div>` : ''}
         ${row('Format', inp('x.format', x.format || '', 'Broché, poche, ebook…', 'list="dl-format"') + `<datalist id="dl-format">${FORMATS.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}
         ${row('Publication', inp('pubdate', frDate(b.pubdate), 'JJ/MM/AAAA'))}

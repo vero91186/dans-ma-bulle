@@ -87,7 +87,7 @@
       /* sous-genres uniformes : première lettre en majuscule, variantes d'écriture ramenées à une seule (Shojo, Shonen, Science-Fiction…) */
       var nsg = function (w) {
         var l = w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
-        var A = { 'sf': 'Science-Fiction', 'sci-fi': 'Science-Fiction', 'scifi': 'Science-Fiction', 'science fiction': 'Science-Fiction', 'science-fiction': 'Science-Fiction', 'shojo': 'Shojo', 'shoujo': 'Shojo', 'shonen': 'Shonen', 'shounen': 'Shonen', 'seinen': 'Seinen', 'josei': 'Josei', 'polar': 'Polar', 'policier': 'Polar', 'humoristique': 'Humour', 'humour': 'Humour', 'historique': 'Historique', 'fantastique': 'Fantastique', 'fantasy': 'Fantasy' };
+        var A = { 'sf': 'Science-Fiction', 'sci-fi': 'Science-Fiction', 'scifi': 'Science-Fiction', 'science fiction': 'Science-Fiction', 'science-fiction': 'Science-Fiction', 'shojo': 'Shojo', 'shoujo': 'Shojo', 'shonen': 'Shonen', 'shounen': 'Shonen', 'seinen': 'Seinen', 'josei': 'Josei', 'polar': 'Polar', 'super heros': 'Super-héros', 'super-heros': 'Super-héros', 'superheros': 'Super-héros', 'slice of life': 'Slice of life', 'romance': 'Romance', 'sport': 'Sport', 'thriller': 'Thriller', 'western': 'Western', 'horreur': 'Horreur', 'fantasy': 'Fantasy', 'aventure': 'Aventure', 'aventure jeunesse': 'Aventure jeunesse', 'biographie': 'Biographie', 'policier': 'Polar', 'humoristique': 'Humour', 'humour': 'Humour', 'historique': 'Historique', 'fantastique': 'Fantastique', 'fantasy': 'Fantasy' };
         if (A[l]) return A[l];
         return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
       };
