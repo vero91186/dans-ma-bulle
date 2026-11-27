@@ -211,8 +211,6 @@
       return save0.apply(this, arguments);
     };
   }
-  /* Recherche BDfugue : ouverte par script (window.open) pour que l'onglet puisse se refermer tout seul après l'import */
-  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[target^="ml-bdf-"]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); window.open(a.href, a.getAttribute('target')); });
   if (document.readyState === 'complete') recevoir(); else window.addEventListener('load', recevoir);
   window.addEventListener('hashchange', recevoir);
 
