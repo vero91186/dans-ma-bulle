@@ -25,7 +25,8 @@
     const ser = seriesList().filter(x => toks.every(t => x.k.includes(t))).slice(0, 5);
     const aut = authors().filter(x => toks.every(t => x.k.includes(t))).sort((a, b) => b.n - a.n).slice(0, 5);
     const sec = (t, h) => h ? `<div class="gh">${t}</div>${h}` : '';
-    box.innerHTML = sec('Livres', books.slice(0, 6).map(b => `<a href="#" data-b="${b.id}"><span class="gt">${esc(b.title)}</span><span class="mut">${esc((b.authors || '').split(/[,&]/)[0])}</span></a>`).join('')) +
+    const tous = books.length ? `<a href="#" data-all="1" class="gall"><span class="gt">📚 Voir les ${books.length >= 400 ? '400+' : books.length} livres sur une page</span></a>` : '';
+    box.innerHTML = tous + sec('Livres', books.slice(0, 6).map(b => `<a href="#" data-b="${b.id}"><span class="gt">${esc(b.title)}</span><span class="mut">${esc((b.authors || '').split(/[,&]/)[0])}</span></a>`).join('')) +
       sec('Séries', ser.map(x => `<a href="#" data-s="${x.s.id}"><span class="gt">${esc(x.s.name)}</span><span class="mut">${state.books.filter(b => b.seriesId === x.s.id).length} tome(s)</span></a>`).join('')) +
       sec('Auteurs', aut.map(x => `<a href="#" data-a="${esc(x.name)}"><span class="gt">${esc(x.name)}</span><span class="mut">${x.n} livre(s) · <span data-bib="${esc(x.name)}" title="Bibliographie">📚</span></span></a>`).join('')) +
       (books.length > 6 ? `<a href="#" data-all="1"><span class="gt">Voir les ${books.length >= 400 ? '400+' : books.length} livres dans la bibliothèque</span></a>` : '') ||
@@ -43,7 +44,7 @@
   };
   let t; inp.oninput = () => { clearTimeout(t); t = setTimeout(run, 120); };
   inp.onfocus = () => { if (inp.value) run(); };
-  inp.onkeydown = e => { if (e.key === 'Escape') { close(); inp.blur(); } else if (e.key === 'Enter') { const f = box.querySelector('a'); if (f) f.click(); } };
+  inp.onkeydown = e => { if (e.key === 'Escape') { close(); inp.blur(); } else if (e.key === 'Enter') { const f = box.querySelector('a[data-all]') || box.querySelector('a'); if (f) f.click(); } };   /* Entrée : tous les résultats sur une page (Bibliothèque filtrée) */
   document.addEventListener('click', e => { if (!wrap.contains(e.target)) close(); });
   document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); inp.focus(); inp.select(); } });
 })();
