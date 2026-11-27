@@ -1,8 +1,9 @@
 name: Compléter les fiches avec Internet
 
 on:
-  schedule:
-    - cron: '17 6 * * *'   # chaque nuit, après les tâches Claude de 2 h 41 (romans) et 3 h 17 (BD) heure de Paris, pour ne pas écrire en même temps
+  # EN PAUSE (demande du 2026-11-27) : pour reprendre, retirer le # des deux lignes suivantes
+  # schedule:
+  #   - cron: '17 6 * * *'   # chaque nuit, après les tâches Claude de 2 h 41 (romans) et 3 h 17 (BD) heure de Paris, pour ne pas écrire en même temps
   workflow_dispatch:        # lancement manuel possible depuis l'onglet Actions
     inputs:
       delai_jours:
