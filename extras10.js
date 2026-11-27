@@ -50,6 +50,8 @@
     for (let i = 0; i < 40 && !(state.books && state.books.length); i++) await new Promise(r => setTimeout(r, 250));
     await new Promise(r => setTimeout(r, 600));
     const S = x => String(x || '').slice(0, x === d.summary ? 4000 : 400);
+    /* après l'import (et après validation de la fiche), on reste dans la Bibliothèque sur la série du livre, pas sur l'accueil */
+    if (typeof tab !== 'undefined' && tab === 'home') { tab = 'library'; query = String(d.series || d.title || '').slice(0, 120); if (typeof render === 'function') render(); }
     const nm = S(d.series).trim().toLowerCase();
     /* distance d'édition : « Antartica » ≈ « Antarctica » (faute de frappe) */
     const lev = (a, b) => { const m = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { let p = m[0]; m[0] = i; for (let j = 1; j <= b.length; j++) { const t = m[j]; m[j] = Math.min(m[j] + 1, m[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } } return m[b.length]; };
