@@ -21,8 +21,10 @@
         for (var i = 0; i < els.length; i++) {
           var e = els[i]; if (e.children.length) continue;
           var t = T(e.textContent); if (!t || t.length > 25 || !re.test(t)) continue;
-          var par = e.parentElement, v = T((par ? par.textContent : '').replace(t, ''));
-          if (!v || v.length > 80 || /ex-libris|exclusif/i.test(v)) continue;
+          /* la valeur est dans le même bloc que le libellé, ou un cran plus haut si le libellé est seul dans son bloc */
+          var par = e.parentElement, v = '';
+          for (var up = 0; up < 3 && par; up++) { v = T(par.textContent.replace(t, '')); if (v) break; par = par.parentElement; }
+          if (!v || v.length > 80 || /ex-libris|exclusif|parution|pages|format/i.test(v)) continue;
           if (!first) first = v;
           /* la bonne tuile est celle qui a ses voisines Parution / Pages / Format dans le même bloc */
           for (var a = par, k = 0; a && k < 3; a = a.parentElement, k++) { var at = a.textContent; if (at.length < 500 && /Parution/i.test(at) && /Pages/i.test(at) && /Format/i.test(at)) return v; }
