@@ -360,7 +360,7 @@ let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date()
 /* Fiche complète : couverture, auteur, pages, résumé, date de parution et genre renseignés (l'ISBN ne compte pas) */
 /* Manga / BD / comics d'une série : le résumé est celui de la SÉRIE (ml_series.summary), les tomes n'en ont pas */
 const serieBook = b => !!(b.seriesId && b.kind !== 'roman' && seriesById(b.seriesId));
-const resumeOf = b => serieBook(b) ? ((seriesById(b.seriesId).summary || '').trim() || (b.summary || '').trim()) : (b.summary || '').trim();
+const resumeOf = b => (b.summary || '').trim();   /* chaque tome a son propre résumé */
 function fichManque(b) {
   const m = []; if (!(b.cover || '').trim() || (b.extra && b.extra.coverKo === b.cover)) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!resumeOf(b)) m.push(serieBook(b) ? 'résumé de la série' : 'résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.kind) m.push('genre');
   return m;
@@ -1218,7 +1218,7 @@ async function fillBook0(b, opts) {
   let serieRes = null;
   if (b.seriesId && b.kind !== 'roman') {
     try { const sr0 = seriesById(b.seriesId); if (sr0 && sr0.name) { serieRes = (sr0.summary || '').trim() || await wikiSummary(sr0.name); if (serieRes && !(sr0.summary || '').trim()) sr0.summary = serieRes; } } catch (e) {}
-    if (serieRes) b.summary = '';
+    serieRes = '';   /* chaque tome garde son propre résumé (le résumé de la série ne remplace plus celui du tome) */
   }
   if (b.isbn) {
     const r = await lookupISBN(b.isbn);
@@ -1582,7 +1582,7 @@ function openFiche(id) {
     </div>
     <div class="fright">
       <div class="fcard" id="f-sumcard"><div class="fch">📖 RÉSUMÉ</div>
-        ${serieBook(b) ? `<div id="f-sumbox"><div class="mut" style="margin-bottom:4px">Résumé de la série « ${esc(sr.name)} » (le même pour tous les tomes)</div><div style="white-space:pre-wrap">${esc(sr.summary || '') || '<span class="mut">Aucun résumé de série pour l’instant.</span>'}</div><button type="button" class="ghost" id="f-sum-serie" style="margin:6px 0">✎ ${sr.summary ? 'Modifier' : 'Ajouter'} le résumé de la série</button>${liensRecherche(b, sr)}</div></div>` : `<div id="f-sumbox"><textarea data-f="summary" rows="8" style="width:100%;min-height:9em" placeholder="Aucun résumé pour l’instant : clique sur « Chercher un résumé » ou écris-le ici.">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button>${liensRecherche(b, sr)}<div id="sum-res"></div></div></div>`}
+        ${false ? `<div id="f-sumbox"><div class="mut" style="margin-bottom:4px">Résumé de la série « ${esc(sr.name)} » (le même pour tous les tomes)</div><div style="white-space:pre-wrap">${esc(sr.summary || '') || '<span class="mut">Aucun résumé de série pour l’instant.</span>'}</div><button type="button" class="ghost" id="f-sum-serie" style="margin:6px 0">✎ ${sr.summary ? 'Modifier' : 'Ajouter'} le résumé de la série</button>${liensRecherche(b, sr)}</div></div>` : `<div id="f-sumbox"><textarea data-f="summary" rows="8" style="width:100%;min-height:9em" placeholder="Aucun résumé pour l’instant : clique sur « Chercher un résumé » ou écris-le ici.">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button>${liensRecherche(b, sr)}<div id="sum-res"></div></div></div>`}
       <div class="fcard"><div class="fch">ⓘ INFORMATIONS <span class="fa"><button class="ghost" id="f-sync" title="Compléter via l’ISBN ou le titre">⟳</button><button class="ghost" id="f-sum">Résumé ›</button></span></div>
         ${provenance(b)}
         <label class="valrow"><input type="checkbox" id="f-one" ${isOne(b) ? 'checked' : ''}> <b>📕 One-shot</b> <span class="mut">Volume unique : pas de série ni de tome à classer.</span></label>
