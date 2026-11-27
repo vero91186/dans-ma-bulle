@@ -72,13 +72,13 @@
     const tomeDe = x => +x.tome || (typeof guessTome === 'function' ? guessTome(String(x.title || '')) : 0) || 0;
     const baseCand = nomSimple(d.series) || baseDe(cand.title);
     const proprio = x => { const sn = x.seriesId && typeof seriesById === 'function' ? seriesById(x.seriesId) : null; return sn ? nomSimple(sn.name) : baseDe(x.title); };
-    const procheTome = x => cand.tome && tomeDe(x) === cand.tome && (proche(proprio(x), baseCand) || proche(baseDe(x.title), baseCand)) && ([...ak(x.authors)].some(w => ca.has(w)) || inconnu(ak(x.authors)) || inconnu(ca));
+    const procheTome = x => cand.tome && tomeDe(x) === cand.tome && (proche(proprio(x), baseCand) || proche(baseDe(x.title), baseCand));
     const ex = state.books.find(x => cand.isbn && x.isbn && nI(x.isbn) === nI(cand.isbn)) || findDuplicate(cand) || state.books.find(flou) || state.books.find(parSerie) || state.books.find(procheTome);
     if (ex) {
-      const ajout = [], fill = (k, v, nom) => { if (v && !String(ex[k] || '').trim()) { ex[k] = v; ajout.push(nom); } };
+      const ajout = [], fill = (k, v, nom) => { if (v && String(ex[k] || '').trim() !== String(v).trim()) { ex[k] = v; ajout.push(nom); } };   /* BDfugue prime : sa valeur remplace celle de la fiche */
       fill('summary', S(d.summary), 'résumé'); fill('pubdate', S(d.pubdate), 'date de parution'); fill('publisher', S(d.publisher), 'éditeur');
       fill('cover', S(d.cover), 'couverture'); fill('authors', S(d.authors), 'auteur'); fill('isbn', S(d.isbn), 'ISBN'); fill('kind', KINDS[d.kind] ? d.kind : '', 'type');
-      if (!ex.pages && +d.pages) { ex.pages = +d.pages; ajout.push('pages'); }
+      if (+d.pages && ex.pages !== +d.pages) { ex.pages = +d.pages; ajout.push('pages'); }
       /* livre de série : le titre suit la règle « Série T01 » ; corrigé d'après BDfugue s'il est faux (faute de frappe, T1 au lieu de T01…) */
       if (S(d.series).trim() && cand.tome) { const bon = S(d.series).trim() + ' T' + String(cand.tome).padStart(2, '0'); if (ex.title !== bon) { ex.title = bon; ajout.push('titre'); } }
       if (!ex.seriesId && d.series) { const sr2 = getOrCreateSeries(S(d.series)); ex.seriesId = sr2.id; ajout.push('série'); if (!ex.tome && +d.tome) ex.tome = +d.tome; }
@@ -93,7 +93,7 @@
       if (ex.seriesId && typeof seriesById === 'function') { const s3 = seriesById(ex.seriesId); const r3 = String(ex.summary || '').trim(); if (s3 && !String(s3.summary || '').trim() && r3) { s3.summary = r3; ajout.push('résumé de la série'); } }
       if (ajout.length) { save(); if (typeof render === 'function') render(); }
       openFiche(ex.id);
-      toast(ajout.length ? 'Fiche existante complétée : ' + ajout.join(', ') : 'Déjà dans ta bibliothèque : rien à compléter');
+      toast(ajout.length ? 'Fiche existante mise à jour d\'après BDfugue : ' + ajout.join(', ') : 'Déjà dans ta bibliothèque : rien à compléter');
       return;
     }
     editBookDialog({ id: null, title: S(d.title), authors: S(d.authors), publisher: S(d.publisher), isbn: S(d.isbn), pubdate: S(d.pubdate), summary: S(d.summary), cover: S(d.cover), kind: KINDS[d.kind] ? d.kind : 'bd', status: 'toread', seriesId: sr ? sr.id : null, tome: +d.tome || null, pages: +d.pages || null });
