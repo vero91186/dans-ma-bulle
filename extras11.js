@@ -102,6 +102,7 @@
     box.innerHTML = '<h2>Compléter en lot avec BDfugue</h2>'
       + '<p class="mut">BDfugue bloque les robots : c’est ton navigateur qui lit le site. 1. Prépare un lot (copié dans le presse-papiers). 2. Sur bdfugue.com, clique le favori « Lot », colle la liste, Démarrer. 3. Colle le résultat ici et applique. Seules les fiches pas encore complétées avec BDfugue (BD, manga, comics, avec ISBN) sont prises.</p>'
       + '<div class="row"><input id="lot-n" type="number" min="1" max="300" value="30" style="width:80px;flex:0"><button class="primary" id="lot-prep" style="flex:0;white-space:nowrap">1. Préparer le lot</button><button class="ghost" id="lot-copy" style="flex:0;white-space:nowrap">Copier le code du favori Lot</button></div>'
+      + '<textarea id="lot-list" rows="3" readonly placeholder="La liste préparée apparaît ici (à copier si besoin)" style="width:100%;box-sizing:border-box;margin-top:8px"></textarea>'
       + '<textarea id="lot-res" rows="3" placeholder="3. Colle ici le résultat du favori Lot" style="width:100%;box-sizing:border-box;margin-top:8px"></textarea>'
       + '<div class="row"><button class="primary" id="lot-app" style="flex:0;white-space:nowrap">Appliquer le résultat</button></div><div id="lot-st" class="mut" style="margin-top:6px"></div>';
     ref.insertAdjacentElement('afterend', box);
@@ -112,8 +113,9 @@
       const all = candidats(), avec = all.filter(b => /^97[89]\d{10}$/.test(isbn13(b)));
       const lot = avec.slice(0, n).map(b => ({ id: b.id, isbn: isbn13(b) }));
       if (!lot.length) { st('Rien à compléter : toutes les fiches avec ISBN sont déjà passées par BDfugue.'); return; }
-      await clip(JSON.stringify(lot));
-      st(lot.length + ' fiches prêtes et copiées. Il en restera ' + (avec.length - lot.length) + ' à faire' + (all.length - avec.length ? ' (+ ' + (all.length - avec.length) + ' sans ISBN valide, à faire une par une)' : '') + '. Va sur bdfugue.com, clique le favori « Lot » et colle.');
+      const js = JSON.stringify(lot); const ta = document.getElementById('lot-list'); ta.value = js;
+      let copie = false; try { await navigator.clipboard.writeText(js); copie = true; } catch (_) { ta.focus(); ta.select(); }
+      st(lot.length + ' fiches prêtes' + (copie ? ' et copiées' : ' : clique dans la zone, Ctrl+A puis Ctrl+C') + '. Il en restera ' + (avec.length - lot.length) + ' à faire' + (all.length - avec.length ? ' (+ ' + (all.length - avec.length) + ' sans ISBN valide, à faire une par une)' : '') + '. Va sur bdfugue.com, clique le favori « Lot » et colle.');
     };
     document.getElementById('lot-copy').onclick = async () => { if (!window._bdfParseSrc) { toast('Recharge la page puis réessaie'); return; } if (await clip(bmlCode())) toast('Code du favori Lot copié'); };
     document.getElementById('lot-app').onclick = () => {
