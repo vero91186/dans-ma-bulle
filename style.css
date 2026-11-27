@@ -548,3 +548,4 @@ mark{background:#f5c542;color:#1b1f2a;border-radius:3px;padding:0 2px}
 
 .book .rdp{position:absolute;left:0;right:0;height:4px;background:rgba(0,0,0,.35);margin-top:-4px;z-index:2}
 .book .rdp i{display:block;height:100%;background:var(--ac,#e84a6f)}
+.sm.ia{display:none!important}
