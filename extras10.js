@@ -79,6 +79,8 @@
       fill('summary', S(d.summary), 'résumé'); fill('pubdate', S(d.pubdate), 'date de parution'); fill('publisher', S(d.publisher), 'éditeur');
       fill('cover', S(d.cover), 'couverture'); fill('authors', S(d.authors), 'auteur'); fill('isbn', S(d.isbn), 'ISBN'); fill('kind', KINDS[d.kind] ? d.kind : '', 'type');
       if (!ex.pages && +d.pages) { ex.pages = +d.pages; ajout.push('pages'); }
+      /* livre de série : le titre suit la règle « Série T01 » ; corrigé d'après BDfugue s'il est faux (faute de frappe, T1 au lieu de T01…) */
+      if (S(d.series).trim() && cand.tome) { const bon = S(d.series).trim() + ' T' + String(cand.tome).padStart(2, '0'); if (ex.title !== bon) { ex.title = bon; ajout.push('titre'); } }
       if (!ex.seriesId && d.series) { const sr2 = getOrCreateSeries(S(d.series)); ex.seriesId = sr2.id; ajout.push('série'); if (!ex.tome && +d.tome) ex.tome = +d.tome; }
       /* livre de série : la fiche affiche le résumé de la série, pas celui du tome */
       if (ex.seriesId && typeof seriesById === 'function') { const s3 = seriesById(ex.seriesId); const r3 = String(ex.summary || '').trim(); if (s3 && !String(s3.summary || '').trim() && r3) { s3.summary = r3; ajout.push('résumé de la série'); } }
