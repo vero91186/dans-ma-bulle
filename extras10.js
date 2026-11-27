@@ -155,6 +155,11 @@
       if (!ex.seriesId && d.series) { const sr2 = getOrCreateSeries(S(d.series)); ex.seriesId = sr2.id; ajout.push('série'); if (!ex.tome && +d.tome) ex.tome = +d.tome; }
       /* cohérence de la série : si son nom était faux (« Antartica » → « Antarctica »), on le corrige et tous ses tomes suivent (« Série T01 », « T02 »…) */
       const nomBon = S(d.series).trim(), serEx = ex.seriesId && typeof seriesById === 'function' ? seriesById(ex.seriesId) : null;
+      /* BDfugue prime aussi sur la série : si le livre est rangé dans une série au nom différent, il passe dans la série du nom BDfugue (créée si besoin) et son titre suit */
+      if (nomBon && serEx && serEx.name.trim() !== nomBon && !proche(nomSimple(serEx.name), nomSimple(nomBon))) {
+        const s4 = getOrCreateSeries(nomBon); ex.seriesId = s4.id; if (!ex.tome && +d.tome) ex.tome = +d.tome; ajout.push('série « ' + nomBon + ' »');
+        if (cand.tome) ex.title = nomBon + ' T' + String(cand.tome).padStart(2, '0');
+      }
       if (nomBon && serEx && serEx.name.trim() !== nomBon && proche(nomSimple(serEx.name), nomSimple(nomBon)) && !state.series.some(x => x !== serEx && sKey(x.name) === sKey(nomBon))) {
         const ancien = nomSimple(serEx.name); let n = 0; serEx.name = nomBon;
         state.books.forEach(x => { if (x.seriesId === serEx.id && +x.tome > 0 && proche(baseDe(x.title), ancien)) { const t = nomBon + ' T' + String(+x.tome).padStart(2, '0'); if (x.title !== t) { x.title = t; n++; } } });
@@ -173,7 +178,7 @@
       return;
     }
     window._bdfNew = { isbn: S(d.isbn), title: S(d.title), at: Date.now(), info: 'Genre lu : « ' + S(d.genraw) + ' »', plus: Object.fromEntries([['illus', S(d.illus)], ['trad', S(d.trad)], ['price', S(d.price)], ['subgenre', S(d.sub)]].filter(e => e[1])) };   /* la fiche créée sera repérée « BDfugue » à son enregistrement */
-    editBookDialog({ id: null, title: S(d.title), authors: S(d.authors), publisher: S(d.publisher), isbn: S(d.isbn), pubdate: S(d.pubdate), summary: S(d.summary), cover: S(d.cover), kind: KINDS[d.kind] ? d.kind : 'bd', status: 'toread', seriesId: sr ? sr.id : null, tome: +d.tome || null, pages: +d.pages || null });
+    editBookDialog({ id: null, title: S(d.series).trim() && +d.tome ? S(d.series).trim() + ' T' + String(+d.tome).padStart(2, '0') : S(d.title), authors: S(d.authors), publisher: S(d.publisher), isbn: S(d.isbn), pubdate: S(d.pubdate), summary: S(d.summary), cover: S(d.cover), kind: KINDS[d.kind] ? d.kind : 'bd', status: 'toread', seriesId: sr ? sr.id : null, tome: +d.tome || null, pages: +d.pages || null });
     const ser = document.getElementById('f-ser'); if (ser && !ser.value && d.series) ser.value = S(d.series);
     const tm = document.getElementById('f-tome'); if (tm && !tm.value && d.tome) tm.value = d.tome;
     if (typeof toast === 'function') toast('Fiche importée : vérifie puis enregistre');
