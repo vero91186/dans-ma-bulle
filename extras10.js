@@ -82,6 +82,13 @@
       /* livre de série : le titre suit la règle « Série T01 » ; corrigé d'après BDfugue s'il est faux (faute de frappe, T1 au lieu de T01…) */
       if (S(d.series).trim() && cand.tome) { const bon = S(d.series).trim() + ' T' + String(cand.tome).padStart(2, '0'); if (ex.title !== bon) { ex.title = bon; ajout.push('titre'); } }
       if (!ex.seriesId && d.series) { const sr2 = getOrCreateSeries(S(d.series)); ex.seriesId = sr2.id; ajout.push('série'); if (!ex.tome && +d.tome) ex.tome = +d.tome; }
+      /* cohérence de la série : si son nom était faux (« Antartica » → « Antarctica »), on le corrige et tous ses tomes suivent (« Série T01 », « T02 »…) */
+      const nomBon = S(d.series).trim(), serEx = ex.seriesId && typeof seriesById === 'function' ? seriesById(ex.seriesId) : null;
+      if (nomBon && serEx && serEx.name.trim() !== nomBon && proche(nomSimple(serEx.name), nomSimple(nomBon)) && !state.series.some(x => x !== serEx && sKey(x.name) === sKey(nomBon))) {
+        const ancien = nomSimple(serEx.name); let n = 0; serEx.name = nomBon;
+        state.books.forEach(x => { if (x.seriesId === serEx.id && +x.tome > 0 && proche(baseDe(x.title), ancien)) { const t = nomBon + ' T' + String(+x.tome).padStart(2, '0'); if (x.title !== t) { x.title = t; n++; } } });
+        ajout.push('série renommée « ' + nomBon + ' »' + (n ? ' et ' + n + ' titre(s) de tome mis à jour' : ''));
+      }
       /* livre de série : la fiche affiche le résumé de la série, pas celui du tome */
       if (ex.seriesId && typeof seriesById === 'function') { const s3 = seriesById(ex.seriesId); const r3 = String(ex.summary || '').trim(); if (s3 && !String(s3.summary || '').trim() && r3) { s3.summary = r3; ajout.push('résumé de la série'); } }
       if (ajout.length) { save(); if (typeof render === 'function') render(); }
