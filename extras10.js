@@ -118,11 +118,14 @@
   /* ----- Réception dans l'appli ----- */
   const unb64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return JSON.parse(decodeURIComponent(escape(atob(s)))); };
   const recevoir = async () => {
-    const m = /^#import=([\w-]+)$/.exec(location.hash); if (!m) return;
+    const m = /^#import=([\w-]+)(?:&b=([\w-]+))?$/.exec(location.hash); if (!m) return;
+    /* livre d'où est partie la recherche BDfugue (nom de l'onglet, sinon dernier lien cliqué) : l'import met À JOUR cette fiche, il n'en crée pas une autre */
+    let cible = m[2] || ''; if (!cible) { const wn = /^ml-bdf-([\w-]+)$/.exec(window.name || ''); if (wn) cible = wn[1]; }
+    if (!cible) { try { const t = JSON.parse(localStorage.getItem('ml_bdf_target') || 'null'); if (t && t.id && Date.now() - t.t < 3 * 36e5) cible = t.id; } catch (_) {} }
     let d; try { d = unb64(m[1]); } catch (_) { return; }
     /* Onglet BDfugue ouvert depuis la fiche : l'import est transmis à l'onglet d'origine (même site) et cet onglet se ferme, au lieu d'en laisser un de plus */
     try { const o = window.opener; if (o && !o.closed && o.location.origin === location.origin && o !== window) {
-      o.location.hash = m[1] ? '#import=' + m[1] : ''; try { o.focus(); } catch (_) {} window.close();
+      o.location.hash = '#import=' + m[1] + (cible ? '&b=' + cible : ''); try { o.focus(); } catch (_) {} window.close();
       setTimeout(() => { try { document.body.innerHTML = '<p style="padding:24px;font:16px sans-serif">Import transmis à l’onglet de ta bibliothèque : tu peux fermer cet onglet.</p>'; } catch (_) {} }, 400); return; } } catch (_) {}
     history.replaceState(null, '', location.pathname + location.search);
     for (let i = 0; i < 40 && !(state.books && state.books.length); i++) await new Promise(r => setTimeout(r, 250));
@@ -155,7 +158,7 @@
     const baseCand = nomSimple(d.series) || baseDe(cand.title);
     const proprio = x => { const sn = x.seriesId && typeof seriesById === 'function' ? seriesById(x.seriesId) : null; return sn ? nomSimple(sn.name) : baseDe(x.title); };
     const procheTome = x => cand.tome && tomeDe(x) === cand.tome && (proche(proprio(x), baseCand) || proche(baseDe(x.title), baseCand));
-    const ex = state.books.find(x => cand.isbn && x.isbn && nI(x.isbn) === nI(cand.isbn)) || findDuplicate(cand) || state.books.find(flou) || state.books.find(parSerie) || state.books.find(procheTome);
+    const ex = (cible && state.books.find(x => x.id === cible)) || state.books.find(x => cand.isbn && x.isbn && nI(x.isbn) === nI(cand.isbn)) || findDuplicate(cand) || state.books.find(flou) || state.books.find(parSerie) || state.books.find(procheTome);
     if (ex) {
       const ajout = [], fill = (k, v, nom) => { if (v && String(ex[k] || '').trim() !== String(v).trim()) { ex[k] = v; ajout.push(nom); } };   /* BDfugue prime : sa valeur remplace celle de la fiche */
       fill('summary', S(d.summary), 'résumé'); fill('pubdate', S(d.pubdate), 'date de parution'); fill('publisher', S(d.publisher), 'éditeur');
@@ -211,6 +214,7 @@
       return save0.apply(this, arguments);
     };
   }
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[target^="ml-bdf-"]'); if (a) { try { localStorage.setItem('ml_bdf_target', JSON.stringify({ id: a.getAttribute('target').slice(7), t: Date.now() })); } catch (_) {} } }, true);
   if (document.readyState === 'complete') recevoir(); else window.addEventListener('load', recevoir);
   window.addEventListener('hashchange', recevoir);
 
