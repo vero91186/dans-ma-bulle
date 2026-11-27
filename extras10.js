@@ -50,10 +50,18 @@
       var serie = get(/^S[ée]rie/i), tome = '';
       var tm = title.match(/^(.*?)\s+(?:tome|t\.?)\s*(\d+)(?:\s*[-:–].*)?$/i);
       if (tm) { if (!serie) serie = tm[1]; tome = tm[2]; }
+      /* sous-genre (« Fantastique »…) : valeurs du champ Genre / fil d'Ariane, sans le type (BD, manga, comics), le titre ni l'accueil */
+      var sub = [], gparts = get(/^Genre|^Cat[ée]gorie|^Univers|^Rayon/i).split(/[\/,>|;»]+/).concat(bc ? bc.textContent.split(/[>|»\/]+/) : []);
+      gparts.forEach(function (w) {
+        w = T(w); var l = w.toLowerCase();
+        if (!w || w.length > 40 || /^(accueil|home|bd|bds|bande|manga|mangas|comics?|romans?|livres?|nouveaut|toutes?|tous|webtoon)/.test(l) || /bande[- ]dessin|roman graphique/.test(l)) return;
+        if (title && title.toLowerCase().indexOf(l) === 0) return;
+        if (sub.indexOf(w) < 0 && sub.length < 3) sub.push(w);
+      });
       var pages = (get(/^Pages|^Nombre de pages/i).match(/\d+/) || [''])[0];
       var de = document.querySelector('.description,[itemprop=description],#description'), sm = T(dec(meta('og:description'))), se = de ? T(de.textContent) : '';
       if (se.length > sm.length) sm = se;
-      var data = { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: sm, cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, illus: illus, trad: trad, price: price, src: location.href };
+      var data = { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: sm, cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, illus: illus, trad: trad, price: price, sub: sub.join(', '), src: location.href };
       var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       location.href = APP + '#import=' + b64;
     } catch (e) { alert('Import impossible sur cette page : ' + e.message); }
@@ -116,6 +124,7 @@
       if (ex.seriesId && typeof seriesById === 'function') { const s3 = seriesById(ex.seriesId); const r3 = String(ex.summary || '').trim(); if (s3 && !String(s3.summary || '').trim() && r3) { s3.summary = r3; ajout.push('résumé de la série'); } }
       /* le genre d'une série s'applique à tous ses tomes */
       if (KINDS[d.kind] && ex.seriesId) { let nk = 0; state.books.forEach(x => { if (x !== ex && x.seriesId === ex.seriesId && x.kind !== d.kind) { x.kind = d.kind; nk++; } }); if (nk) ajout.push('genre des ' + nk + ' autre(s) tome(s)'); }
+      if (S(d.sub)) { const deja = String(ex.tags || '').split(/[,;|]/).map(t => norm(t)); const neuf = S(d.sub).split(',').map(t => t.trim()).filter(t => t && !deja.includes(norm(t))); if (neuf.length) { ex.tags = [String(ex.tags || '').trim(), ...neuf].filter(Boolean).join(', '); ajout.push('étiquettes (' + neuf.join(', ') + ')'); } }
       const plus = {}; if (S(d.illus)) plus.illus = S(d.illus); if (S(d.trad)) plus.trad = S(d.trad); if (S(d.price)) plus.price = S(d.price);
       Object.entries(plus).forEach(([k, v]) => { if (String((ex.extra || {})[k] || '') !== v) ajout.push({ illus: 'illustrateur', trad: 'traducteur', price: 'prix' }[k]); });
       ex.extra = Object.assign({}, ex.extra, plus, { bdfugue: new Date().toISOString().slice(0, 10) });   /* repère « fiche BDfugue » (filtre de la Bibliothèque) */
@@ -125,7 +134,7 @@
       return;
     }
     window._bdfNew = { isbn: S(d.isbn), title: S(d.title), at: Date.now(), plus: Object.fromEntries([['illus', S(d.illus)], ['trad', S(d.trad)], ['price', S(d.price)]].filter(e => e[1])) };   /* la fiche créée sera repérée « BDfugue » à son enregistrement */
-    editBookDialog({ id: null, title: S(d.title), authors: S(d.authors), publisher: S(d.publisher), isbn: S(d.isbn), pubdate: S(d.pubdate), summary: S(d.summary), cover: S(d.cover), kind: KINDS[d.kind] ? d.kind : 'bd', status: 'toread', seriesId: sr ? sr.id : null, tome: +d.tome || null, pages: +d.pages || null });
+    editBookDialog({ id: null, title: S(d.title), authors: S(d.authors), publisher: S(d.publisher), isbn: S(d.isbn), pubdate: S(d.pubdate), summary: S(d.summary), cover: S(d.cover), tags: S(d.sub), kind: KINDS[d.kind] ? d.kind : 'bd', status: 'toread', seriesId: sr ? sr.id : null, tome: +d.tome || null, pages: +d.pages || null });
     const ser = document.getElementById('f-ser'); if (ser && !ser.value && d.series) ser.value = S(d.series);
     const tm = document.getElementById('f-tome'); if (tm && !tm.value && d.tome) tm.value = d.tome;
     if (typeof toast === 'function') toast('Fiche importée : vérifie puis enregistre');
