@@ -10,6 +10,9 @@ const MAPS = {
   series: [['id', 'id', 't'], ['name', 'name', 't'], ['total', 'total', 'i'], ['found', 'found', 'j'], ['checkedAt', 'checked_at', 'ts'], ['cover', 'cover', 't'], ['pubStatus', 'pub_status', 't'], ['summary', 'summary', 't']],
   sessions: [['id', 'id', 't'], ['bookId', 'book_id', 't'], ['date', 'day', 'd'], ['pages', 'pages', 'i']]
 };
+/* Repère de la dernière synchro (empreinte de chaque fiche) : permet à un appareil qui a des modifications en attente de ne renvoyer QUE les fiches qu'il a vraiment modifiées, sans écraser le reste avec d'anciennes données */
+function hs(str) { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+function mkBase() { const b = {}; for (const t of ['books', 'series', 'sessions']) { const o = {}; synced[t].forEach((str, id) => { o[id] = hs(str); }); b[t] = o; } return b; }
 function toRow(x, tbl) {
   const r = {};
   for (const [k, c, t] of MAPS[tbl]) {
@@ -156,15 +159,26 @@ async function pullAndMerge() {
       if (state.books.length && (state.uid || confirm(`Envoyer les ${state.books.length} livres présents sur cet appareil vers ton compte ?`))) { state.dirty = true; }
       else { state = { books: [], series: [], sessions: [], goal: state.goal }; }
     } else if (state.dirty && state.uid === cloudUser.id) {
-      { const cb = new Set(cloud.books.map(x => x.id)); const gone = new Set(state.books.filter(x => x.calibreId && !cb.has(x.id)).map(x => x.id));   // fiche supprimée du site (synchro Calibre) : on ne la renvoie pas depuis cet appareil
-        if (gone.size) { state.books = state.books.filter(x => !gone.has(x.id)); state.sessions = state.sessions.filter(x => !gone.has(x.bookId)); } }
-      for (const t of ['books', 'series', 'sessions']) { const have = new Set(state[t].map(x => x.id)); cloud[t].forEach(x => { if (!have.has(x.id)) state[t].push(x); }); } // fiches ajoutées entre-temps (synchro Calibre…) : on les garde au lieu de les effacer
+      const base = state.base;
+      for (const t of ['books', 'series', 'sessions']) {
+        if (!base || !base[t]) { state[t] = cloud[t].slice(); continue; }   // pas de repère de synchro : le cloud fait foi (on n'écrase pas tout avec d'anciennes données)
+        const cm = new Map(cloud[t].map(x => [x.id, x])), seen = new Set(), out = [];
+        for (const x of state[t]) {
+          const c = cm.get(x.id);
+          if (c) { seen.add(x.id); out.push(base[t][x.id] === hs(JSON.stringify(toRow(x, t))) ? c : x); }   // inchangée ici : version du cloud ; modifiée ici : elle prime
+          else if (base[t][x.id] === undefined) out.push(x);   // nouvelle fiche créée sur cet appareil
+          /* sinon : supprimée ailleurs (synchro Calibre…) : on ne la renvoie pas */
+        }
+        cloud[t].forEach(c => { if (!seen.has(c.id)) out.push(c); });   // fiches ajoutées entre-temps
+        state[t] = out;
+      }
       synced = { books: snap('books'), series: snap('series'), sessions: snap('sessions') }; // modifications locales non envoyées : elles priment
     } else {
       state.books = cloud.books; state.series = cloud.series; state.sessions = cloud.sessions;
       state.cursor = incr ? { b: incr.b, full: state.cursor.full } : (maxUpd(bs) ? { b: maxUpd(bs), full: Date.now() } : undefined);   // repère du prochain chargement incrémental
       if (st.data && st.data.goal && st.data.goal.year) state.goal = st.data.goal;
       synced = { books: snap('books'), series: snap('series'), sessions: snap('sessions') };
+      state.base = mkBase();
       state.dirty = false;
     }
     syncedGoal = st.data && st.data.goal ? JSON.stringify(st.data.goal) : '';
@@ -214,6 +228,7 @@ async function doPush() {
     for (const t of ['series', 'books', 'sessions']) await pushTable(t);
     const g = JSON.stringify(state.goal);
     if (g !== syncedGoal) { const { error } = await sb.from(T.settings).upsert({ user_id: cloudUser.id, goal: state.goal }, { onConflict: 'user_id' }); if (error) throw error; syncedGoal = g; }
+    state.base = mkBase();
     if (ver === saveVer) { state.dirty = false; writeCache(); }
     setSync(badRows ? `⚠ ${badRows} fiche(s) refusée(s) — ${badMsg}` : '☁ Synchronisé', badRows ? 'err' : 'ok');
   } catch (e) {
