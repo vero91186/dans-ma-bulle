@@ -1589,6 +1589,7 @@ function openFiche(id) {
         ${row('Titre', inp('title', b.title))}
         ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
         ${row('Sous-genre', ex('subgenre', 'Fantastique, polar, humour…'))}
+        ${b.extra && b.extra.bdfugue ? `<div class="mut" style="margin:4px 2px 10px">🅱 Complétée avec BDfugue le ${esc(frDate(b.extra.bdfugue))}${b.extra.bdfInfo ? ' · ' + esc(b.extra.bdfInfo) : ''}</div>` : ''}
         ${row('Format', inp('x.format', x.format || '', 'Broché, poche, ebook…', 'list="dl-format"') + `<datalist id="dl-format">${FORMATS.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}
         ${row('Publication', inp('pubdate', frDate(b.pubdate), 'JJ/MM/AAAA'))}
         ${row('Éditeur', inp('publisher', b.publisher))}
