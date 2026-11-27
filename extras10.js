@@ -51,7 +51,11 @@
     await new Promise(r => setTimeout(r, 600));
     const S = x => String(x || '').slice(0, x === d.summary ? 4000 : 400);
     const nm = S(d.series).trim().toLowerCase();
-    const sr = nm ? state.series.find(s => s.name.trim().toLowerCase() === nm) : null;
+    /* distance d'édition : « Antartica » ≈ « Antarctica » (faute de frappe) */
+    const lev = (a, b) => { const m = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { let p = m[0]; m[0] = i; for (let j = 1; j <= b.length; j++) { const t = m[j]; m[j] = Math.min(m[j] + 1, m[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } } return m[b.length]; };
+    const proche = (a, b) => a && b && (a === b || (Math.min(a.length, b.length) >= 6 && lev(a, b) <= (Math.max(a.length, b.length) >= 10 ? 2 : 1)));
+    const nomSimple = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+    const sr = nm ? (state.series.find(s => s.name.trim().toLowerCase() === nm) || state.series.find(s => proche(nomSimple(s.name), nomSimple(nm)))) : null;
     /* Livre déjà présent (même ISBN, ou même titre/auteur/tome) : on complète les champs vides de sa fiche */
     const cand = { id: null, title: S(d.title), isbn: S(d.isbn), authors: S(d.authors), tome: +d.tome || null };
     const nI = typeof isbnNorm === 'function' ? isbnNorm : x => String(x || '').replace(/\D/g, '');
@@ -63,7 +67,13 @@
     const flou = x => ct && tk(x.title) === ct && (!(+x.tome || 0) || (+x.tome || 0) === (cand.tome || 0)) && ([...ak(x.authors)].some(w => ca.has(w)) || inconnu(ak(x.authors)) || inconnu(ca));
     /* même série + même numéro de tome (ou même titre, auteur absent) : c'est le même livre, même sans ISBN ni auteur commun */
     const parSerie = x => sr && cand.tome && x.seriesId === sr.id && (+x.tome || 0) === cand.tome;
-    const ex = state.books.find(x => cand.isbn && x.isbn && nI(x.isbn) === nI(cand.isbn)) || findDuplicate(cand) || state.books.find(flou) || state.books.find(parSerie);
+    /* même tome + nom de série/titre proche (faute de frappe, T1 / T01) et auteur compatible */
+    const baseDe = t => nomSimple(String(t || '').replace(/[\s,:\-–(]*(?:tome|t\.?|vol(?:ume)?\.?|n[°o]|#)\s*0*\d{1,3}\)?\s*$/i, ''));
+    const tomeDe = x => +x.tome || (typeof guessTome === 'function' ? guessTome(String(x.title || '')) : 0) || 0;
+    const baseCand = nomSimple(d.series) || baseDe(cand.title);
+    const proprio = x => { const sn = x.seriesId && typeof seriesById === 'function' ? seriesById(x.seriesId) : null; return sn ? nomSimple(sn.name) : baseDe(x.title); };
+    const procheTome = x => cand.tome && tomeDe(x) === cand.tome && (proche(proprio(x), baseCand) || proche(baseDe(x.title), baseCand)) && ([...ak(x.authors)].some(w => ca.has(w)) || inconnu(ak(x.authors)) || inconnu(ca));
+    const ex = state.books.find(x => cand.isbn && x.isbn && nI(x.isbn) === nI(cand.isbn)) || findDuplicate(cand) || state.books.find(flou) || state.books.find(parSerie) || state.books.find(procheTome);
     if (ex) {
       const ajout = [], fill = (k, v, nom) => { if (v && !String(ex[k] || '').trim()) { ex[k] = v; ajout.push(nom); } };
       fill('summary', S(d.summary), 'résumé'); fill('pubdate', S(d.pubdate), 'date de parution'); fill('publisher', S(d.publisher), 'éditeur');
