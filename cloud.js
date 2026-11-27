@@ -156,6 +156,8 @@ async function pullAndMerge() {
       if (state.books.length && (state.uid || confirm(`Envoyer les ${state.books.length} livres présents sur cet appareil vers ton compte ?`))) { state.dirty = true; }
       else { state = { books: [], series: [], sessions: [], goal: state.goal }; }
     } else if (state.dirty && state.uid === cloudUser.id) {
+      { const cb = new Set(cloud.books.map(x => x.id)); const gone = new Set(state.books.filter(x => x.calibreId && !cb.has(x.id)).map(x => x.id));   // fiche supprimée du site (synchro Calibre) : on ne la renvoie pas depuis cet appareil
+        if (gone.size) { state.books = state.books.filter(x => !gone.has(x.id)); state.sessions = state.sessions.filter(x => !gone.has(x.bookId)); } }
       for (const t of ['books', 'series', 'sessions']) { const have = new Set(state[t].map(x => x.id)); cloud[t].forEach(x => { if (!have.has(x.id)) state[t].push(x); }); } // fiches ajoutées entre-temps (synchro Calibre…) : on les garde au lieu de les effacer
       synced = { books: snap('books'), series: snap('series'), sessions: snap('sessions') }; // modifications locales non envoyées : elles priment
     } else {
