@@ -57,13 +57,13 @@
       if (d && mm) date = d[3] + '-' + ('0' + mm).slice(-2) + '-' + ('0' + d[1]).slice(-2);
       else { var y = pd.match(/\d{4}/); if (y) date = y[0]; }
       /* genre : champ Genre/Catégorie, fil d'Ariane de la page, puis adresse ; vide si inconnu (la fiche garde alors son genre) */
-      var bc = document.querySelector('.breadcrumbs, [class*=breadcrumb], nav[aria-label*=Ariane]'), gen = get(/^Genre|^Cat[ée]gorie|^Univers|^Rayon/i) || tv(/^Genre$/i), gtxt = (gen + ' ' + (bc ? bc.textContent : '') + ' ' + location.pathname).toLowerCase();
+      var bc = document.querySelector('.breadcrumbs, [class*=breadcrumb], nav[aria-label*=Ariane]'), gen = tv(/^Genre$/i) || get(/^Genre$/i), gtxt = (gen + ' ' + get(/^Cat[ée]gorie|^Univers|^Rayon/i) + ' ' + (bc ? bc.textContent : '') + ' ' + location.pathname).toLowerCase();
       var kind = /manga|webtoon|manhwa|manhua/.test(gtxt) ? 'manga' : /comics?\b|\bcomic\b/.test(gtxt) ? 'comics' : /bande[- ]dessin|\bbd\b|\bbds\b|roman graphique/.test(gtxt) ? 'bd' : '';
       var serie = get(/^S[ée]rie/i), tome = '';
       var tm = title.match(/^(.*?)\s+(?:tome|t\.?)\s*(\d+)(?:\s*[-:–].*)?$/i);
       if (tm) { if (!serie) serie = tm[1]; tome = tm[2]; }
       /* sous-genre (« Fantastique »…) : valeurs du champ Genre / fil d'Ariane, sans le type (BD, manga, comics), le titre ni l'accueil */
-      var sub = [], gparts = gen.split(/[\/,>|;»]+/).concat(bc ? bc.textContent.split(/[>|»\/]+/) : []);
+      var sub = [], gparts = gen.split(/[\/,>|;»]+/);   /* uniquement la tuile « Genre » (le fil d'Ariane contient des libellés promo : « Ex-Libris exclusifs… ») */
       gparts.forEach(function (w) {
         w = T(w.replace(/\b(bds?|mangas?|comics?|webtoons?|bandes?[- ]dessin[ée]es?|romans? graphiques?)\b/gi, ' ')); var l = w.toLowerCase();
         if (!w || w.length > 40 || /^(accueil|home|bd|bds|bande|manga|mangas|comics?|romans?|livres?|nouveaut|toutes?|tous|webtoon)/.test(l) || /bande[- ]dessin|roman graphique/.test(l)) return;
