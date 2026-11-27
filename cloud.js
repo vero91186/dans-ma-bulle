@@ -141,6 +141,7 @@ document.addEventListener('visibilitychange', async () => {
   await pullAndMerge(); if (!state.dirty && window.render) render();
 });
 async function pullAndMerge() {
+  if (lectureSeule()) state.dirty = false;   // lecture seule : le cloud fait toujours foi
   lastPull = Date.now(); setSync('Chargement…', 'wait');
   try {
     window.PS_COL = !(await sb.from(T.series).select('pub_status').limit(1)).error;
@@ -195,8 +196,12 @@ async function pullAndMerge() {
 
 /* ---------- Envoi des modifications ---------- */
 let badMsg = '', pushing = false, pushAgain = false, pushT;
+/* Appareil en lecture seule : il affiche la base mais n'y écrit jamais (seul l'appareil de référence modifie) */
+const lectureSeule = () => { try { return localStorage.getItem('ml_readonly') === '1'; } catch (e) { return false; } };
+window.lectureSeule = lectureSeule;
 window.cloudPush = function () {
   if (!sb || !cloudUser) return;
+  if (lectureSeule()) { state.dirty = false; setSync('👁 Lecture seule', 'ok'); return; }
   clearTimeout(pushT); setSync('Modifications en attente…', 'wait'); pushT = setTimeout(doPush, 1200);
 };
 async function pushTable(tbl) {
@@ -221,6 +226,7 @@ async function pushTable(tbl) {
 }
 async function doPush() {
   if (!sb || !cloudUser) return;
+  if (lectureSeule()) { state.dirty = false; return; }
   if (pushing) { pushAgain = true; return; }
   pushing = true; badRows = 0; badMsg = ''; const ver = saveVer;
   try {

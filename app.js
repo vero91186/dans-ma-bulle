@@ -841,6 +841,8 @@ function vSettings() {
   <h2>Clé Google Books</h2><p class="mut">Colle ici ta clé API : elle sert à toutes les recherches du site (ISBN, couverture, résumé, nouveautés). Elle reste sur cet appareil.</p>
   <div class="row"><input id="gbk" placeholder="AIza…" autocomplete="off"><button class="ghost" id="gbk-t">Tester</button></div><div id="gbk-r" class="mut" style="margin-top:6px"></div>
   ${accountHTML()}
+  <h2>Appareil de référence</h2><p class="mut">Seul l’appareil de référence (ton PC) modifie la base. Coche « lecture seule » sur le téléphone et la tablette : ils affichent tes livres mais ne peuvent plus rien écraser.</p>
+  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ro" style="width:auto;flex:0"> Cet appareil est en lecture seule</label>
   <h2>Données</h2><p class="mut">${cloudOn && cloudUser ? 'Synchronisées avec ton compte. L’export JSON reste utile comme sauvegarde.' : 'Tout est stocké sur cet appareil. Exporte régulièrement une sauvegarde.'}</p>
   <div class="row"><button class="ghost" id="ex">Exporter (JSON)</button><button class="ghost" id="im">Importer</button></div>
   <div class="row"><button class="ghost" id="snap">Restaurer une copie automatique</button></div><p class="mut">Une copie interne est gardée chaque jour (7 derniers jours). Elle protège d’une fausse manip, mais pas d’un effacement des données du navigateur : fais aussi un export JSON de temps en temps.</p>
@@ -852,6 +854,7 @@ function vSettings() {
   bindAccount();
   try { $('#gbk').value = localStorage.getItem('ml_gbkey') || (state.goal && state.goal.gbkey) || ''; } catch (e) {}
   $('#gbk').onchange = e => { try { localStorage.setItem('ml_gbkey', e.target.value.trim()); } catch (_) {} state.goal = Object.assign({}, state.goal, { gbkey: e.target.value.trim() }); save(); gbDownUntil = 0; toast(e.target.value.trim() ? 'Clé enregistrée' : 'Clé retirée'); };
+  { const ro = $('#ro'); if (ro) { ro.checked = !!(window.lectureSeule && window.lectureSeule()); ro.onchange = () => { try { localStorage.setItem('ml_readonly', ro.checked ? '1' : '0'); } catch (e) {} toast(ro.checked ? 'Cet appareil est maintenant en lecture seule' : 'Cet appareil peut de nouveau modifier la base'); if (!ro.checked) save(); }; } }
   $('#gbk-t').onclick = async () => {
     const out = $('#gbk-r'), k = $('#gbk').value.trim(); if (!k) { out.textContent = 'Colle d’abord ta clé.'; return; }
     try { localStorage.setItem('ml_gbkey', k); } catch (_) {} state.goal = Object.assign({}, state.goal, { gbkey: k }); save(); gbDownUntil = 0; out.textContent = 'Test…';
