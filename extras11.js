@@ -18,7 +18,7 @@
       var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
       var lire = async function (u) {
         var r = await fetch(u, { credentials: 'include' }), t = await r.text();
-        if (r.status === 403 || r.status === 429 || r.status === 503 || /Un instant|Just a moment|challenge-platform/i.test(t.slice(0, 4000)) && !/<h1/i.test(t)) throw new Error('bloque');
+        if (r.status === 403 || r.status === 429 || r.status === 503 || /Un instant|Just a moment|challenge-platform/i.test(t.slice(0, 4000)) && !/<h1/i.test(t)) throw new Error('bloque ' + r.status + ' ' + u.slice(0, 40));
         var doc = new DOMParser().parseFromString(t, 'text/html');
         doc.querySelectorAll('script,style,noscript').forEach(function (e) { e.remove(); });
         doc.querySelectorAll('*').forEach(function (e) { e.appendChild(doc.createTextNode('\n')); });
@@ -45,7 +45,8 @@
               }
             }
           } catch (e) {
-            if (e.message === 'bloque') { msg = ' — BDfugue demande une vérification : recharge bdfugue.com normalement, puis relance.'; break; }
+            if (/^bloque/.test(e.message)) { msg = ' — BDfugue refuse la lecture automatique (' + e.message + '). Recharge bdfugue.com normalement, puis relance.'; break; }
+            msg = ' — erreur : ' + e.message; break;
           }
           if (found) { ok++; out.push({ id: it.id, d: found }); } else { ko++; out.push({ id: it.id, d: null }); }
           $('bdlp').textContent = (i + 1) + ' / ' + items.length + ' · trouvés ' + ok + ' · introuvables ' + ko;
