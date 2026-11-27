@@ -1203,7 +1203,14 @@ function mangaTitle(b) {
   return nom + ' T' + String(b.tome).padStart(2, '0');
 }
 /* ---------- Compléter à la carte : un livre, une série, une sélection ---------- */
+/* Fiche complétée avec BDfugue : BDfugue fait foi, la recherche ⟳ ne remplace plus l'auteur, le titre, le genre, l'éditeur ni la date */
 async function fillBook(b, opts) {
+  const prot = b.extra && b.extra.bdfugue ? { authors: b.authors, title: b.title, kind: b.kind, publisher: b.publisher, pubdate: b.pubdate } : null;
+  const r = await fillBook0(b, opts);
+  if (prot) Object.keys(prot).forEach(k => { if (prot[k]) b[k] = prot[k]; });
+  return r;
+}
+async function fillBook0(b, opts) {
   if (/anilist\.co/.test(b.cover || '')) b.cover = '';   // image de série (souvent le tome 1) : on cherche la vraie couverture de ce tome
   const snap = () => JSON.stringify([b.cover, b.authors, b.pages, b.publisher, b.pubdate, b.summary, b.kind, b.title, b.seriesId, b.tome]), before = snap(); let cats = '';
   if (b.seriesId && autInc(b.authors)) { const t1 = state.books.find(x => x.seriesId === b.seriesId && x.tome === 1 && x.id !== b.id && !autInc(x.authors)); if (t1) b.authors = t1.authors; }   // série : même auteur que le tome 1 quand il est renseigné
