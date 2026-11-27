@@ -180,6 +180,7 @@
       if (KINDS[d.kind] && ex.seriesId) { let nk = 0; state.books.forEach(x => { if (x !== ex && x.seriesId === ex.seriesId && x.kind !== d.kind) { x.kind = d.kind; nk++; } }); if (nk) ajout.push('genre des ' + nk + ' autre(s) tome(s)'); }
       const plus = {}; if (S(d.illus)) plus.illus = S(d.illus); if (S(d.trad)) plus.trad = S(d.trad); if (S(d.price)) plus.price = S(d.price); if (S(d.sub)) plus.subgenre = S(d.sub);
       Object.entries(plus).forEach(([k, v]) => { if (String((ex.extra || {})[k] || '') !== v) ajout.push({ illus: 'illustrateur', trad: 'traducteur', price: 'prix', subgenre: 'sous-genre' }[k]); });
+      if (plus.subgenre && ex.seriesId) state.books.forEach(x => { if (x !== ex && x.seriesId === ex.seriesId) x.extra = Object.assign({}, x.extra, { subgenre: plus.subgenre }); });   /* le sous-genre s'applique à toute la série */
       ex.extra = Object.assign({}, ex.extra, plus, { bdfugue: new Date().toISOString().slice(0, 10), bdfInfo: 'Genre lu : « ' + S(d.genraw) + ' »' });   /* repère « fiche BDfugue » (filtre de la Bibliothèque) */
       if (typeof save === 'function') { save(); if (typeof render === 'function') render(); }
       openFiche(ex.id);

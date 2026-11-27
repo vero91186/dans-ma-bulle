@@ -1635,6 +1635,10 @@ function openFiche(id) {
       const autres = state.books.filter(x => x.id !== b.id && x.seriesId === b.seriesId && x.kind !== v);
       if (autres.length) { autres.forEach(x => { x.kind = v; }); toast(`Genre « ${KINDS[v] || v} » appliqué aux ${autres.length} autre(s) tome(s) de la série`); }
     }
+    if (k === 'x.subgenre' && b.seriesId) {   // le sous-genre s'applique à toute la série
+      const autres = state.books.filter(x => x.id !== b.id && x.seriesId === b.seriesId && (x.extra && x.extra.subgenre || '') !== v);
+      if (autres.length) { autres.forEach(x => { x.extra = Object.assign({}, x.extra); if (v) x.extra.subgenre = v; else delete x.extra.subgenre; }); toast(`Sous-genre appliqué aux ${autres.length} autre(s) tome(s) de la série`); }
+    }
     if (k === 'authors' && v && b.seriesId && !autInc(v)) {   // l'auteur d'une série s'applique aux tomes sans auteur
       const autres = state.books.filter(x => x.id !== b.id && x.seriesId === b.seriesId && autInc(x.authors));
       if (autres.length) { autres.forEach(x => { x.authors = v; }); toast(`Auteur « ${v} » appliqué aux ${autres.length} autre(s) tome(s) de la série`); }
