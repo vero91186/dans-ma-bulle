@@ -17,14 +17,17 @@
       var get = function (re) { for (var k in L) if (re.test(k)) return L[k]; return ''; };
       /* « tuiles » de la fiche (Parution / Pages / Format / Genre) : un libellé suivi de sa valeur dans le même bloc */
       var tv = function (re) {
-        var els = document.querySelectorAll('div,span,p,dt,th,strong,b,label,h2,h3,h4');
+        var els = document.querySelectorAll('div,span,p,dt,th,strong,b,label,h2,h3,h4'), first = '';
         for (var i = 0; i < els.length; i++) {
           var e = els[i]; if (e.children.length) continue;
           var t = T(e.textContent); if (!t || t.length > 25 || !re.test(t)) continue;
           var par = e.parentElement, v = T((par ? par.textContent : '').replace(t, ''));
-          if (v && v.length < 80) return v;
+          if (!v || v.length > 80 || /ex-libris|exclusif/i.test(v)) continue;
+          if (!first) first = v;
+          /* la bonne tuile est celle qui a ses voisines Parution / Pages / Format dans le même bloc */
+          for (var a = par, k = 0; a && k < 3; a = a.parentElement, k++) { var at = a.textContent; if (at.length < 500 && /Parution/i.test(at) && /Pages/i.test(at) && /Format/i.test(at)) return v; }
         }
-        return '';
+        return first;
       };
       var h1 = document.querySelector('h1');
       var title = T(h1 ? h1.textContent : dec(meta('og:title')));
@@ -73,7 +76,7 @@
       var pages = ((get(/^Pages|^Nombre de pages/i) || tv(/^Pages$/i)).match(/\d+/) || [''])[0];
       var de = document.querySelector('.description,[itemprop=description],#description'), sm = T(dec(meta('og:description'))), se = de ? T(de.textContent) : '';
       if (se.length > sm.length) sm = se;
-      var data = { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: sm, cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, illus: illus, trad: trad, price: price, sub: sub.join(', '), src: location.href };
+      var data = { title: serie && tome ? serie + ' T' + tome : title, authors: auth, publisher: get(/^[ÉE]diteur/i), isbn: isbn, pubdate: date, summary: sm, cover: meta('og:image'), kind: kind, series: serie, tome: tome, pages: pages, illus: illus, trad: trad, price: price, sub: sub.join(', '), genraw: gen, src: location.href };
       var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       location.href = APP + '#import=' + b64;
     } catch (e) { alert('Import impossible sur cette page : ' + e.message); }
@@ -141,7 +144,7 @@
       ex.extra = Object.assign({}, ex.extra, plus, { bdfugue: new Date().toISOString().slice(0, 10) });   /* repère « fiche BDfugue » (filtre de la Bibliothèque) */
       if (typeof save === 'function') { save(); if (typeof render === 'function') render(); }
       openFiche(ex.id);
-      toast(ajout.length ? 'Fiche existante mise à jour d\'après BDfugue : ' + ajout.join(', ') : 'Déjà dans ta bibliothèque : rien à compléter');
+      toast((ajout.length ? 'Fiche existante mise à jour d\'après BDfugue : ' + ajout.join(', ') : 'Déjà dans ta bibliothèque : rien à compléter') + (S(d.sub) ? '' : ' — sous-genre non trouvé sur la page (Genre lu : « ' + S(d.genraw) + ' »)'), 9000);
       return;
     }
     window._bdfNew = { isbn: S(d.isbn), title: S(d.title), at: Date.now(), plus: Object.fromEntries([['illus', S(d.illus)], ['trad', S(d.trad)], ['price', S(d.price)], ['subgenre', S(d.sub)]].filter(e => e[1])) };   /* la fiche créée sera repérée « BDfugue » à son enregistrement */
