@@ -3,9 +3,12 @@
 /* ---------- Recherche globale ---------- */
 (function () {
   const hdr = document.querySelector('header'), wrap = document.createElement('div');
-  wrap.id = 'gs-wrap'; wrap.innerHTML = '<input id="gs" type="search" placeholder="Rechercher… ( / )" autocomplete="off" aria-label="Recherche globale"><div id="gsr" hidden></div>';
+  wrap.id = 'gs-wrap'; wrap.innerHTML = '<input id="gs" type="search" placeholder="Rechercher… ( / )" autocomplete="off" aria-label="Recherche globale"><button type="button" id="gsx" title="Effacer la recherche" aria-label="Effacer la recherche" hidden>✕</button><div id="gsr" hidden></div>';
   hdr.insertBefore(wrap, document.getElementById('sync'));
-  const inp = wrap.querySelector('#gs'), box = wrap.querySelector('#gsr');
+  const inp = wrap.querySelector('#gs'), box = wrap.querySelector('#gsr'), gsx = wrap.querySelector('#gsx');
+  const majX = () => { gsx.hidden = !inp.value; };   /* ✕ visible seulement s'il y a du texte */
+  inp.addEventListener('input', majX); inp.addEventListener('change', majX);
+  gsx.onclick = () => { inp.value = ''; majX(); box.hidden = true; inp.focus(); };
   let authCache = null, authN = -1, sCache = null, sN = -1;
   const authors = () => {
     if (authCache && authN === state.books.length) return authCache;
