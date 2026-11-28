@@ -738,7 +738,7 @@ if MODE_VC in ('apercu', 'ecrire'):
         t = (b.get('title') or '').strip()
         if t and t != c['title']: d['title'] = t
         a = liste_auteurs(b.get('authors')) if not auteur_inconnu(b.get('authors')) else ''
-        if a and a != liste_auteurs(c['authors']): d['authors'] = a
+        if a and [norm(x) for x in a] != [norm(x) for x in liste_auteurs(c['authors'])]: d['authors'] = a   # comparaison sans casse ni accents : Calibre garde « FUKAMI » quand on lui écrit « Fukami », ce qui bouclait à chaque synchro
         sn = noms_s.get(b.get('series_id'))
         if sn:
             if sn != (c['series'] or ''): d['series'] = sn
@@ -752,7 +752,7 @@ if MODE_VC in ('apercu', 'ecrire'):
         elif len(base) != len(c['tl']):
             d['tags'] = base
         cv = (b.get('cover') or '').strip()
-        if cv and (b.get('extra') or {}).get('calcov') != cv and ((b.get('extra') or {}).get('src') or {}).get('cover') != 'Calibre': d['cover'] = cv
+        if cv and (b.get('extra') or {}).get('calcov') != cv and (b.get('extra') or {}).get('calcov_echec') != cv and ((b.get('extra') or {}).get('src') or {}).get('cover') != 'Calibre': d['cover'] = cv
         if d: chg.append((c, b, d))
     cap = int(cfg.get('max_ecritures_calibre', 300) or 300)
     nb_titre = sum(1 for _, _, d in chg if 'title' in d)
@@ -783,7 +783,7 @@ if MODE_VC in ('apercu', 'ecrire'):
             print('Sauvegarde de metadata.db :', sauv)
             from calibre.library import db as _caldb
             ldb = _caldb(os.path.dirname(src)); api = ldb.new_api
-            faits, echecs, covers_ok = 0, 0, {}
+            faits, echecs, covers_ok, covers_ko = 0, 0, {}, {}
             try:
                 for c, b, d in chg[:cap]:
                     try:
@@ -800,7 +800,10 @@ if MODE_VC in ('apercu', 'ecrire'):
                                 data = urllib.request.urlopen(rq, timeout=30).read()
                                 if len(data) > 2000 and data[:3] in (b'\xff\xd8\xff', b'\x89PN', b'GIF', b'RIF'):
                                     api.set_cover({i: data}); covers_ok[b['id']] = (d['cover'], b.get('extra'))
-                            except Exception as e: print('  couverture non écrite pour #%s : %s' % (i, str(e)[:80]))
+                                else:
+                                    print('  couverture non écrite pour #%s : le lien ne donne pas une image' % i); covers_ko[b['id']] = (d['cover'], b.get('extra'))
+                            except Exception as e:
+                                print('  couverture non écrite pour #%s : %s' % (i, str(e)[:80])); covers_ko[b['id']] = (d['cover'], b.get('extra'))
                         faits += 1; ok_ids.add(b['id'])
                     except Exception as e:
                         echecs += 1; print('  échec #%s : %s' % (c['cid'], str(e)[:120]))
@@ -809,6 +812,8 @@ if MODE_VC in ('apercu', 'ecrire'):
                 except Exception: pass
             if covers_ok:   # mémorise la couverture déjà envoyée à Calibre, pour ne pas la renvoyer à chaque synchro
                 envoyer('ml_books', [{'id': k, 'extra': dict(ex or {}, calcov=u)} for k, (u, ex) in covers_ok.items()], upsert=True)
+            if covers_ko:   # lien de couverture inutilisable : on le note pour ne pas le retenter à chaque synchro
+                envoyer('ml_books', [{'id': k, 'extra': dict(ex or {}, calcov_echec=u)} for k, (u, ex) in covers_ko.items()], upsert=True)
             print('Vers Calibre : %d livre(s) écrit(s), %d échec(s)%s. Rouvre Calibre pour les voir.' % (faits, echecs, ' ; il en reste %d (relance)' % (len(chg) - cap) if len(chg) > cap else ''))
             stats['vers_calibre_ecrits'] = faits
             stats['vers_calibre_reste'] = len(attente) - len(ok_ids); stats['vers_calibre_ids'] = [x for x in attente if x not in ok_ids][:1500]
