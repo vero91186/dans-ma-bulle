@@ -384,24 +384,26 @@ function keepBook(group, keepId) {
     o.extra = Object.assign({}, o.extra || {}, { hidden: true });
   }
 }
+/* Doublons probables DANS CALIBRE : au moins deux livres Calibre différents (calibreId distincts) qui ressemblent à un même livre.
+   Le site ne supprime rien : il indique quoi supprimer dans Calibre (la suppression se répercute ensuite sur le site à la synchro). */
+function calibreDupGroups() {
+  return dupGroups().map(g => g.filter(b => b.calibreId)).filter(g => new Set(g.map(b => b.calibreId)).size > 1);
+}
 function vDups() {
-  const groups = dupGroups();
-  view.innerHTML = `<div class="row"><h2 style="flex:3">Doublons (${groups.length})</h2><button class="ghost" id="dp-back" style="flex:0;white-space:nowrap">← Retour</button></div>
-    <p class="mut">Compare les fiches et garde la bonne : les autres sont <b>masquées</b> (jamais supprimées, filtre « Masqués » pour les retrouver) et ce qui manquait à la fiche gardée (couverture, résumé, lecture…) y est repris. Calibre n’est pas touché.</p>
-    ${groups.length ? `<div class="row"><button class="ghost" id="dp-auto">Garder automatiquement la fiche conseillée pour les ${groups.length} groupes</button></div>` : '<p>Aucun doublon 🎉</p>'}
+  const groups = calibreDupGroups();
+  view.innerHTML = `<div class="row"><h2 style="flex:3">Doublons probables dans Calibre (${groups.length})</h2><button class="ghost" id="dp-back" style="flex:0;white-space:nowrap">← Retour</button></div>
+    <p class="mut">Ces livres existent plusieurs fois dans Calibre (même ISBN, même titre et auteur, ou même tome de la même série). Pour chaque groupe, la fiche <b>conseillée</b> est la plus complète : supprime les autres <b>directement dans Calibre</b> (repère-les avec leur n° Calibre). À la synchro suivante, elles disparaissent aussi du site. Rien n’est modifié ici.</p>
+    ${groups.length ? '' : '<p>Aucun doublon probable dans Calibre 🎉</p>'}
     ${groups.slice(0, dupLim).map((g, gi) => `<div class="card dpg"><div class="mut">${esc(seriesById(g[0].seriesId)?.name || g[0].title)}${g[0].tome ? ' · T' + g[0].tome : ''}</div>
       <div class="dprow">${g.map((b, j) => `<div class="dpc ${j === 0 ? 'rec' : ''}"><div class="dpcv" style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}"></div>
-        <div class="dpt"><b>${esc(b.title)}</b>${j === 0 ? ' <span class="chip soon">conseillée</span>' : ''}</div>
+        <div class="dpt"><b>${esc(b.title)}</b> ${j === 0 ? '<span class="chip soon">à garder</span>' : '<span class="chip">à supprimer dans Calibre</span>'}</div>
         <div class="mut">${esc(authorsText(b))}</div>
         <div class="mut">${[b.tome ? 'T' + b.tome : '', b.publisher, b.pubdate && b.pubdate.slice(0, 4), b.isbn].filter(Boolean).map(esc).join(' · ')}</div>
-        <div class="mut">${b.calibreId ? '📚 Calibre' : '✎ Site'} · ${STATUS[b.status] || ''}${b.fav ? ' · ♥' : ''}${b.tags ? ' · ' + esc(b.tags.split(',').slice(-3).join(',')) : ''}</div>
-        <button class="primary" data-keep="${gi}:${b.id}">Garder celle-ci</button></div>`).join('')}</div>
-      <button class="ghost" data-both="${gi}" style="margin-top:8px">Ce ne sont pas des doublons (garder les deux)</button></div>`).join('')}
+        <div class="mut">📚 <b>n° Calibre ${esc(String(b.calibreId))}</b> · ${STATUS[b.status] || ''}${b.fav ? ' · ♥' : ''}</div></div>`).join('')}</div>
+      <button class="ghost" data-both="${gi}" style="margin-top:8px">Ce ne sont pas des doublons (ne plus les signaler)</button></div>`).join('')}
     ${groups.length > dupLim ? `<button class="ghost" id="dp-more" style="width:100%;margin:10px 0">Afficher plus (${groups.length - dupLim})</button>` : ''}`;
   $('#dp-back').onclick = () => { tab = 'library'; render(); };
   if ($('#dp-more')) $('#dp-more').onclick = () => { dupLim += 25; vDups(); };
-  if ($('#dp-auto')) $('#dp-auto').onclick = () => { if (!confirm(`Garder la fiche conseillée et masquer les autres pour ${groups.length} groupes ?`)) return; undoBegin(groups.flat()); groups.forEach(g => keepBook(g, g[0].id)); undoEnd(`${groups.length} groupes de doublons traités`); save(); toast('Doublons traités'); vDups(); };
-  view.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => { const [gi, id] = b.dataset.keep.split(':'); undoBegin(groups[+gi]); keepBook(groups[+gi], id); undoEnd('Doublon masqué'); save(); toast('Fiche gardée, doublon masqué'); vDups(); });
   view.querySelectorAll('[data-both]').forEach(b => b.onclick = () => { undoBegin(groups[+b.dataset.both]); groups[+b.dataset.both].forEach(x => x.extra = Object.assign({}, x.extra || {}, { nodup: true })); undoEnd('Pas des doublons'); save(); toast('Noté : ce ne sont pas des doublons'); vDups(); });
 }
 
