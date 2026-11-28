@@ -29,9 +29,9 @@ $etat = Join-Path $dir 'sync_veille.txt'
 $ancien = ''
 if (Test-Path -LiteralPath $etat) { $ancien = (Get-Content -LiteralPath $etat -Raw).Trim() }
 if ($empreinte -eq $ancien) { exit 0 }
-# Au plus une synchro automatique toutes les 60 minutes (chaque synchro relit la bibliotheque en ligne : quota Supabase) (evite les rafales : chaque synchro relit toute la bibliotheque en ligne)
+# Au plus une synchro automatique toutes les 15 minutes (chaque synchro relit la bibliotheque en ligne : quota Supabase) (evite les rafales : chaque synchro relit toute la bibliotheque en ligne)
 $dernier = Join-Path $dir 'sync_veille_dernier.txt'
-if ((Test-Path -LiteralPath $dernier) -and (((Get-Date) - (Get-Item -LiteralPath $dernier).LastWriteTime).TotalMinutes -lt 60)) { exit 0 }
+if ((Test-Path -LiteralPath $dernier) -and (((Get-Date) - (Get-Item -LiteralPath $dernier).LastWriteTime).TotalMinutes -lt 15)) { exit 0 }
 Set-Content -LiteralPath $dernier -Value (Get-Date).ToString('s') -Encoding ASCII
 # Changement detecte : on le note tout de suite (une modification faite pendant la synchro declenchera un nouveau passage)
 Set-Content -LiteralPath $etat -Value $empreinte -Encoding ASCII
