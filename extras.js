@@ -414,22 +414,20 @@ function vShop() {
   wish.forEach(b => { const n = seriesById(b.seriesId)?.name || 'Autres livres'; (groups.get(n) || groups.set(n, []).get(n)).push(b); });
   const names = [...groups.keys()].sort((a, b) => (a === 'Autres livres') - (b === 'Autres livres') || a.localeCompare(b, 'fr'));
   names.forEach(n => groups.get(n).sort((a, b) => (a.tome || 0) - (b.tome || 0) || a.title.localeCompare(b.title, 'fr')));
-  const total = wish.reduce((a, b) => a + (+(b.extra && b.extra.price) || 0), 0);
   const q = b => encodeURIComponent(b.isbn || b.title + ' ' + (b.authors || '').split(/[,&]/)[0]);
   const links = b => `<a href="https://www.bdfugue.com/a/?ean=${esc((b.isbn || '').replace(/\D/g, ''))}" target="_blank" rel="noopener" class="${b.isbn ? '' : 'off'}">BDfugue</a><a href="https://www.fnac.com/SearchResult/ResultList.aspx?Search=${q(b)}" target="_blank" rel="noopener">Fnac</a><a href="https://www.decitre.fr/rechercher/result?q=${q(b)}" target="_blank" rel="noopener">Decitre</a><a href="https://www.amazon.fr/s?k=${q(b)}" target="_blank" rel="noopener">Amazon</a>`;
   view.innerHTML = `<div class="row noprint"><h2 style="flex:3">🛒 Liste de courses</h2><button class="ghost" id="sh-back" style="flex:0;white-space:nowrap">← Retour</button></div>
-    <p class="mut noprint">${wish.length} livre(s) souhaité(s). Coche « acheté » quand c’est fait : le livre passe dans ta bibliothèque. Les prix sont à saisir toi-même (les librairies ne les donnent pas automatiquement).</p>
-    <div class="row noprint"><button class="ghost" id="sh-print">🖨 Imprimer / PDF</button><button class="ghost" id="sh-copy">Copier la liste</button><b style="flex:1;text-align:right" id="sh-total">Total estimé : ${total.toFixed(2).replace('.', ',')} €</b></div>
+    <p class="mut noprint">${wish.length} livre(s) souhaité(s). Coche « acheté » quand c’est fait : le livre passe dans ta bibliothèque.</p>
+    <div class="row noprint"><button class="ghost" id="sh-print">🖨 Imprimer / PDF</button><button class="ghost" id="sh-copy">Copier la liste</button></div>
     ${names.map(n => `<div class="card shg"><b>${esc(n)}</b> <span class="mut">${groups.get(n).length}</span>${groups.get(n).map(b => `<div class="shr"><label class="shl"><input type="checkbox" data-buy="${b.id}"> <span>${esc(b.tome && seriesById(b.seriesId) ? 'T' + b.tome + (b.title.replace(seriesById(b.seriesId).name, '').trim() && !/^T?\d+$/i.test(b.title.replace(seriesById(b.seriesId).name, '').trim()) ? ' · ' + b.title.replace(seriesById(b.seriesId).name, '').trim() : '') : b.title)}</span></label>
-      <span class="mut shi">${esc(b.isbn || '')}${b.pubdate && b.pubdate > new Date().toISOString().slice(0, 10) ? ' · sort le ' + esc(b.pubdate) : ''}</span><input class="shp noprint-in" type="number" step="0.01" min="0" placeholder="€" data-price="${b.id}" value="${(b.extra && b.extra.price) || ''}"><span class="shk noprint">${links(b)}</span></div>`).join('')}</div>`).join('') || '<p class="mut">Ta wishlist est vide. Ajoute des tomes manquants depuis « Séries » ou une bibliographie d’auteur.</p>'}`;
+      <span class="mut shi">${esc(b.isbn || '')}${b.pubdate && b.pubdate > new Date().toISOString().slice(0, 10) ? ' · sort le ' + esc(b.pubdate) : ''}</span><span class="shk noprint">${links(b)}</span></div>`).join('')}</div>`).join('') || '<p class="mut">Ta wishlist est vide. Ajoute des tomes manquants depuis « Séries » ou une bibliographie d’auteur.</p>'}`;
   $('#sh-back').onclick = () => { tab = 'series'; render(); };
   $('#sh-print').onclick = () => window.print();
   $('#sh-copy').onclick = async () => {
-    const t = names.map(n => n + '\n' + groups.get(n).map(b => `  [ ] ${b.tome ? 'T' + b.tome + ' ' : ''}${b.tome ? '' : b.title}${b.isbn ? ' (' + b.isbn + ')' : ''}${b.extra && b.extra.price ? ' – ' + b.extra.price + ' €' : ''}`).join('\n')).join('\n\n');
+    const t = names.map(n => n + '\n' + groups.get(n).map(b => `  [ ] ${b.tome ? 'T' + b.tome + ' ' : ''}${b.tome ? '' : b.title}${b.isbn ? ' (' + b.isbn + ')' : ''}`).join('\n')).join('\n\n');
     try { await navigator.clipboard.writeText(t); toast('Liste copiée'); } catch (e) { toast('Copie impossible'); }
   };
   view.querySelectorAll('[data-buy]').forEach(c => c.onchange = () => { const b = state.books.find(x => x.id === c.dataset.buy); if (!c.checked) return; undoBegin([b]); b.status = 'toread'; undoEnd('Livre acheté'); save(); toast('Ajouté à ta bibliothèque ✔'); vShop(); });
-  view.querySelectorAll('[data-price]').forEach(i => i.onchange = () => { const b = state.books.find(x => x.id === i.dataset.price); b.extra = Object.assign({}, b.extra || {}); if (+i.value > 0) b.extra.price = +i.value; else delete b.extra.price; save(); const t = state.books.filter(x => x.status === 'wish' && !isHidden(x)).reduce((a, x) => a + (+(x.extra && x.extra.price) || 0), 0); $('#sh-total').textContent = 'Total estimé : ' + t.toFixed(2).replace('.', ',') + ' €'; });
 }
 
 /* ---------- Accueil : reprendre où j'en étais ---------- */

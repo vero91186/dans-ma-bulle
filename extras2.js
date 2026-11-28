@@ -8,7 +8,7 @@ const ymd2 = b => ((b.extra && b.extra.added) || b.addedAt || '').slice(0, 10);
 
 /* Page d'accueil des extras */
 function vPlus() {
-  const items = [['wall', '🧱', 'Mur de couvertures', 'Tes séries en grille, les tomes manquants en silhouettes grises'], ['pile', '📈', 'Rythme de lecture', 'Lectures par mois, pile à lire, séries entamées'], ['stale', '💤', 'Séries en pause', 'Séries en cours que tu n’as pas suivies depuis longtemps'], ['fiches', '🧰', 'Fiches à compléter', 'Livres sans couverture, date, type ou pages'], ['prix', '💶', 'Budget de la collection', 'Dépensé, prix moyen, coût pour compléter'], ['almost', '🎯', 'Séries presque finies', 'Celles où il ne manque que 1 ou 2 tomes'], ['wrap', '🎁', 'Bilan de l’année', 'Avec image à enregistrer et partager']];
+  const items = [['wall', '🧱', 'Mur de couvertures', 'Tes séries en grille, les tomes manquants en silhouettes grises'], ['pile', '📈', 'Rythme de lecture', 'Lectures par mois, pile à lire, séries entamées'], ['stale', '💤', 'Séries en pause', 'Séries en cours que tu n’as pas suivies depuis longtemps'], ['fiches', '🧰', 'Fiches à compléter', 'Livres sans couverture, date, type ou pages'],  ['almost', '🎯', 'Séries presque finies', 'Celles où il ne manque que 1 ou 2 tomes'], ['wrap', '🎁', 'Bilan de l’année', 'Avec image à enregistrer et partager']];
   view.innerHTML = `<h2>Plus</h2>` + items.map(([k, i, t, d]) => `<div class="card" data-go2="${k}" style="cursor:pointer"><b>${i} ${t}</b><div class="mut">${d}</div></div>`).join('');
   view.querySelectorAll('[data-go2]').forEach(c => c.onclick = () => { tab = c.dataset.go2; render(); });
 }

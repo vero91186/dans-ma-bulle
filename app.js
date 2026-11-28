@@ -1624,7 +1624,6 @@ function openFiche(id) {
         ${row('Publication', inp('pubdate', frDate(b.pubdate), 'JJ/MM/AAAA'))}
         ${row('Éditeur', inp('publisher', b.publisher))}
         ${row('Pages', inp('pages', b.pages, '', 'type="number" min="0"'))}
-        ${row('Prix', ex('price', '15,90'))}
         ${row('ISBN', inp('isbn', b.isbn) + '<button type="button" class="ghost" id="f-isbn-find" title="Chercher l’ISBN">🔍</button>')}
         <div id="isbn-res"></div>
         <div class="mut" style="text-align:center;font-size:.75rem;margin-top:6px">${fichManque(b).length ? `<b>Fiche incomplète</b> : manque ${fichManque(b).join(', ')}` : '<span class="sm ok">✓</span> <b>Fiche complète</b>'}<br>Sources : BnF, Google Books, Open Library, Wikipédia${b.calibreId ? ` · Numéro Calibre : ${b.calibreId}` : ''}</div>

@@ -31,10 +31,10 @@
       if (!nom) return;
       if (/tradu/.test(role)) tra.push(nom); else if (/illustr|dessin|couverture/.test(role)) ill.push(nom); else if (/pr[ée]fac|postfac|introduct|avant-propos/.test(role)) { } else aut.push(nom);
     });
-    /* prix : celui du format affiché (le premier « prix à payer »), pas ceux des autres formats / occasions */
-    var price = '', ps = ['.apex-pricetopay-value span[aria-hidden=true]', '.priceToPay span[aria-hidden=true]', '.apex-pricetopay-accessibility-label', '#corePrice_feature_div .a-offscreen', '.a-price .a-offscreen'];
-    for (var pi = 0; pi < ps.length && !/\d/.test(price); pi++) { var pe = doc.querySelector(ps[pi]); price = pe ? T(pe.textContent) : ''; }
-    price = (price.replace(/\s/g, '').match(/\d+(?:[.,]\d{1,2})?/) || [''])[0].replace(',', '.');
+    /* auteur : celui de la carte « Suivre l'auteur » (en bas à gauche), le premier ; à défaut la ligne sous le titre */
+    var fa = doc.querySelector('a[href*="aufs_dp_fta_an"]'), fn = '';
+    if (fa) { var ft = fa.querySelector('.a-truncate-full'); fn = T(ft ? ft.textContent : fa.textContent); }
+    if (fn) aut = [fn];
     var MOIS = { janvier: 1, 'février': 2, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, 'août': 8, aout: 8, septembre: 9, octobre: 10, novembre: 11, 'décembre': 12, decembre: 12 };
     var pd = get(/^Date de publication|^Date de parution|^Parution/i).toLowerCase(), date = '';
     var d = pd.match(/(\d{1,2})(?:er)?\s+([a-zéûè]+)\.?\s+(\d{4})/);
@@ -50,15 +50,16 @@
     if (kind !== 'roman' && sub && /^(manga|mangas|bandes? dessin[ée]es?|bd|comics?|romans? graphiques?|livres?)$/i.test(sub)) sub = '';
     /* série et numéro de tome : « Livre 3 sur 3 : The Horizon » (3e tome d'une série de 3), sinon « … - Tome 3 » dans le titre */
     var serie = '', tome = '', total = '', ls = TXT.match(/Livre\s+(\d+)\s+sur\s+(\d+)\s*:\s*([^\n|]+)/i);
-    if (ls) { tome = ls[1]; total = ls[2]; serie = T(ls[3]); } else { for (var lk in D) { var lm = /^Livre\s+(\d+)\s+sur\s+(\d+)/i.exec(lk); if (lm) { tome = lm[1]; total = lm[2]; serie = D[lk]; break; } } }
+    if (ls) { tome = ls[1]; total = ls[2]; serie = T(ls[3]); }
     var tm = title.match(/^(.*?)\s*[-–,:]?\s*(?:tome|t\.?)\s*(\d+)(?:\s*[-:–].*)?$/i);
-    if (tm) { if (!tome) tome = tm[2]; if (!serie) serie = T(tm[1]); }
+    if (tm) { tome = tm[2]; serie = T(tm[1]); }   /* la série = le titre avant « tome N » (le nom de série d'Amazon, ex. #LesMémés, n'est pas utilisé) */
+    if (!tm && ls) { serie = T(ls[3]); }
     if (kind === 'roman') { serie = ''; tome = ''; total = ''; }   /* romans : pas de série créée d'après Amazon */
     var cov = doc.querySelector('#landingImage, #imgBlkFront, #ebooksImgBlkFront'), cover = cov ? (cov.getAttribute('data-old-hires') || cov.getAttribute('src') || '') : '';
     if (!/^https?:/.test(cover)) { var mo = doc.querySelector('meta[property="og:image"]'); cover = mo ? mo.content : ''; }
     var de = doc.querySelector('#bookDescription_feature_div .a-expander-content, #bookDescription_feature_div, #productDescription'), sm = de ? T(de.textContent) : '';
     var canon = doc.querySelector('link[rel=canonical]'), src = canon ? canon.href : url;
-    return { title: serie && tome ? serie + ' T' + tome : title, authors: aut.join(', '), publisher: get(/^[ÉE]diteur/i).replace(/\s*\(.*\)\s*$/, ''), isbn: isbn, pubdate: date, summary: sm, cover: cover, kind: kind, series: serie, tome: tome, total: total, pages: pages, illus: ill.join(', '), trad: tra.join(', '), price: price, sub: sub, genraw: bc.join(' › '), src: /amazon\./i.test(src) ? src : url };
+    return { title: serie && tome ? serie + ' T' + tome : title, authors: aut.join(', '), publisher: get(/^[ÉE]diteur/i).replace(/\s*\(.*\)\s*$/, ''), isbn: isbn, pubdate: date, summary: sm, cover: cover, kind: kind, series: serie, tome: tome, total: total, pages: pages, illus: ill.join(', '), trad: tra.join(', '), sub: sub, genraw: bc.join(' › '), src: /amazon\./i.test(src) ? src : url };
   }
   const BM = function (APP, parse) {
     try {
