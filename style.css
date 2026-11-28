@@ -382,8 +382,6 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 select option,select optgroup,datalist option{background-color:var(--card);color:var(--ink)}
 select:focus,input:focus,textarea:focus{outline:2px solid var(--pri);outline-offset:1px}
 
-.sm.ia{background:#8b5cf6}
-.book>.sm.ia,.t2>.sm.ia{top:auto;right:auto;bottom:6px;left:6px}
 
 @media (min-width:600px) and (max-width:899px){.grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
 
@@ -540,7 +538,6 @@ body.fiche-on #totop,body.auth #totop{display:none}
 .home h2{font-weight:600}
 
 /* Accueil : « Nouveautés du jour » masqué (retirer cette ligne pour le réafficher) */
-.hnews{display:none}
 
 /* Recherche : mots cherchés surlignés dans le titre, la série et l'extrait du résumé */
 mark{background:#f5c542;color:#1b1f2a;border-radius:3px;padding:0 2px}
@@ -548,4 +545,3 @@ mark{background:#f5c542;color:#1b1f2a;border-radius:3px;padding:0 2px}
 
 .book .rdp{position:absolute;left:0;right:0;height:4px;background:rgba(0,0,0,.35);margin-top:-4px;z-index:2}
 .book .rdp i{display:block;height:100%;background:var(--ac,#e84a6f)}
-.sm.ia{display:none!important}

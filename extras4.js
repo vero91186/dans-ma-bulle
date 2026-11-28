@@ -93,8 +93,8 @@ function vSauv() {
 }
 
 /* 6. Accueil personnalisable */
-const HB = [['hhero', 'Lecture en cours'], ['hstats', 'Chiffres clés'], ['Derniers ajouts', 'Derniers ajouts'], ['Prochaines sorties', 'Prochaines sorties'], ['Nouveautés du jour', 'Nouveautés du jour']];
-const hbGet = () => { try { const o = JSON.parse(localStorage.getItem('ml_homeblocks') || 'null'); if (o && Array.isArray(o.order)) return o; } catch (e) {} return { order: HB.map(x => x[0]), hide: [] }; };
+const HB = [['hhero', 'Lecture en cours'], ['hstats', 'Chiffres clés'], ['Derniers ajouts', 'Derniers ajouts'], ['Prochaines sorties', 'Prochaines sorties']];
+const hbGet = () => { try { const o = JSON.parse(localStorage.getItem('ml_homeblocks') || 'null'); if (o && Array.isArray(o.order)) { o.order = o.order.filter(k => HB.some(x => x[0] === k)); return o; } } catch (e) {} return { order: HB.map(x => x[0]), hide: [] }; };
 const hbSet = o => { try { localStorage.setItem('ml_homeblocks', JSON.stringify(o)); } catch (e) {} };
 function vHomeCfg() {
   const o = hbGet(); HB.forEach(([k]) => { if (!o.order.includes(k)) o.order.push(k); });
