@@ -428,6 +428,15 @@ if disparus:
             call('DELETE', '/rest/v1/ml_books?id=in.(%s)' % ids, token=tok, extra={'Prefer': 'return=minimal'})
     else:
         print('ATTENTION : %d fiches ne sont plus dans Calibre mais la base Calibre semble incomplète (%d livres pour %d reliés) : rien n’est supprimé.' % (len(disparus), len(ids_calibre), len(reliees)))
+# Règle permanente : une fiche du site sans lien avec Calibre (pas de calibre_id) est supprimée du site à la synchro. Exception : la liste d'envies (statut « wish »), qui par nature n'est pas dans Calibre. 200 suppressions maximum par passage.
+sans_lien = [b for b in en_ligne if not b.get('calibre_id') and b.get('status') != 'wish'][:MAX_SUPPR]
+if sans_lien:
+    print('%d fiche(s) du site sans lien avec Calibre : supprimées du site (%s).' % (len(sans_lien), ' ; '.join((b.get('title') or '?')[:40] for b in sans_lien[:5]) + (' …' if len(sans_lien) > 5 else '')))
+    for i in range(0, len(sans_lien), 50):
+        ids = ','.join(b['id'] for b in sans_lien[i:i + 50])
+        call('DELETE', '/rest/v1/ml_sessions?book_id=in.(%s)' % ids, token=tok, extra={'Prefer': 'return=minimal'})
+        call('DELETE', '/rest/v1/ml_books?id=in.(%s)' % ids, token=tok, extra={'Prefer': 'return=minimal'})
+    supprimes = supprimes + sans_lien
 for r in nouveaux:
     k = {n: 'Calibre' for n in ('publisher', 'pubdate') if r.get(n)}
     if k: r['extra'] = avec_src(r['extra'], **k)
