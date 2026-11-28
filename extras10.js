@@ -189,7 +189,7 @@
       if (!(AMZ && d.kind === 'roman') && KINDS[d.kind] && ex.seriesId) { let nk = 0; (window.sameSerie ? window.sameSerie(ex) : state.books.filter(x => x !== ex && x.seriesId === ex.seriesId)).forEach(x => { if (x.kind !== d.kind) { x.kind = d.kind; nk++; } }); if (nk) ajout.push('genre des ' + nk + ' autre(s) tome(s)'); }
       const plus = {}; if (S(d.illus)) plus.illus = S(d.illus); if (S(d.trad)) plus.trad = S(d.trad); if (S(d.sub)) plus.subgenre = S(d.sub);
       /* sous-genre déjà renseigné (sur la fiche ou sur un tome de la série) : l'import n'y touche pas ; il ne complète que s'il manque */
-      { const deja = [ex].concat(window.sameSerie ? window.sameSerie(ex) : []).some(x => x.extra && String(x.extra.subgenre || '').trim()); if (deja) delete plus.subgenre; }
+      { const deja = [ex].concat(window.sameSerie ? window.sameSerie(ex) : []).some(x => x.extra && String(x.extra.subgenre || '').trim()); if (deja && !AMZ) delete plus.subgenre; }   /* Amazon fait foi : son sous-genre remplace l'ancien */
       Object.entries(plus).forEach(([k, v]) => { if (String((ex.extra || {})[k] || '') !== v) ajout.push({ illus: 'illustrateur', trad: 'traducteur', subgenre: 'sous-genre' }[k]); });
       if (plus.subgenre) (window.sameSerie ? window.sameSerie(ex) : []).forEach(x => { x.extra = Object.assign({}, x.extra, { subgenre: plus.subgenre }); });   /* le sous-genre s'applique à toute la série */
       ex.extra = Object.assign({}, ex.extra, plus, { [MK]: new Date().toISOString().slice(0, 10), [AMZ ? 'amzInfo' : 'bdfInfo']: 'Genre lu : « ' + S(d.genraw) + ' »' });   /* repère « fiche BDfugue » (filtre de la Bibliothèque) */
