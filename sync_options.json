@@ -1,4 +1,5 @@
 {
   "vers_calibre": "ecrire",
-  "max_ecritures_calibre": 300
+  "max_ecritures_calibre": 300,
+  "internet": false
 }
