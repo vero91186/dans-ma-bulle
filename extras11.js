@@ -57,10 +57,12 @@
     }
     /* série et numéro de tome : « Livre 3 sur 3 : The Horizon » (3e tome d'une série de 3), sinon « … - Tome 3 » dans le titre */
     var serie = '', tome = '', total = '', ls = TXT.match(/Livre\s+(\d+)\s+sur\s+(\d+)\s*:\s*([^\n|]+)/i);
-    if (ls) { tome = ls[1]; total = ls[2]; serie = T(ls[3]); }
+    if (ls) { tome = ls[1]; total = ls[2]; serie = T(ls[3]); } else { for (var lk in D) { var lm = /^Livre\s+(\d+)\s+sur\s+(\d+)/i.exec(lk); if (lm) { tome = lm[1]; total = lm[2]; serie = D[lk]; break; } } }
+    serie = T(serie.replace(/^#\s*/, ''));
     var tm = title.match(/^(.*?)\s*[-–,:]?\s*(?:tome|t\.?)\s*(\d+)(?:\s*[-:–].*)?$/i);
-    if (tm) { tome = tm[2]; serie = T(tm[1]); }   /* la série = le titre avant « tome N » (le nom de série d'Amazon, ex. #LesMémés, n'est pas utilisé) */
-    if (!tm && ls) { serie = T(ls[3]); }
+    /* la série d'Amazon (« Livre 1 sur 3 : 10th - à couper le souffle ») fait foi et le titre de la fiche en découle (« Série T01 ») ;
+       si elle ne diffère du titre que par la casse, l'espacement ou un « # », on garde l'écriture du titre (« Les Mémés ») */
+    if (tm) { var kn = function (x) { return String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); }; if (!serie || kn(tm[1]) === kn(serie)) serie = T(tm[1]); if (!tome) tome = tm[2]; }
     var cov = doc.querySelector('#landingImage, #imgBlkFront, #ebooksImgBlkFront'), cover = cov ? (cov.getAttribute('data-old-hires') || cov.getAttribute('src') || '') : '';
     if (!/^https?:/.test(cover)) { var mo = doc.querySelector('meta[property="og:image"]'); cover = mo ? mo.content : ''; }
     var de = doc.querySelector('#bookDescription_feature_div .a-expander-content, #bookDescription_feature_div, #productDescription'), sm = de ? T(de.textContent) : '';
