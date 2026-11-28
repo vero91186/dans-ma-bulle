@@ -61,7 +61,7 @@
     var serie = '', tome = '', total = '', ls = TXT.match(/Livre\s+(\d+)\s+sur\s+(\d+)\s*:\s*([^\n|]+)/i);
     if (ls) { tome = ls[1]; total = ls[2]; serie = T(ls[3]); } else { for (var lk in D) { var lm = /^Livre\s+(\d+)\s+sur\s+(\d+)/i.exec(lk); if (lm) { tome = lm[1]; total = lm[2]; serie = D[lk]; break; } } }
     serie = T(serie.replace(/^#\s*/, ''));
-    var tm = title.match(/^(.*?)\s*[-–,:]?\s*(?:tome|t\.?)\s*(\d+)(?:\s*[-:–].*)?$/i);
+    var tm = title.match(/^(.*?)\s*[-–,:]?\s*\b(?:tome|t|vol(?:ume)?|n[°o])\.?\s*(\d+)(?:\s*[-:–].*)?$/i);
     /* la série d'Amazon (« Livre 1 sur 3 : 10th - à couper le souffle ») fait foi et le titre de la fiche en découle (« Série T01 ») ;
        si elle ne diffère du titre que par la casse, l'espacement ou un « # », on garde l'écriture du titre (« Les Mémés ») */
     if (tm) { var kn = function (x) { return String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); }; if (!serie || kn(tm[1]) === kn(serie)) serie = T(tm[1]); if (!tome) tome = tm[2]; }
