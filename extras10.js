@@ -178,6 +178,11 @@
       }
       /* nombre de tomes de la série (Amazon : « Livre 3 sur 3 ») : complète le total s'il manque */
       if (+d.total && ex.seriesId && typeof seriesById === 'function') { const s5 = seriesById(ex.seriesId); if (s5 && !(+s5.total >= +d.total)) { s5.total = +d.total; ajout.push('nombre de tomes (' + d.total + ')'); } }
+      /* séries en double (« #Lesmémés », « Les mémés », « Les Mémés ») : fusionnées dans la série de la fiche, titres « Série T01 » */
+      if (ex.seriesId && typeof seriesById === 'function') { const cs = t => nomSimple(t).replace(/ /g, ''), s6 = seriesById(ex.seriesId);
+        if (s6) state.series.filter(x => x.id !== s6.id && cs(x.name) === cs(s6.name)).forEach(x => {
+          state.books.forEach(bk => { if (bk.seriesId === x.id) { bk.seriesId = s6.id; if (+bk.tome > 0) bk.title = s6.name + ' T' + String(+bk.tome).padStart(2, '0'); } });
+          if (!s6.total && x.total) s6.total = x.total; state.series.splice(state.series.indexOf(x), 1); ajout.push('série « ' + x.name + ' » fusionnée'); }); }
       /* livre de série : la fiche affiche le résumé de la série, pas celui du tome */
       if (ex.seriesId && typeof seriesById === 'function') { const s3 = seriesById(ex.seriesId); const r3 = String(ex.summary || '').trim(); if (s3 && !String(s3.summary || '').trim() && r3) { s3.summary = r3; ajout.push('résumé de la série'); } }
       /* le genre d'une série s'applique à tous ses tomes */

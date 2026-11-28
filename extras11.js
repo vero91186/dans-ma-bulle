@@ -54,7 +54,6 @@
     var tm = title.match(/^(.*?)\s*[-–,:]?\s*(?:tome|t\.?)\s*(\d+)(?:\s*[-:–].*)?$/i);
     if (tm) { tome = tm[2]; serie = T(tm[1]); }   /* la série = le titre avant « tome N » (le nom de série d'Amazon, ex. #LesMémés, n'est pas utilisé) */
     if (!tm && ls) { serie = T(ls[3]); }
-    if (kind === 'roman') { serie = ''; tome = ''; total = ''; }   /* romans : pas de série créée d'après Amazon */
     var cov = doc.querySelector('#landingImage, #imgBlkFront, #ebooksImgBlkFront'), cover = cov ? (cov.getAttribute('data-old-hires') || cov.getAttribute('src') || '') : '';
     if (!/^https?:/.test(cover)) { var mo = doc.querySelector('meta[property="og:image"]'); cover = mo ? mo.content : ''; }
     var de = doc.querySelector('#bookDescription_feature_div .a-expander-content, #bookDescription_feature_div, #productDescription'), sm = de ? T(de.textContent) : '';
