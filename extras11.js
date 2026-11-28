@@ -42,6 +42,8 @@
     var pages = (get(/^Nombre de pages|^Pages|^Broch[ée]|^Poche|^Reli[ée]/i).match(/\d+/) || [''])[0];
     /* sous-genre : dernier élément du fil d'Ariane (« Fantastique et Terreur »), première lettre en majuscule */
     var bc = []; doc.querySelectorAll('#wayfinding-breadcrumbs_feature_div li:not(.a-breadcrumb-divider) a, #wayfinding-breadcrumbs_container li:not(.a-breadcrumb-divider) a').forEach(function (a) { var t = T(a.textContent); if (t) bc.push(t); });
+    /* pages Kindle : « Boutique Kindle › Ebooks Kindle › Bandes dessinées › Comics » -> on ignore la boutique et le format, le rayon commence après */
+    bc = ['Livres'].concat(bc.filter(function (x) { return !/^(livres?|boutique kindle|ebooks? kindle|kindle( store)?|livres? kindle)$/i.test(x); }));
     /* sous-genre = libellé exact du rayon Amazon, niveau 2 (« Mystère et suspense ») ; pour Manga / BD / Comics, le niveau qui suit le type (« Seinen ») */
     var si = 1; if (bc[1] && /^(manga|mangas|bandes? dessin[ée]es?|bd|comics?|romans? graphiques?|webtoons?)$/i.test(bc[1])) si = 2;
     var sub = bc.length > si ? bc[si] : '';
