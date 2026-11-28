@@ -123,6 +123,7 @@
     let cible = m[2] || ''; if (!cible) { const wn = /^ml-bdf-([\w-]+)$/.exec(window.name || ''); if (wn) cible = wn[1]; }
     if (!cible) { try { const t = JSON.parse(localStorage.getItem('ml_bdf_target') || 'null'); if (t && t.id && Date.now() - t.t < 3 * 36e5) cible = t.id; } catch (_) {} }
     let d; try { d = unb64(m[1]); } catch (_) { return; }
+    const AMZ = /amazon\./i.test(String(d.src || '')), MK = AMZ ? 'amazon' : 'bdfugue', SRC = AMZ ? 'Amazon' : 'BDfugue';   /* source de l'import : BDfugue (BD/manga/comics) ou Amazon (romans) */
     /* Onglet BDfugue ouvert depuis la fiche : l'import est transmis à l'onglet d'origine (même site) et cet onglet se ferme, au lieu d'en laisser un de plus */
     try { const o = window.opener; if (o && !o.closed && o.location.origin === location.origin && o !== window) {
       o.location.hash = '#import=' + m[1] + (cible ? '&b=' + cible : ''); try { o.focus(); } catch (_) {} window.close();
@@ -162,7 +163,7 @@
     if (ex) {
       const ajout = [], fill = (k, v, nom) => { if (v && String(ex[k] || '').trim() !== String(v).trim()) { ex[k] = v; ajout.push(nom); } };   /* BDfugue prime : sa valeur remplace celle de la fiche */
       fill('summary', S(d.summary), 'résumé'); fill('pubdate', S(d.pubdate), 'date de parution'); fill('publisher', S(d.publisher), 'éditeur');
-      fill('cover', S(d.cover), 'couverture'); fill('authors', S(d.authors), 'auteur'); fill('isbn', S(d.isbn), 'ISBN'); fill('kind', KINDS[d.kind] ? d.kind : '', 'type');
+      fill('cover', S(d.cover), 'couverture'); fill('authors', S(d.authors), 'auteur'); fill('isbn', S(d.isbn), 'ISBN'); fill('kind', KINDS[d.kind] && !(AMZ && ex.kind) ? d.kind : '', 'type');
       if (+d.pages && ex.pages !== +d.pages) { ex.pages = +d.pages; ajout.push('pages'); }
       /* livre de série : le titre suit la règle « Série T01 » ; corrigé d'après BDfugue s'il est faux (faute de frappe, T1 au lieu de T01…) */
       if (S(d.series).trim() && cand.tome) { const bon = S(d.series).trim() + ' T' + String(cand.tome).padStart(2, '0'); if (ex.title !== bon) { ex.title = bon; ajout.push('titre'); } }
@@ -184,20 +185,20 @@
       /* livre de série : la fiche affiche le résumé de la série, pas celui du tome */
       if (ex.seriesId && typeof seriesById === 'function') { const s3 = seriesById(ex.seriesId); const r3 = String(ex.summary || '').trim(); if (s3 && !String(s3.summary || '').trim() && r3) { s3.summary = r3; ajout.push('résumé de la série'); } }
       /* le genre d'une série s'applique à tous ses tomes */
-      if (KINDS[d.kind] && ex.seriesId) { let nk = 0; (window.sameSerie ? window.sameSerie(ex) : state.books.filter(x => x !== ex && x.seriesId === ex.seriesId)).forEach(x => { if (x.kind !== d.kind) { x.kind = d.kind; nk++; } }); if (nk) ajout.push('genre des ' + nk + ' autre(s) tome(s)'); }
+      if (!AMZ && KINDS[d.kind] && ex.seriesId) { let nk = 0; (window.sameSerie ? window.sameSerie(ex) : state.books.filter(x => x !== ex && x.seriesId === ex.seriesId)).forEach(x => { if (x.kind !== d.kind) { x.kind = d.kind; nk++; } }); if (nk) ajout.push('genre des ' + nk + ' autre(s) tome(s)'); }
       const plus = {}; if (S(d.illus)) plus.illus = S(d.illus); if (S(d.trad)) plus.trad = S(d.trad); if (S(d.price)) plus.price = S(d.price); if (S(d.sub)) plus.subgenre = S(d.sub);
       /* sous-genre déjà renseigné (sur la fiche ou sur un tome de la série) : l'import n'y touche pas ; il ne complète que s'il manque */
       { const deja = [ex].concat(window.sameSerie ? window.sameSerie(ex) : []).some(x => x.extra && String(x.extra.subgenre || '').trim()); if (deja) delete plus.subgenre; }
       Object.entries(plus).forEach(([k, v]) => { if (String((ex.extra || {})[k] || '') !== v) ajout.push({ illus: 'illustrateur', trad: 'traducteur', price: 'prix', subgenre: 'sous-genre' }[k]); });
       if (plus.subgenre) (window.sameSerie ? window.sameSerie(ex) : []).forEach(x => { x.extra = Object.assign({}, x.extra, { subgenre: plus.subgenre }); });   /* le sous-genre s'applique à toute la série */
-      ex.extra = Object.assign({}, ex.extra, plus, { bdfugue: new Date().toISOString().slice(0, 10), bdfInfo: 'Genre lu : « ' + S(d.genraw) + ' »' });   /* repère « fiche BDfugue » (filtre de la Bibliothèque) */
+      ex.extra = Object.assign({}, ex.extra, plus, { [MK]: new Date().toISOString().slice(0, 10), [AMZ ? 'amzInfo' : 'bdfInfo']: 'Genre lu : « ' + S(d.genraw) + ' »' });   /* repère « fiche BDfugue » (filtre de la Bibliothèque) */
       if (typeof save === 'function') { save(); if (typeof render === 'function') render(); }
       openFiche(ex.id);
-      toast((ajout.length ? 'Fiche existante mise à jour d\'après BDfugue : ' + ajout.join(', ') : 'Déjà dans ta bibliothèque : rien à compléter') + (S(d.sub) ? '' : ' — sous-genre non trouvé sur la page (Genre lu : « ' + S(d.genraw) + ' »)'), 9000);
+      toast((ajout.length ? 'Fiche existante mise à jour d\'après ' + SRC + ' : ' + ajout.join(', ') : 'Déjà dans ta bibliothèque : rien à compléter') + (S(d.sub) ? '' : ' — sous-genre non trouvé sur la page (Genre lu : « ' + S(d.genraw) + ' »)'), 9000);
       return;
     }
-    window._bdfNew = { isbn: S(d.isbn), title: S(d.title), at: Date.now(), info: 'Genre lu : « ' + S(d.genraw) + ' »', plus: Object.fromEntries([['illus', S(d.illus)], ['trad', S(d.trad)], ['price', S(d.price)], ['subgenre', S(d.sub)]].filter(e => e[1])) };   /* la fiche créée sera repérée « BDfugue » à son enregistrement */
-    editBookDialog({ id: null, title: S(d.series).trim() && +d.tome ? S(d.series).trim() + ' T' + String(+d.tome).padStart(2, '0') : S(d.title), authors: S(d.authors), publisher: S(d.publisher), isbn: S(d.isbn), pubdate: S(d.pubdate), summary: S(d.summary), cover: S(d.cover), kind: KINDS[d.kind] ? d.kind : 'bd', status: 'toread', seriesId: sr ? sr.id : null, tome: +d.tome || null, pages: +d.pages || null });
+    window._bdfNew = { mk: MK, isbn: S(d.isbn), title: S(d.title), at: Date.now(), info: 'Genre lu : « ' + S(d.genraw) + ' »', plus: Object.fromEntries([['illus', S(d.illus)], ['trad', S(d.trad)], ['price', S(d.price)], ['subgenre', S(d.sub)]].filter(e => e[1])) };   /* la fiche créée sera repérée « BDfugue » à son enregistrement */
+    editBookDialog({ id: null, title: S(d.series).trim() && +d.tome ? S(d.series).trim() + ' T' + String(+d.tome).padStart(2, '0') : S(d.title), authors: S(d.authors), publisher: S(d.publisher), isbn: S(d.isbn), pubdate: S(d.pubdate), summary: S(d.summary), cover: S(d.cover), kind: KINDS[d.kind] ? d.kind : (AMZ ? 'roman' : 'bd'), status: 'toread', seriesId: sr ? sr.id : null, tome: +d.tome || null, pages: +d.pages || null });
     const ser = document.getElementById('f-ser'); if (ser && !ser.value && d.series) ser.value = S(d.series);
     const tm = document.getElementById('f-tome'); if (tm && !tm.value && d.tome) tm.value = d.tome;
     if (typeof toast === 'function') toast('Fiche importée : vérifie puis enregistre');
@@ -207,9 +208,9 @@
     save = function () {
       const n = window._bdfNew;
       if (n && Date.now() - n.at < 30 * 60 * 1000) {
-        const b = state.books.find(x => !(x.extra && x.extra.bdfugue) && ((n.isbn && x.isbn === n.isbn) || (n.title && x.title === n.title)));
+        const mk = n.mk || 'bdfugue', b = state.books.find(x => !(x.extra && x.extra[mk]) && ((n.isbn && x.isbn === n.isbn) || (n.title && x.title === n.title)));
         if (b && n.plus && n.plus.subgenre) { const sg = [b].concat(window.sameSerie ? window.sameSerie(b) : []).map(x => x.extra && String(x.extra.subgenre || '').trim()).find(Boolean); if (sg) n.plus = Object.assign({}, n.plus, { subgenre: sg }); else (window.sameSerie ? window.sameSerie(b) : []).forEach(x => { x.extra = Object.assign({}, x.extra, { subgenre: n.plus.subgenre }); }); }
-        if (b) { b.extra = Object.assign({}, b.extra, n.plus, { bdfugue: new Date().toISOString().slice(0, 10), bdfInfo: n.info || '' }); window._bdfNew = null; }
+        if (b) { b.extra = Object.assign({}, b.extra, n.plus, { [mk]: new Date().toISOString().slice(0, 10), [mk === 'amazon' ? 'amzInfo' : 'bdfInfo']: n.info || '' }); window._bdfNew = null; }
       }
       return save0.apply(this, arguments);
     };

@@ -1,7 +1,7 @@
-const CACHE = 'meslivres-v241';
+const CACHE = 'meslivres-v242';
 const COVERS = 'couvertures';
 const LIBS = ['lib/supabase.min.js', 'lib/jszip.min.js', 'lib/epub.min.js', 'lib/pdf.min.js', 'lib/pdf.worker.min.js', 'lib/libarchive/libarchive.js', 'lib/libarchive/worker-bundle.js', 'lib/libarchive/libarchive.wasm'];
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'synonymes.js', 'extras.js', 'extras2.js', 'extras3.js', 'extras4.js', 'extras5.js', 'extras6.js', 'extras7.js', 'extras8.js', 'extras9.js', 'extras10.js', 'lecteur.js', 'a11y.js', 'cloud.js', 'config.js', 'manifest.webmanifest', 'icon.svg'];
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'synonymes.js', 'extras.js', 'extras2.js', 'extras3.js', 'extras4.js', 'extras5.js', 'extras6.js', 'extras7.js', 'extras8.js', 'extras9.js', 'extras10.js', 'extras11.js', 'lecteur.js', 'a11y.js', 'cloud.js', 'config.js', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES).then(() => Promise.all(LIBS.map(u => c.add(u).catch(() => {})))))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE && x !== COVERS && x !== 'livres-hors-ligne').map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {
