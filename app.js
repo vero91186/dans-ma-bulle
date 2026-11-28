@@ -388,7 +388,7 @@ let tab = 'home', filter = 'all', query = '', limit = 120, statYear = new Date()
 const serieBook = b => !!(b.seriesId && b.kind !== 'roman' && seriesById(b.seriesId));
 const resumeOf = b => (b.summary || '').trim();   /* chaque tome a son propre résumé */
 function fichManque(b) {
-  const m = []; if (!(b.cover || '').trim() || (b.extra && b.extra.coverKo === b.cover)) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!resumeOf(b)) m.push('résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.kind) m.push('genre'); if (['bd', 'manga', 'comics', 'rg'].includes(b.kind) && !(b.extra && String(b.extra.subgenre || '').trim())) m.push('sous-genre');
+  const m = []; if (!(b.cover || '').trim() || (b.extra && b.extra.coverKo === b.cover)) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!resumeOf(b)) m.push('résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.kind) m.push('genre'); if (['bd', 'manga', 'comics'].includes(b.kind) && !(b.extra && String(b.extra.subgenre || '').trim())) m.push('sous-genre');   /* un roman graphique n'a pas de sous-genre : fiche complète sans */
   return m;
 }
 /* Boutons « Bedetheque » et « BDfugue » sous le résumé des fiches BD / manga / comics : ouvrent la recherche du livre dans un nouvel onglet (ces sites bloquent la lecture automatique) */
