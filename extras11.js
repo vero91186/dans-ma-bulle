@@ -42,13 +42,9 @@
     var pages = (get(/^Nombre de pages|^Pages|^Broch[ée]|^Poche|^Reli[ée]/i).match(/\d+/) || [''])[0];
     /* sous-genre : dernier élément du fil d'Ariane (« Fantastique et Terreur »), première lettre en majuscule */
     var bc = []; doc.querySelectorAll('#wayfinding-breadcrumbs_feature_div li:not(.a-breadcrumb-divider) a, #wayfinding-breadcrumbs_container li:not(.a-breadcrumb-divider) a').forEach(function (a) { var t = T(a.textContent); if (t) bc.push(t); });
-    /* sous-genre : le rayon Amazon (niveau 2, puis niveau 3) est ramené à ton vocabulaire (Polar, Thriller, Science-Fiction, Fantastique, Documentaire…) pour rester cohérent ;
-       sans correspondance, on garde le libellé du niveau 2 (après le type pour Manga / BD / Comics) */
+    /* sous-genre = libellé exact du rayon Amazon, niveau 2 (« Mystère et suspense ») ; pour Manga / BD / Comics, le niveau qui suit le type (« Seinen ») */
     var si = 1; if (bc[1] && /^(manga|mangas|bandes? dessin[ée]es?|bd|comics?|romans? graphiques?|webtoons?)$/i.test(bc[1])) si = 2;
-    var MAP = [[/thriller/, 'Thriller'], [/roman noir|polici|mystère|mystere|suspense|polar|crime/, 'Polar'], [/science[- ]fiction|\bsf\b/, 'Science-Fiction'], [/fantasy|h[ée]ro[iï]c/, 'Fantasy'], [/fantastique/, 'Fantastique'], [/terreur|horreur/, 'Horreur'], [/romance|sentimental/, 'Romance'], [/histor/, 'Historique'], [/biograph|m[ée]moires/, 'Biographie'], [/humour|humoristique/, 'Humour'], [/aventure/, 'Aventure'], [/western/, 'Western'], [/super[- ]h[ée]ros/, 'Super-héros'], [/actualit|politique|soci[ée]t[ée]|documen/, 'Documentaire']];
-    var sub = '', cands = [bc[si + 1], bc[si]];
-    for (var ci = 0; ci < cands.length && !sub; ci++) { if (!cands[ci]) continue; var cl = cands[ci].toLowerCase(); for (var mi = 0; mi < MAP.length; mi++) if (MAP[mi][0].test(cl)) { sub = MAP[mi][1]; break; } }
-    if (!sub) sub = bc.length > si ? bc[si] : '';
+    var sub = bc.length > si ? bc[si] : '';
     if (/^livres?$/i.test(sub)) sub = '';
     if (sub) sub = sub.charAt(0).toUpperCase() + sub.slice(1);
     /* type d'après le rayon : Manga, Bandes dessinées, Comics, Roman graphique ; sinon roman */
