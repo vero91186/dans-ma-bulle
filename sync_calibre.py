@@ -127,7 +127,7 @@ def _lire_brut(table, cols):
         if len(r) < 1000: return out
         start += 1000
 
-# Économie de bande passante Supabase : la table est lue UNE seule fois par passage (toutes les colonnes utiles d'un coup),
+# Économie de bande passante Supabase : la table est lue UNE seule fois par passage (colonnes utiles d'un coup, SANS le résumé : 4,6 Mo sur 12 Mo, lu seulement pour les nouveaux livres),
 # les lectures suivantes réutilisent cette copie. Toute écriture (POST/DELETE) sur la table invalide la copie.
 _appel_brut = call
 _copie = {}
@@ -137,7 +137,7 @@ def call(method, path, body=None, token=None, extra=None):
             if '/rest/v1/' + _t in path: _copie.pop(_t, None)
     return _appel_brut(method, path, body, token, extra)
 COLS_COMPLETES = {
-    'ml_books': 'id,calibre_id,title,authors,isbn,series_id,tome,publisher,pubdate,rating,tags,kind,extra,status,review,start_date,end_date,page,pages,fav,loan,cover,summary',
+    'ml_books': 'id,calibre_id,title,authors,isbn,series_id,tome,publisher,pubdate,rating,tags,kind,extra,status,review,start_date,end_date,page,pages,fav,loan,cover',
     'ml_series': 'id,name,total,found,pub_status',
 }
 def lire(table, cols):
@@ -512,7 +512,12 @@ def propre(t):
     return re.sub(r'\n{3,}', '\n\n', re.sub(r'[ \t]+', ' ', t)).strip()[:4000]
 par_cid_calibre = {c['cid']: c for c in calibre}
 ids_nouveaux = {r['id'] for r in nouveaux}   # seuls les livres arrivés de Calibre dans cette synchro reçoivent résumé/couverture de Calibre
-etat = lire('ml_books', 'id,calibre_id,cover,summary,extra')
+etat = lire('ml_books', 'id,calibre_id,cover,extra')
+_resumes = {}   # le résumé (lourd) n'est lu que pour les livres arrivés dans cette synchro
+_nv = sorted(ids_nouveaux)
+for _i in range(0, len(_nv), 50):
+    for _r in call('GET', '/rest/v1/ml_books?select=id,summary&id=in.(%s)' % ','.join(_nv[_i:_i + 50]), token=tok): _resumes[_r['id']] = _r.get('summary')
+for _b in etat: _b['summary'] = _resumes.get(_b['id'])
 a_resumer = []
 for b in etat:
     c = par_cid_calibre.get(b.get('calibre_id'))
