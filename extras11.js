@@ -81,6 +81,14 @@
   const compact = f => f.toString().replace(/\s*\n\s*/g, ' ');
   const bmCode = 'javascript:(' + compact(BM) + ')(' + JSON.stringify(APP) + ',' + compact(parse) + ');void 0';
   window._amzParse = parse;
+  /* livre suivant à compléter avec Amazon (hors liste de souhaits, hors masqués) : sert à l'enchaînement des imports */
+  window.__nextAmazon = function (afterId) {
+    try {
+      const L = state.books.filter(b => b.status !== 'wish' && !(b.extra && b.extra.amazon) && !(typeof isHidden === 'function' && isHidden(b)) && String(b.title || '').trim());
+      const i = L.findIndex(b => b.id === afterId), b = L.find((x, k) => x.id !== afterId && k > i) || L.find(x => x.id !== afterId);
+      return b ? { id: b.id, url: 'https://www.amazon.fr/s?i=stripbooks&k=' + encodeURIComponent(String(b.title).trim()) } : null;
+    } catch (_) { return null; }
+  };
 
   /* clic sur « Recherche Amazon » : mémorise la fiche d'origine (l'import la mettra à jour) */
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[target^="ml-bdf-"]'); if (a) { try { localStorage.setItem('ml_bdf_target', JSON.stringify({ id: a.getAttribute('target').slice(7), t: Date.now() })); } catch (_) {} } }, true);

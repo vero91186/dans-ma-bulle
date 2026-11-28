@@ -120,8 +120,10 @@
     const AMZ = /amazon\./i.test(String(d.src || '')), MK = AMZ ? 'amazon' : 'bdfugue', SRC = AMZ ? 'Amazon' : 'BDfugue';   /* source de l'import : BDfugue (BD/manga/comics) ou Amazon (romans) */
     /* Onglet BDfugue ouvert depuis la fiche : l'import est transmis à l'onglet d'origine (même site) et cet onglet se ferme, au lieu d'en laisser un de plus */
     try { const o = window.opener; if (o && !o.closed && o.location.origin === location.origin && o !== window) {
-      o.location.hash = '#import=' + m[1] + (cible ? '&b=' + cible : ''); try { o.focus(); } catch (_) {} window.close();
-      setTimeout(() => { try { document.body.innerHTML = '<p style="padding:24px;font:16px sans-serif">Import transmis à l’onglet de ta bibliothèque : tu peux fermer cet onglet.</p>'; } catch (_) {} }, 400); return; } } catch (_) {}
+      o.location.hash = '#import=' + m[1] + (cible ? '&b=' + cible : '');
+      /* enchaînement : cet onglet passe tout seul à la recherche Amazon du livre suivant à compléter (sinon il se ferme) */
+      try { document.body.innerHTML = '<p style="padding:24px;font:16px sans-serif">Import transmis à ta bibliothèque. Ouverture du livre suivant…</p>'; } catch (_) {}
+      setTimeout(() => { try { const nx = o.__nextAmazon && o.__nextAmazon(cible); if (nx && nx.url) { window.name = 'ml-bdf-' + nx.id; location.href = nx.url; return; } } catch (_) {} try { o.focus(); } catch (_) {} window.close(); }, 1800); return; } } catch (_) {}
     history.replaceState(null, '', location.pathname + location.search);
     for (let i = 0; i < 40 && !(state.books && state.books.length); i++) await new Promise(r => setTimeout(r, 250));
     await new Promise(r => setTimeout(r, 600));
