@@ -184,7 +184,7 @@
       /* livre de série : la fiche affiche le résumé de la série, pas celui du tome */
       if (ex.seriesId && typeof seriesById === 'function') { const s3 = seriesById(ex.seriesId); const r3 = String(ex.summary || '').trim(); if (s3 && !String(s3.summary || '').trim() && r3) { s3.summary = r3; ajout.push('résumé de la série'); } }
       /* le genre d'une série s'applique à tous ses tomes */
-      if (KINDS[d.kind] && ex.seriesId) { let nk = 0; state.books.forEach(x => { if (x !== ex && x.seriesId === ex.seriesId && x.kind !== d.kind) { x.kind = d.kind; nk++; } }); if (nk) ajout.push('genre des ' + nk + ' autre(s) tome(s)'); }
+      if (KINDS[d.kind] && ex.seriesId) { let nk = 0; (window.sameSerie ? window.sameSerie(ex) : state.books.filter(x => x !== ex && x.seriesId === ex.seriesId)).forEach(x => { if (x.kind !== d.kind) { x.kind = d.kind; nk++; } }); if (nk) ajout.push('genre des ' + nk + ' autre(s) tome(s)'); }
       const plus = {}; if (S(d.illus)) plus.illus = S(d.illus); if (S(d.trad)) plus.trad = S(d.trad); if (S(d.price)) plus.price = S(d.price); if (S(d.sub)) plus.subgenre = S(d.sub);
       /* sous-genre déjà renseigné (sur la fiche ou sur un tome de la série) : l'import n'y touche pas ; il ne complète que s'il manque */
       { const deja = [ex].concat(window.sameSerie ? window.sameSerie(ex) : []).some(x => x.extra && String(x.extra.subgenre || '').trim()); if (deja) delete plus.subgenre; }

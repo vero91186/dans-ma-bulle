@@ -45,8 +45,24 @@ function majusculesTitres() {
   for (const b of state.books) if (b.title && MAJ1(b.title) !== b.title) b.title = MAJ1(b.title);
   for (const x of state.series) if (x.name && MAJ1(x.name) !== x.name) x.name = MAJ1(x.name);
 }
+/* Règle permanente : le genre et le sous-genre d'une série valent pour tous ses tomes (même si la série existe en plusieurs fiches).
+   Ici : un tome sans genre / sans sous-genre prend celui de sa série quand tous les autres tomes sont d'accord. Les séries aux genres mélangés ne sont pas touchées (c'est toi qui tranches, en modifiant un tome). */
+function propagerSerie() {
+  const cle = new Map(state.series.map(s => [s.id, String(s.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '') || s.id])), g = new Map();
+  for (const b of state.books) if (b.seriesId && !(b.extra && b.extra.hidden)) { const k = cle.get(b.seriesId) || b.seriesId; (g.get(k) || g.set(k, []).get(k)).push(b); }
+  const sg = b => String((b.extra && b.extra.subgenre) || '').trim();
+  let n = 0;
+  for (const l of g.values()) {
+    if (l.length < 2) continue;
+    const ks = new Set(l.map(b => b.kind).filter(Boolean));
+    if (ks.size === 1) { const v = [...ks][0]; for (const b of l) if (!b.kind) { b.kind = v; n++; } }
+    const ss = new Set(l.map(sg).filter(Boolean));
+    if (ss.size === 1) { const v = [...ss][0]; for (const b of l) if (!sg(b)) { b.extra = Object.assign({}, b.extra, { subgenre: v }); n++; } }
+  }
+  return n;
+}
 function save() {
-  majusculesTitres();
+  majusculesTitres(); propagerSerie();
   saveVer++; if (typeof cloudOn !== 'undefined' && cloudOn) state.dirty = true;
   clearTimeout(saveT);
   saveT = setTimeout(() => { writeCache(); if (window.cloudPush) window.cloudPush(); }, 150);
@@ -415,6 +431,7 @@ function rattraperPages() {
 function render() {
   if (tab !== 'library') recent100 = false;
   try { rattraperPages(); } catch (e) {}
+  try { if (propagerSerie()) save(); } catch (e) {}
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   ({ classify: vClassify, home: vHome, library: vLibrary, tracking: vTracking, series: vSeries, releases: vReleases, settings: vSettings, stats: vStats, check: vCheck, biblio: vBiblio, dups: vDups, shop: vShop, almost: vAlmost, pick: vPick, wrap: vWrap, health: vHealth, plus: vPlus, wall: vWall, pile: vPile, stale: vStale, fiches: vFiches, prix: vPrix, have: vHave, reco: vReco, export: vExport, affiche: vAffiche, auteurs: vAuteurs, isbn: vIsbn, compare: vCompare, sauv: vSauv, homecfg: vHomeCfg, badges: vBadges, ambiance: vAmbiance, hasard: vHasard, etiq: vEtiq, types: vTypes, achats: vAchats, suite: vSuite, editions: vEditions, histo: vHistorique, semaine: vSemaine, auto: vAuto, controle: vControle, decouvrir: vDecouvrir, manquants: vManquants })[tab]();
   if (tab === 'home' && typeof homeExtras === 'function') homeExtras();
@@ -1644,7 +1661,7 @@ function openFiche(id) {
     else if (k === 'pubdate') b[k] = isoDate(v);
     else b[k] = v;
     if (k === 'kind' && v && b.seriesId) {   // le genre d'une série s'applique à tous ses tomes
-      const autres = state.books.filter(x => x.id !== b.id && x.seriesId === b.seriesId && x.kind !== v);
+      const autres = window.sameSerie(b).filter(x => x.kind !== v);   // y compris quand la série existe en plusieurs fiches
       if (autres.length) { autres.forEach(x => { x.kind = v; }); toast(`Genre « ${KINDS[v] || v} » appliqué aux ${autres.length} autre(s) tome(s) de la série`); }
     }
     if (k === 'x.subgenre' && b.seriesId) {   // le sous-genre s'applique à toute la série
