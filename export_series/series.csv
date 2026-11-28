@@ -1,39 +1,41 @@
 ﻿serie;type;statut;total;tomes_possedes;dernier_tome_possede;dernier_tome_paru_connu;a_paraitre;a_chercher
-#DRCL Midnight Children;manga;en cours;;2;5;6;;oui
+#DRCL midnight children;manga;en cours;;2;5;6;;oui
+#Les mémés;bd;;;1;2;2;;oui
 #Lesmémés;bd;en cours;;1;1;1;;oui
 10th - à couper le souffle;manga;terminée;3;1;1;1;;non
 14-18;bd;terminée;10;10;10;10;;non
-1629... ou l'effrayante histoire des naufragés du Jakarta;comics;en cours;;2;2;2;;oui
+1629, ou l'effrayante histoire des naufragés du Jakarta;bd;en cours;;2;2;2;;oui
 1642;bd;terminée;2;2;2;2;;non
 1940 - Et si la France avait continué la guerre;bd;terminée;3;3;3;3;;non
-21st Century Boys;manga;terminée;2;1;2;2;;non
+20th century boys;manga;;;1;2;2;;oui
 28 jours plus tard;comics;terminée;6;5;5;5;;non
-2nd Love - Once Upon A Lie;manga;terminée;5;5;5;5;;non
-30 Jours de nuit Intégrale;comics;;;2;2;2;;oui
-343 Sword Squad;manga;en cours;3;2;2;2;;oui
-37 Seconds;manga;en cours;3;2;2;2;;oui
+2nd love - once upon a lie;manga;terminée;5;5;5;5;;non
+3 rue des mystères et autres histoires;bd;;;1;1;1;;oui
+30 jours de nuit;comics;;;2;2;2;;oui
+343 sword squad;manga;en cours;3;2;2;2;;oui
+37 seconds;manga;en cours;3;2;2;2;;oui
 4life;manga;terminée;2;2;2;2;;non
-5 Centimetres par seconde;manga;terminée;2;2;2;2;;non
-5 Minutes Forward;manga;terminée;7;7;7;7;;non
-6 Game;manga;terminée;3;3;3;3;;non
-7 Milliards d'Aiguilles;manga;terminée;4;4;4;4;;non
+5 minutes forward;manga;terminée;7;7;7;7;;non
+5cm per second;manga;;;2;2;2;;oui
+6 game;manga;terminée;3;3;3;3;;non
+7 milliards d'aiguilles;manga;terminée;4;4;4;4;;non
 7 Shades of zombie;roman;;;1;1;1;;oui
 8 Man Infinity;manga;terminée;6;5;6;6;;non
 80°c;manga;en cours;6;5;5;5;;oui
 900;roman;en cours;3;1;1;1;;oui
 <harmony/>;manga;terminée;4;4;4;4;;non
 A certain magical Index;manga;terminée;22;6;6;30;;non
-A coucher dehors;bd;terminée;2;2;2;2;;non
+À coucher dehors;rg;terminée;2;2;2;2;;non
 A couple of Cuckoos;manga;en cours;;2;27;28;;oui
 À faire peur;bd;en cours;;2;2;2;;oui
 A God Somewhere;bd;terminée;1;1;1;1;;non
-A Journey Beyond Heaven;manga;en cours;;11;11;13;;oui
+A journey beyond heaven;manga;en cours;;11;11;13;;oui
 A l'Assaut du Roi;manga;terminée;4;4;4;4;;non
 À l'ombre du convoi;bd;terminée;2;2;2;2;;non
 A l'origine des contes;bd;terminée;3;3;3;3;;non
 A la croisée des mondes;bd;en cours;;3;3;3;;oui
 À L’année Prochaine!;bd;en cours;;1;1;1;;oui
-A Silent Voice;manga;terminée;7;7;7;7;;non
+A silent voice;manga;terminée;7;7;7;7;;non
 A tes Côtés;manga;terminée;18;16;17;17;;non
 À travers ma fenêtre;roman;terminée;3;3;3;3;;non
 A.B.C. contre Poirot;manga;en cours;;1;1;2;;oui
@@ -54,7 +56,8 @@ Air Gear (Unlimited);manga;terminée;;3;3;7;;non
 Airman;bd;;;1;1;1;;oui
 Ajin;manga;terminée;17;17;17;17;;non
 Akane banashi;manga;en cours;;5;9;16;;oui
-Akari;manga;terminée;;9;9;9;;non
+Akari;manga;terminée;;8;9;9;;non
+Akari, hadashi no aitsu;manga;;;1;8;8;;oui
 Akatsuki;manga;terminée;9;9;9;9;;non
 Akira;manga;terminée;6;6;6;6;;non
 Akû Le Chasseur maudit;manga;terminée;5;5;5;5;;non
@@ -71,7 +74,7 @@ Alisik;bd;terminée;4;4;4;4;;non
 Alive Last Evolution;manga;terminée;21;21;21;21;;non
 All Free;manga;terminée;2;2;2;2;;non
 All Out !!;manga;en cours;17;15;15;16;;oui
-All you need is kill;manga;;;2;2;2;;oui
+All you need is kill;manga;terminée;2;2;2;2;;non
 Alouette;bd;terminée;;1;1;1;;non
 Alter Ego;bd;terminée;2;2;2;2;;non
 Alva dans la nuit;comics;en cours;;1;1;1;;oui
@@ -79,7 +82,7 @@ Amaury Broyan;bd;en cours;;1;3;3;;oui
 Amber Blake;bd;en cours;;3;3;3;;oui
 Ameiro Kouchakan Kandan;manga;terminée;2;2;2;2;;non
 Amère Russie;bd;terminée;2;1;1;1;;non
-American Parano;bd;;;3;4;4;;oui
+American parano;bd;;;4;4;4;;oui
 American Vampire;comics;terminée;10;5;5;5;;non
 American Vampire Legacy;comics;terminée;2;2;2;2;;non
 Amnesia;manga;terminée;3;3;3;3;;non
@@ -87,7 +90,7 @@ Amours fragiles;bd;terminée;9;9;9;9;;non
 Amy Pour la Vie;bd;en cours;;3;3;3;;oui
 Analog Drop;manga;terminée;2;2;2;2;;non
 And Yet You Are So Sweet;manga;en cours;;1;11;11;;oui
-And yet, you are so sweet;manga;en cours;15;10;10;12;;oui
+And yet, you are so sweet;manga;en cours;15;10;10;13;;oui
 Andréa Simard;roman;;;1;4;4;;oui
 Ange Leca;bd;en cours;;2;2;2;;oui
 Angel & Faith saison 10;comics;terminée;;5;5;5;;non
@@ -115,6 +118,7 @@ Arbos Anima;manga;terminée;6;5;5;5;;non
 Arcanum;manga;terminée;3;3;3;3;;non
 Arctica;bd;en cours;14;13;13;13;;oui
 Arifureta - de Zéro à Héros;manga;en cours;;15;15;15;;oui
+Arkham mysteries;bd;;;1;2;2;;oui
 Armelle et Mirko;bd;en cours;;1;1;1;;oui
 Army of Darknes;bd;;;4;4;4;;oui
 Arrête de me chauffer, Nagatoro;manga;terminée;;18;18;18;;non
@@ -134,6 +138,7 @@ Assassin's Creed - Uprising;bd;en cours;2;2;2;3;;oui
 Assassin's Creed - Valhalla;bd;;;2;2;2;;oui
 Assassin's Creed Blade of Shao Jun;manga;terminée;4;4;4;4;;non
 Assassin's Creed Dynasty;manga;en cours;;5;5;5;;oui
+Assassin's creed shadows - Les légendes d'Iga;manga;;;1;1;1;;oui
 Assassination classroom;manga;terminée;21;21;21;21;;non
 Astérix;roman;en cours;;41;41;41;;oui
 Astro Baby;manga;en cours;5;2;2;2;;oui
@@ -198,7 +203,7 @@ Beyond Evil;manga;terminée;4;4;4;4;;non
 Bienvenue au Club;manga;terminée;16;16;16;16;;non
 Big Order;manga;terminée;10;10;10;10;;non
 Big Rock;roman;;;2;2;2;;oui
-Big Under;roman;;;1;1;1;;oui
+Big under;comics;;;1;1;1;;oui
 Biguden;bd;terminée;3;3;3;3;;non
 Bikini Atoll;comics;terminée;3;3;3;3;;non
 Billion Dogs;manga;terminée;4;2;4;4;;non
@@ -221,7 +226,7 @@ Blanco;manga;;;4;4;4;;oui
 Bless;manga;en cours;;3;6;7;;oui
 Bless you;manga;terminée;5;5;5;5;;non
 Bleu Indigo;manga;terminée;17;17;17;17;;non
-Blitz;roman;terminée;2;2;2;2;;non
+Blitz;roman;terminée;2;3;6;6;;non
 Blizzard Axel;manga;terminée;;6;6;6;;non
 Block 109;roman;;;7;7;7;;oui
 Blood Blockade Battlefront;manga;terminée;;9;10;10;;non
@@ -439,7 +444,7 @@ Divergent;roman;terminée;3;1;2;2;;non
 Divines;manga;terminée;3;3;3;3;;non
 Dna²;manga;terminée;5;5;5;5;;non
 Docteur Yôkai;manga;terminée;15;4;12;12;;non
-Dog Signal;manga;en cours;;3;3;3;;oui
+Dog signal;manga;en cours;;3;3;3;;oui
 DoggyBags;bd;terminée;17;14;15;15;;non
 Doggybags One Shot;bd;;;2;2;2;;oui
 Doggybags présente;bd;terminée;3;1;1;1;;non
@@ -523,7 +528,7 @@ Fairy Girls;manga;terminée;4;4;4;4;;non
 Fall In Love False Angels;manga;en cours;;1;1;1;;oui
 Family Compo - Deluxe;manga;terminée;;12;12;12;;non
 Farmhand;comics;terminée;;4;4;5;;non
-Fauve, L'Exorciste Du Louvre;bd;en cours;;1;2;2;;oui
+Fauve, l'exorciste du Louvre;bd;en cours;;1;2;2;;oui
 Feral;comics;en cours;;1;1;1;;oui
 Fermat Kitchen;manga;en cours;;5;5;6;;oui
 Fermé pour la journée;bd;terminée;;2;2;2;;non
@@ -599,7 +604,7 @@ Gone with the wind;bd;en cours;;2;2;2;;oui
 Gourmet Détective;manga;en cours;;5;6;6;;oui
 Goze Hotaru;manga;terminée;3;3;3;3;;non
 Grand Blue;manga;en cours;;22;22;22;;oui
-Great Kaiju Gaea-Tima;manga;en cours;;3;3;4;;oui
+Great Kaiju Gaea-Tima;manga;en cours;;3;3;6;;oui
 Great Pacific;comics;terminée;3;1;1;1;;non
 Green Blood;manga;terminée;5;5;5;5;;non
 Green Manor;roman;terminée;3;3;3;3;;non
@@ -819,7 +824,7 @@ L'agence Pendergast;roman;;;1;1;1;;oui
 L'alchimiste;manga;;;3;3;3;;oui
 L'Allumeuse;manga;;;1;1;1;;oui
 L'ambulance 13;roman;;;9;9;9;;oui
-L'Amour entre les lignes;bd;en cours;;2;2;25;;oui
+L'amour entre les lignes;bd;en cours;;2;2;25;;oui
 L'amour est dans le thé;bd;;;9;9;11;;oui
 L'Arabe du Futur;bd;terminée;6;6;6;6;;non
 L'armée de l'ombre;bd;;;4;4;4;;oui
@@ -831,7 +836,7 @@ L'autre monde - INT;bd;;;2;2;2;;oui
 L'Aviateur;bd;en cours;;3;3;3;;oui
 L'Ecole Emportée;manga;terminée;;6;6;6;;non
 L'Empire Black;roman;;;1;4;4;;oui
-L'Épouse damnée et le chasseur de démons;bd;en cours;;2;3;3;;oui
+L'épouse damnée et le chasseur de démons;bd;en cours;;2;3;5;;oui
 L'Escadron de Catherine de Médicis;bd;en cours;;2;2;2;;oui
 L'éveil érotique de Carole;roman;;;1;1;1;;oui
 L'EXTRAordinaire Apothicaire;manga;en cours;;10;10;10;;oui
@@ -943,7 +948,7 @@ Le Dilemme de Toki;manga;terminée;3;3;3;3;;non
 Le Facteur de l'Espace;bd;en cours;;3;3;3;;oui
 Le fantastique voyage de Nicola au pays des démons;manga;en cours;;3;4;4;;oui
 Le Fil de l'Histoire Raconté par Ariane & Nino;roman;;;1;1;1;;oui
-Le Fil Rouge;bd;terminée;9;6;9;9;;non
+Le fil rouge;bd;terminée;9;6;9;9;;non
 Le fils de Taïwan;manga;en cours;;4;4;4;;oui
 Le Fléau;comics;terminée;;13;12;12;;non
 Le génie de Beyrouth;bd;en cours;;1;1;1;;oui
@@ -973,7 +978,7 @@ Le Pavillon des hommes;manga;terminée;19;19;19;19;;non
 Le péché originel de Takopi;manga;terminée;2;2;2;2;;non
 Le Pingouin;bd;en cours;;2;2;2;;oui
 Le Pouvoir des Innocents;bd;en cours;;15;15;15;;oui
-Le premier amour de Nezumi;manga;en cours;;1;1;1;;oui
+Le premier amour de Nezumi;manga;en cours;;1;1;5;;oui
 Le prince des ténèbres;manga;terminée;10;10;10;10;;non
 Le Prix du reste de ma vie;manga;terminée;3;3;3;3;;non
 Le rapport de Brodeck;bd;terminée;;2;2;2;;non
@@ -989,7 +994,7 @@ Le sommet des Dieux;manga;terminée;5;5;5;5;;non
 Le Spirou de;bd;terminée;;1;21;21;;non
 Le suaire;bd;en cours;;3;3;3;;oui
 Le Survivant;roman;;;1;1;1;;oui
-Le Syndrôme d'Abel;bd;terminée;;3;3;3;;non
+Le syndrome d'Abel;bd;terminée;;3;3;3;;non
 Le train des Orphelins;bd;;;8;8;8;;oui
 Le Troisième Gédéon;bd;en cours;;8;8;8;;oui
 Le troupeau aveugle;roman;;;2;2;2;;oui
@@ -1006,7 +1011,7 @@ Les Bâtisseurs;bd;en cours;;2;2;2;;oui
 Les beaux étés;bd;;;1;3;3;;oui
 Les Brigades Immunitaires Black;manga;terminée;8;8;8;8;;non
 Les Carnets de l'apothicaire;manga;en cours;;16;16;16;;oui
-Les Cent vues d'Utagawa;bd;en cours;;1;1;1;;oui
+Les cent vues d'Utagawa;bd;en cours;;1;1;2;;oui
 Les Charmes de l'infirmière;bd;;;4;4;4;;oui
 Les chasseurs d'écume;bd;;;8;8;8;;oui
 Les Chefs D Oeuvre De Lovecraft;bd;;;4;14;14;;oui
@@ -1048,7 +1053,7 @@ Les jardins de la peur;bd;terminée;;3;3;3;;non
 Les Justes parmi les nations;bd;en cours;;2;2;2;;oui
 Les lamentations de l'ageau;bd;;;4;5;5;;oui
 Les Liens du Sang;manga;terminée;17;16;16;17;;non
-Les mémés;roman;;;9;5;5;;oui
+Les Mémés;bd;;;3;5;5;;oui
 Les Mémoires de Vanitas;manga;en cours;;9;10;10;;oui
 Les Misérables;manga;;;10;8;8;;oui
 Les mondes d'Ewilan;roman;;;4;4;4;;oui
@@ -1060,7 +1065,7 @@ Les Mystères de Byton Cove;roman;;;1;3;3;;oui
 Les Nations Du Soleil Sanglant;manga;en cours;;2;2;2;;oui
 Les naufragés du Métropolitain;bd;en cours;;2;2;2;;oui
 Les nouvelles aventures de Bruce J. Hawker;bd;;;1;1;1;;oui
-Les Pestaculaires;bd;;;2;3;3;;oui
+Les Pestaculaires;bd;;;3;3;3;;oui
 Les pierres rouges;bd;;;2;2;2;;oui
 Les porteurs d'artefacts;bd;en cours;;1;2;2;;oui
 Les prisonniers du Kantō;manga;terminée;1;1;1;1;;non
@@ -1152,7 +1157,7 @@ Magical Girl Holy Shit;manga;en cours;;12;12;12;;oui
 Magical Girl of the end;manga;terminée;16;16;16;16;;non
 Magical Girl Site;manga;terminée;16;16;16;16;;non
 Magical Task Force Asuka;manga;terminée;14;14;14;14;;non
-Magilumière Co Ltd;manga;terminée;17;7;7;10;;non
+Magilumière Co. Ltd.;manga;terminée;17;7;7;10;;non
 Magister, l'école à l'hôpital;manga;terminée;;1;1;1;;non
 Magnum Opus;bd;en cours;;3;3;3;;oui
 Magu, God of Destruction;manga;terminée;9;9;9;9;;non
@@ -1199,7 +1204,7 @@ Medee;bd;en cours;;3;3;3;;oui
 Medusa Perfect Edition;manga;;;1;1;1;;oui
 Mekka Nikki;bd;en cours;;1;2;2;;oui
 Melody;bd;terminée;1;1;1;1;;non
-Melvile;bd;en cours;;4;3;3;;oui
+Melvile;bd;en cours;;3;3;3;;oui
 Memesis;manga;terminée;4;4;4;4;;non
 Mémoires d'un paysan Bas-Breton;bd;en cours;;3;3;3;;oui
 Mémoires horrifiques et burlesques d'un tueur;bd;terminée;2;2;2;2;;non
@@ -1220,7 +1225,7 @@ Mikado Boy;manga;terminée;4;4;4;4;;non
 Mille femmes blanches;bd;;;2;2;2;;oui
 Millenium;bd;;;6;6;6;;oui
 Millenium Darling;bd;en cours;;2;2;2;;oui
-Minato's Coin Laundry;manga;en cours;;4;5;5;;oui
+Minato's coin laundry;manga;en cours;;4;5;5;;oui
 Minimum;manga;terminée;7;7;7;7;;non
 Minor Arcana;comics;en cours;;1;1;1;;oui
 Mirai Nikki;manga;terminée;;12;12;12;;non
@@ -1453,7 +1458,7 @@ Rages;bd;;;1;1;1;;oui
 Rags;bd;terminée;;1;1;1;;non
 Rainbow;roman;terminée;;22;22;22;;non
 Rainbow Days;manga;;;16;15;15;;oui
-Ramen Akaneko;manga;en cours;;6;6;8;;oui
+Ramen Akaneko;manga;en cours;;6;6;9;;oui
 Rapa Nui;bd;;;1;1;1;;oui
 Rapaces;bd;;;4;4;4;;oui
 Ravage;bd;en cours;;3;3;3;;oui
@@ -1490,7 +1495,7 @@ Rose Hip Rose;manga;terminée;4;4;4;4;;non
 Rose Hip Zero;manga;terminée;5;5;5;5;;non
 Rosko;bd;;;2;2;2;;oui
 Royal Aubrac;bd;terminée;2;2;2;2;;non
-Rue de la Grande Truanderie;bd;en cours;;2;1;1;;oui
+Rue de la Grande Truanderie;bd;en cours;;3;2;2;;oui
 Runaways;bd;;;3;3;3;;oui
 Running Girl;manga;terminée;;3;3;3;;non
 Ruridragon;manga;en cours;;2;2;4;;oui
@@ -1543,7 +1548,7 @@ Section de recherches;bd;;;2;2;2;;oui
 Seizon Life;manga;terminée;3;3;3;3;;non
 Self Storage;bd;;;2;2;2;;oui
 Sengoku – Chronique d'une ère guerrière;manga;;;4;4;4;;oui
-Sérénade Pour Une Pluie De Larmes;manga;en cours;;4;4;5;;oui
+Sérénade pour une pluie de larmes;manga;en cours;;4;4;5;;oui
 Service après-mort;roman;;;1;1;1;;oui
 Seul au monde;bd;en cours;;4;4;4;;oui
 Seuls;roman;;;16;16;16;;oui
@@ -1557,7 +1562,7 @@ Share;manga;terminée;;3;3;3;;non
 Sharko et Henebelle;bd;;;4;4;4;;oui
 Shaun Of The Dead;bd;;;1;1;1;;oui
 She Is Beautiful;manga;terminée;6;5;6;6;;non
-Shelter Of Love;manga;en cours;8;3;4;6;;oui
+Shelter of love;manga;en cours;8;3;4;6;;oui
 Sherlock Holmes & le nécronomicon;bd;;;2;2;2;;oui
 Sherlock Holmes contre Arsène Lupin;bd;en cours;;1;1;1;;oui
 Sherman;bd;;;8;8;8;;oui
@@ -1585,7 +1590,7 @@ Silver Wolf - Blood Bone;manga;terminée;16;16;16;16;;non
 Simon Dark;bd;terminée;2;2;2;2;;non
 Simon Says;roman;;;1;1;1;;oui
 Simone;bd;;;3;3;3;;oui
-Simple Comme L 'Amour;manga;;;3;4;4;;oui
+Simple Comme L 'Amour;manga;en cours;14;3;4;4;;oui
 Sing Yesterday For Me;manga;terminée;;1;6;6;;non
 Sinners;bd;en cours;7;6;6;6;;oui
 Skeleton Double;manga;terminée;5;5;5;5;;non
@@ -1711,14 +1716,14 @@ The Quintessential Quintuplets;manga;terminée;14;14;14;14;;non
 The rain;roman;;;1;1;1;;oui
 The Royal Thorns;roman;;;1;4;4;;oui
 The Shiunji Family Children;manga;en cours;;5;5;8;;oui
-The Strange House;bd;en cours;;3;3;3;;oui
+The strange house;bd;en cours;;3;3;3;;oui
 The summer Hikaru died;manga;en cours;;6;7;7;;oui
 The Testament of Sister New Devil;manga;terminée;;9;9;9;;non
 The Unnamed - Redcoat;bd;en cours;;1;1;1;;oui
 The unnamed Geige;bd;;;1;1;1;;oui
 The unnamed Geiger;comics;;;1;1;1;;oui
 The Unwritten;comics;terminée;;2;2;11;;non
-The Wizard and the Red Pilgrim;manga;en cours;;2;2;2;;oui
+The wizard and the red pilgrim;manga;en cours;;2;2;2;;oui
 The World's Best Boyfriend;manga;;;7;7;7;;oui
 The X-Files;bd;terminée;;5;5;5;;non
 The X-Files Archives;bd;en cours;;4;4;4;;oui
@@ -1752,7 +1757,7 @@ Tokyo ghoul : Re;manga;terminée;16;16;16;16;;non
 Tokyo Magnitude 8;manga;terminée;5;5;5;5;;non
 Tokyo Mystery Café;bd;en cours;;2;2;2;;oui
 Tokyo Revengers Side Stories;bd;terminée;;2;2;2;;non
-Tokyo Shinobi Squad;manga;en cours;;3;3;3;;oui
+Tokyo Shinobi Squad;manga;en cours;3;3;3;3;;oui
 Tokyo, ces jours-ci;manga;terminée;3;3;3;3;;non
 Ton Visage Au Clair De Lune;manga;en cours;;3;10;10;;oui
 Tonikaku Kawaii;manga;en cours;;8;8;8;;oui
@@ -1860,7 +1865,7 @@ Walking Dead;bd;terminée;;35;35;35;;non
 Wallman;manga;terminée;3;3;3;3;;non
 Waltz;manga;en cours;;6;6;6;;oui
 Wandering Souls;bd;terminée;;2;2;2;;non
-We Live;bd;;;2;2;2;;oui
+We live;comics;;;2;2;2;;oui
 We never learn;manga;terminée;21;21;21;21;;non
 We Only Find Them When They're Dead;bd;terminée;;3;3;3;;non
 Welcome back, Alice;manga;terminée;7;5;5;7;;non
