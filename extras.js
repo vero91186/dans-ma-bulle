@@ -395,7 +395,7 @@ function vDups() {
     <p class="mut">Ces livres existent plusieurs fois dans Calibre (même ISBN, même titre et auteur, ou même tome de la même série). Pour chaque groupe, la fiche <b>conseillée</b> est la plus complète : supprime les autres <b>directement dans Calibre</b> (repère-les avec leur n° Calibre). À la synchro suivante, elles disparaissent aussi du site. Rien n’est modifié ici.</p>
     ${groups.length ? '' : '<p>Aucun doublon probable dans Calibre 🎉</p>'}
     ${groups.slice(0, dupLim).map((g, gi) => `<div class="card dpg"><div class="mut">${esc(seriesById(g[0].seriesId)?.name || g[0].title)}${g[0].tome ? ' · T' + g[0].tome : ''}</div>
-      <div class="dprow">${g.map((b, j) => `<div class="dpc ${j === 0 ? 'rec' : ''}"><div class="dpcv" style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}"></div>
+      <div class="dprow">${g.map((b, j) => `<div class="dpc ${j === 0 ? 'rec' : ''}" data-fiche="${b.id}" style="cursor:pointer" title="Ouvrir la fiche"><div class="dpcv" style="${coverOf(b) ? `background-image:url('${esc(coverOf(b))}')` : ''}"></div>
         <div class="dpt"><b>${esc(b.title)}</b> ${j === 0 ? '<span class="chip soon">à garder</span>' : '<span class="chip">à supprimer dans Calibre</span>'}</div>
         <div class="mut">${esc(authorsText(b))}</div>
         <div class="mut">${[b.tome ? 'T' + b.tome : '', b.publisher, b.pubdate && b.pubdate.slice(0, 4), b.isbn].filter(Boolean).map(esc).join(' · ')}</div>
@@ -404,6 +404,7 @@ function vDups() {
     ${groups.length > dupLim ? `<button class="ghost" id="dp-more" style="width:100%;margin:10px 0">Afficher plus (${groups.length - dupLim})</button>` : ''}`;
   $('#dp-back').onclick = () => { tab = 'library'; render(); };
   if ($('#dp-more')) $('#dp-more').onclick = () => { dupLim += 25; vDups(); };
+  view.querySelectorAll('[data-fiche]').forEach(c => c.onclick = () => openFiche(c.dataset.fiche));
   view.querySelectorAll('[data-both]').forEach(b => b.onclick = () => { undoBegin(groups[+b.dataset.both]); groups[+b.dataset.both].forEach(x => x.extra = Object.assign({}, x.extra || {}, { nodup: true })); undoEnd('Pas des doublons'); save(); toast('Noté : ce ne sont pas des doublons'); vDups(); });
 }
 
