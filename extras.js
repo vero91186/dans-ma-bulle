@@ -415,7 +415,7 @@ function vShop() {
   const names = [...groups.keys()].sort((a, b) => (a === 'Autres livres') - (b === 'Autres livres') || a.localeCompare(b, 'fr'));
   names.forEach(n => groups.get(n).sort((a, b) => (a.tome || 0) - (b.tome || 0) || a.title.localeCompare(b.title, 'fr')));
   const q = b => encodeURIComponent(b.isbn || b.title + ' ' + (b.authors || '').split(/[,&]/)[0]);
-  const links = b => `<a href="https://www.bdfugue.com/a/?ean=${esc((b.isbn || '').replace(/\D/g, ''))}" target="_blank" rel="noopener" class="${b.isbn ? '' : 'off'}">BDfugue</a><a href="https://www.fnac.com/SearchResult/ResultList.aspx?Search=${q(b)}" target="_blank" rel="noopener">Fnac</a><a href="https://www.decitre.fr/rechercher/result?q=${q(b)}" target="_blank" rel="noopener">Decitre</a><a href="https://www.amazon.fr/s?k=${q(b)}" target="_blank" rel="noopener">Amazon</a>`;
+  const links = b => `<a href="https://www.amazon.fr/s?k=${q(b)}" target="_blank" rel="noopener">Amazon</a>`;
   view.innerHTML = `<div class="row noprint"><h2 style="flex:3">🛒 Liste de courses</h2><button class="ghost" id="sh-back" style="flex:0;white-space:nowrap">← Retour</button></div>
     <p class="mut noprint">${wish.length} livre(s) souhaité(s). Coche « acheté » quand c’est fait : le livre passe dans ta bibliothèque.</p>
     <div class="row noprint"><button class="ghost" id="sh-print">🖨 Imprimer / PDF</button><button class="ghost" id="sh-copy">Copier la liste</button></div>

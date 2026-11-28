@@ -75,9 +75,9 @@
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[target^="ml-bdf-"]'); if (a) { try { localStorage.setItem('ml_bdf_target', JSON.stringify({ id: a.getAttribute('target').slice(7), t: Date.now() })); } catch (_) {} } }, true);
 
   const bloc = () => {
-    const bd = document.getElementById('bm-box'); if (!bd || document.getElementById('bm-amz-box')) return;
+    const bd = document.getElementById('impres'); if (!bd || document.getElementById('bm-amz-box')) return;
     const box = document.createElement('div'); box.id = 'bm-amz-box'; box.style.cssText = 'margin-top:16px';
-    box.innerHTML = '<h2>Importer depuis Amazon (romans)</h2><p class="mut">Même principe : glisse ce bouton dans ta barre de favoris, ouvre un livre sur Amazon.fr puis clique sur le favori. Titre, auteur, éditeur, date, pages, ISBN, prix, couverture, résumé et sous-genre sont repris dans la fiche.</p>'
+    box.innerHTML = '<h2>Importer depuis Amazon</h2><p class="mut">Même principe : glisse ce bouton dans ta barre de favoris, ouvre un livre sur Amazon.fr puis clique sur le favori. Titre, auteur, éditeur, date, pages, ISBN, prix, couverture, résumé et sous-genre sont repris dans la fiche.</p>'
       + '<div class="row"><a id="bm-amz-link" class="primary" style="display:inline-block;padding:8px 14px;border-radius:8px;text-decoration:none;flex:0;white-space:nowrap">📖 Importer depuis Amazon</a><button class="ghost" id="bm-amz-copy" style="flex:0;white-space:nowrap">Copier le code</button></div>';
     bd.insertAdjacentElement('afterend', box);
     const a = document.getElementById('bm-amz-link'); a.setAttribute('href', bmCode); a.onclick = e => { e.preventDefault(); toast && toast('Glisse ce bouton dans ta barre de favoris'); };

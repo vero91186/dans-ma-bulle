@@ -222,6 +222,7 @@
 
   /* ----- Bloc dans Réglages ----- */
   const bloc = () => {
+    return;   /* bloc BDfugue retiré des Réglages : tout part d'Amazon (extras11.js) */
     const imp = document.getElementById('impres'); if (!imp || document.getElementById('bm-box')) return;
     const box = document.createElement('div'); box.id = 'bm-box'; box.style.cssText = 'margin-top:16px';
     box.innerHTML = '<h2>Importer depuis BDfugue</h2><p class="mut">1. Glisse ce bouton dans ta barre de favoris (ou copie le code pour créer un favori à la main).<br>2. Ouvre un livre sur BDfugue, clique sur le favori : la fiche s’ouvre ici, pré-remplie. Tu vérifies puis tu enregistres.</p>'
