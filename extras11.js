@@ -50,6 +50,11 @@
     /* type d'après le rayon : Manga, Bandes dessinées, Comics, Roman graphique ; sinon roman */
     var rayon = bc.join(' ').toLowerCase(), kind = /roman(s)? graphique/.test(rayon) ? 'rg' : /manga|webtoon|manhwa/.test(rayon) ? 'manga' : /comics?\b/.test(rayon) ? 'comics' : /bandes? dessin|\bbd\b/.test(rayon) ? 'bd' : 'roman';
     if (kind !== 'roman' && sub && /^(manga|mangas|bandes? dessin[ée]es?|bd|comics?|romans? graphiques?|livres?)$/i.test(sub)) sub = '';
+    /* manga : le sous-genre (Shojo, Shonen, Seinen, Josei…) est souvent absent du fil d'Ariane ; il figure dans « Classement des meilleures ventes : 2 512 en Manga shōjo » */
+    if (kind === 'manga') {
+      var rk = (TXT + ' ' + doc.body.textContent).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/\ben\s+manga\s+(shojo|shoujo|shonen|shounen|seinen|josei|yaoi|yuri)(?![a-z])/);
+      if (rk) { var MG = { shojo: 'Shojo', shoujo: 'Shojo', shonen: 'Shonen', shounen: 'Shonen', seinen: 'Seinen', josei: 'Josei', yaoi: 'Yaoi', yuri: 'Yuri' }; sub = MG[rk[1]]; }
+    }
     /* série et numéro de tome : « Livre 3 sur 3 : The Horizon » (3e tome d'une série de 3), sinon « … - Tome 3 » dans le titre */
     var serie = '', tome = '', total = '', ls = TXT.match(/Livre\s+(\d+)\s+sur\s+(\d+)\s*:\s*([^\n|]+)/i);
     if (ls) { tome = ls[1]; total = ls[2]; serie = T(ls[3]); }
