@@ -42,7 +42,9 @@
     var pages = (get(/^Nombre de pages|^Pages|^Broch[ée]|^Poche|^Reli[ée]/i).match(/\d+/) || [''])[0];
     /* sous-genre : dernier élément du fil d'Ariane (« Fantastique et Terreur »), première lettre en majuscule */
     var bc = []; doc.querySelectorAll('#wayfinding-breadcrumbs_feature_div li:not(.a-breadcrumb-divider) a, #wayfinding-breadcrumbs_container li:not(.a-breadcrumb-divider) a').forEach(function (a) { var t = T(a.textContent); if (t) bc.push(t); });
-    var sub = bc.length > 1 ? bc[bc.length - 1] : '';
+    /* sous-genre = 1er niveau après « Livres » (« Mystère et suspense »), sans descendre plus bas ; pour Manga / BD / Comics, le niveau qui suit le type (« Seinen ») */
+    var si = 1; if (bc[1] && /^(manga|mangas|bandes? dessin[ée]es?|bd|comics?|romans? graphiques?|webtoons?)$/i.test(bc[1])) si = 2;
+    var sub = bc.length > si ? bc[si] : '';
     if (/^livres?$/i.test(sub)) sub = '';
     if (sub) sub = sub.charAt(0).toUpperCase() + sub.slice(1);
     /* type d'après le rayon : Manga, Bandes dessinées, Comics, Roman graphique ; sinon roman */
