@@ -39,7 +39,14 @@ async function writeCache() {
 /* Tomes d'une même série, même si la série existe en plusieurs fiches (« Harmony » / « <harmony/> », « Les mémés » / « #Les mémés »…) : comparaison sur le nom sans accents ni signes */
 const serieKey = b => { const sr = b.seriesId ? (state.series.find(x => x.id === b.seriesId) || null) : null; return sr ? String(sr.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '') : ''; };
 window.sameSerie = b => { if (!b.seriesId) return []; const k = serieKey(b); return state.books.filter(x => x !== b && x.seriesId && (x.seriesId === b.seriesId || (k && serieKey(x) === k))); };
+/* Règle permanente : le titre d'un livre et le nom d'une série commencent toujours par une majuscule */
+const MAJ1 = t => (typeof t === 'string' && /^[a-zà-ÿ]/.test(t)) ? t[0].toUpperCase() + t.slice(1) : t;
+function majusculesTitres() {
+  for (const b of state.books) if (b.title && MAJ1(b.title) !== b.title) b.title = MAJ1(b.title);
+  for (const x of state.series) if (x.name && MAJ1(x.name) !== x.name) x.name = MAJ1(x.name);
+}
 function save() {
+  majusculesTitres();
   saveVer++; if (typeof cloudOn !== 'undefined' && cloudOn) state.dirty = true;
   clearTimeout(saveT);
   saveT = setTimeout(() => { writeCache(); if (window.cloudPush) window.cloudPush(); }, 150);

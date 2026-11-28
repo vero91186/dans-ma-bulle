@@ -407,6 +407,11 @@ for c in calibre:
         maj.append(ligne)
 
 def envoyer(table, rows, taille=400, upsert=False):
+    # Règle permanente : titre de livre et nom de série commencent toujours par une majuscule
+    for _r in rows:
+        for _k in ('title', 'name'):
+            _v = _r.get(_k)
+            if isinstance(_v, str) and _v[:1].islower(): _r[_k] = _v[0].upper() + _v[1:]
     suffixe = '?on_conflict=user_id,id' if upsert else ''
     extra = {'Prefer': 'resolution=merge-duplicates,return=minimal' if upsert else 'return=minimal'}
     for i in range(0, len(rows), taille):
