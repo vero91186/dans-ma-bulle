@@ -26,6 +26,7 @@ label{display:block;font-size:.8rem;color:var(--mut);margin:10px 0 3px}
 .badge.read{background:var(--ok)}
 .badge.dup{left:auto;right:6px;background:var(--acc)}
 .badge.bdf{top:auto;bottom:6px;left:6px;background:#0e7490}
+.badge.amz{background:#b45309}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:10px}
 .mut{color:var(--mut);font-size:.85rem}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
