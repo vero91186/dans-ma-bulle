@@ -192,7 +192,7 @@
       { const deja = [ex].concat(window.sameSerie ? window.sameSerie(ex) : []).some(x => x.extra && String(x.extra.subgenre || '').trim()); if (deja && !AMZ) delete plus.subgenre; }   /* Amazon fait foi : son sous-genre remplace l'ancien */
       Object.entries(plus).forEach(([k, v]) => { if (String((ex.extra || {})[k] || '') !== v) ajout.push({ illus: 'illustrateur', trad: 'traducteur', subgenre: 'sous-genre' }[k]); });
       if (plus.subgenre) (window.sameSerie ? window.sameSerie(ex) : []).forEach(x => { x.extra = Object.assign({}, x.extra, { subgenre: plus.subgenre }); });   /* le sous-genre s'applique à toute la série */
-      ex.extra = Object.assign({}, ex.extra, plus, { [MK]: new Date().toISOString().slice(0, 10), [AMZ ? 'amzInfo' : 'bdfInfo']: 'Genre lu : « ' + S(d.genraw) + ' »' });   /* repère « fiche BDfugue » (filtre de la Bibliothèque) */
+      ex.extra = Object.assign({}, ex.extra, plus, { [MK]: new Date().toISOString().slice(0, 10), [AMZ ? 'amzInfo' : 'bdfInfo']: 'Genre lu : « ' + S(d.genraw) + ' »' }, AMZ ? { bdfugue: undefined, bdfInfo: undefined } : {});   /* un import Amazon remplace l'ancien repère BDfugue */   /* repère « fiche BDfugue » (filtre de la Bibliothèque) */
       if (typeof save === 'function') { save(); if (typeof render === 'function') render(); }
       openFiche(ex.id);
       toast((ajout.length ? 'Fiche existante mise à jour d\'après ' + SRC + ' : ' + ajout.join(', ') : 'Déjà dans ta bibliothèque : rien à compléter') + (S(d.sub) ? '' : ' — sous-genre non trouvé sur la page (Genre lu : « ' + S(d.genraw) + ' »)'), 9000);
