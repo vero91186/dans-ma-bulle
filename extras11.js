@@ -45,11 +45,20 @@
     var sub = bc.length > 1 ? bc[bc.length - 1] : '';
     if (/^livres?$/i.test(sub)) sub = '';
     if (sub) sub = sub.charAt(0).toUpperCase() + sub.slice(1);
+    /* type d'après le rayon : Manga, Bandes dessinées, Comics, Roman graphique ; sinon roman */
+    var rayon = bc.join(' ').toLowerCase(), kind = /roman(s)? graphique/.test(rayon) ? 'rg' : /manga|webtoon|manhwa/.test(rayon) ? 'manga' : /comics?\b/.test(rayon) ? 'comics' : /bandes? dessin|\bbd\b/.test(rayon) ? 'bd' : 'roman';
+    if (kind !== 'roman' && sub && /^(manga|mangas|bandes? dessin[ée]es?|bd|comics?|romans? graphiques?|livres?)$/i.test(sub)) sub = '';
+    /* série et numéro de tome : « Livre 3 sur 3 : The Horizon » (3e tome d'une série de 3), sinon « … - Tome 3 » dans le titre */
+    var serie = '', tome = '', total = '', ls = TXT.match(/Livre\s+(\d+)\s+sur\s+(\d+)\s*:\s*([^\n|]+)/i);
+    if (ls) { tome = ls[1]; total = ls[2]; serie = T(ls[3]); } else { for (var lk in D) { var lm = /^Livre\s+(\d+)\s+sur\s+(\d+)/i.exec(lk); if (lm) { tome = lm[1]; total = lm[2]; serie = D[lk]; break; } } }
+    var tm = title.match(/^(.*?)\s*[-–,:]?\s*(?:tome|t\.?)\s*(\d+)(?:\s*[-:–].*)?$/i);
+    if (tm) { if (!tome) tome = tm[2]; if (!serie) serie = T(tm[1]); }
+    if (kind === 'roman') { serie = ''; tome = ''; total = ''; }   /* romans : pas de série créée d'après Amazon */
     var cov = doc.querySelector('#landingImage, #imgBlkFront, #ebooksImgBlkFront'), cover = cov ? (cov.getAttribute('data-old-hires') || cov.getAttribute('src') || '') : '';
     if (!/^https?:/.test(cover)) { var mo = doc.querySelector('meta[property="og:image"]'); cover = mo ? mo.content : ''; }
     var de = doc.querySelector('#bookDescription_feature_div .a-expander-content, #bookDescription_feature_div, #productDescription'), sm = de ? T(de.textContent) : '';
     var canon = doc.querySelector('link[rel=canonical]'), src = canon ? canon.href : url;
-    return { title: title, authors: aut.join(', '), publisher: get(/^[ÉE]diteur/i).replace(/\s*\(.*\)\s*$/, ''), isbn: isbn, pubdate: date, summary: sm, cover: cover, kind: 'roman', series: '', tome: '', pages: pages, illus: ill.join(', '), trad: tra.join(', '), price: price, sub: sub, genraw: bc.join(' › '), src: /amazon\./i.test(src) ? src : url };
+    return { title: serie && tome ? serie + ' T' + tome : title, authors: aut.join(', '), publisher: get(/^[ÉE]diteur/i).replace(/\s*\(.*\)\s*$/, ''), isbn: isbn, pubdate: date, summary: sm, cover: cover, kind: kind, series: serie, tome: tome, total: total, pages: pages, illus: ill.join(', '), trad: tra.join(', '), price: price, sub: sub, genraw: bc.join(' › '), src: /amazon\./i.test(src) ? src : url };
   }
   const BM = function (APP, parse) {
     try {

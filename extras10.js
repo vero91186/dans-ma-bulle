@@ -163,7 +163,7 @@
     if (ex) {
       const ajout = [], fill = (k, v, nom) => { if (v && String(ex[k] || '').trim() !== String(v).trim()) { ex[k] = v; ajout.push(nom); } };   /* BDfugue prime : sa valeur remplace celle de la fiche */
       fill('summary', S(d.summary), 'résumé'); fill('pubdate', S(d.pubdate), 'date de parution'); fill('publisher', S(d.publisher), 'éditeur');
-      fill('cover', S(d.cover), 'couverture'); fill('authors', S(d.authors), 'auteur'); fill('isbn', S(d.isbn), 'ISBN'); fill('kind', KINDS[d.kind] && !(AMZ && ex.kind) ? d.kind : '', 'type');
+      fill('cover', S(d.cover), 'couverture'); fill('authors', S(d.authors), 'auteur'); fill('isbn', S(d.isbn), 'ISBN'); fill('kind', KINDS[d.kind] && !(AMZ && ex.kind && d.kind === 'roman') ? d.kind : '', 'type');
       if (+d.pages && ex.pages !== +d.pages) { ex.pages = +d.pages; ajout.push('pages'); }
       /* livre de série : le titre suit la règle « Série T01 » ; corrigé d'après BDfugue s'il est faux (faute de frappe, T1 au lieu de T01…) */
       if (S(d.series).trim() && cand.tome) { const bon = S(d.series).trim() + ' T' + String(cand.tome).padStart(2, '0'); if (ex.title !== bon) { ex.title = bon; ajout.push('titre'); } }
@@ -182,10 +182,12 @@
         state.books.forEach(x => { if (x.seriesId === serEx.id && +x.tome > 0 && proche(baseDe(x.title), ancien)) { const t = nomBon + ' T' + String(+x.tome).padStart(2, '0'); if (x.title !== t) { x.title = t; n++; } } });
         ajout.push('série renommée « ' + nomBon + ' »' + (n ? ' et ' + n + ' titre(s) de tome mis à jour' : ''));
       }
+      /* nombre de tomes de la série (Amazon : « Livre 3 sur 3 ») : complète le total s'il manque */
+      if (+d.total && ex.seriesId && typeof seriesById === 'function') { const s5 = seriesById(ex.seriesId); if (s5 && !(+s5.total >= +d.total)) { s5.total = +d.total; ajout.push('nombre de tomes (' + d.total + ')'); } }
       /* livre de série : la fiche affiche le résumé de la série, pas celui du tome */
       if (ex.seriesId && typeof seriesById === 'function') { const s3 = seriesById(ex.seriesId); const r3 = String(ex.summary || '').trim(); if (s3 && !String(s3.summary || '').trim() && r3) { s3.summary = r3; ajout.push('résumé de la série'); } }
       /* le genre d'une série s'applique à tous ses tomes */
-      if (!AMZ && KINDS[d.kind] && ex.seriesId) { let nk = 0; (window.sameSerie ? window.sameSerie(ex) : state.books.filter(x => x !== ex && x.seriesId === ex.seriesId)).forEach(x => { if (x.kind !== d.kind) { x.kind = d.kind; nk++; } }); if (nk) ajout.push('genre des ' + nk + ' autre(s) tome(s)'); }
+      if (!(AMZ && d.kind === 'roman') && KINDS[d.kind] && ex.seriesId) { let nk = 0; (window.sameSerie ? window.sameSerie(ex) : state.books.filter(x => x !== ex && x.seriesId === ex.seriesId)).forEach(x => { if (x.kind !== d.kind) { x.kind = d.kind; nk++; } }); if (nk) ajout.push('genre des ' + nk + ' autre(s) tome(s)'); }
       const plus = {}; if (S(d.illus)) plus.illus = S(d.illus); if (S(d.trad)) plus.trad = S(d.trad); if (S(d.price)) plus.price = S(d.price); if (S(d.sub)) plus.subgenre = S(d.sub);
       /* sous-genre déjà renseigné (sur la fiche ou sur un tome de la série) : l'import n'y touche pas ; il ne complète que s'il manque */
       { const deja = [ex].concat(window.sameSerie ? window.sameSerie(ex) : []).some(x => x.extra && String(x.extra.subgenre || '').trim()); if (deja) delete plus.subgenre; }
