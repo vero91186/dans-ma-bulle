@@ -85,6 +85,19 @@
   /* clic sur « Recherche Amazon » : mémorise la fiche d'origine (l'import la mettra à jour) */
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[target^="ml-bdf-"]'); if (a) { try { localStorage.setItem('ml_bdf_target', JSON.stringify({ id: a.getAttribute('target').slice(7), t: Date.now() })); } catch (_) {} } }, true);
 
+  /* compteur en direct des fiches complétées avec Amazon (pastille en bas à gauche) */
+  const compteur = () => {
+    try {
+      if (typeof state === 'undefined' || !state.books || !state.books.length) return;
+      let el = document.getElementById('amz-count');
+      if (!el) { el = document.createElement('div'); el.id = 'amz-count'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:50;background:#b45309;color:#fff;font:600 .78rem system-ui,sans-serif;padding:5px 10px;border-radius:14px;opacity:.92;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.35)'; document.body.appendChild(el); }
+      const auj = new Date().toISOString().slice(0, 10); let tot = 0, ok = 0, jour = 0;
+      state.books.forEach(b => { if (b.status === 'wish') return; tot++; const a = b.extra && b.extra.amazon; if (a) { ok++; if (a === auj) jour++; } });
+      const txt = '📖 Amazon : ' + ok.toLocaleString('fr-FR') + ' / ' + tot.toLocaleString('fr-FR') + ' · aujourd’hui ' + jour;
+      if (el.textContent !== txt) el.textContent = txt;
+    } catch (_) {}
+  };
+  setInterval(compteur, 1500);
   const bloc = () => {
     const bd = document.getElementById('impres'); if (!bd || document.getElementById('bm-amz-box')) return;
     const box = document.createElement('div'); box.id = 'bm-amz-box'; box.style.cssText = 'margin-top:16px';
