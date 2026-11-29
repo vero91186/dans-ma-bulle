@@ -92,7 +92,7 @@
       let el = document.getElementById('amz-count');
       if (!el) { el = document.createElement('div'); el.id = 'amz-count'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:10px;bottom:10px;max-width:calc(100vw - 20px);z-index:50;background:#b45309;color:#fff;font:600 .78rem system-ui,sans-serif;padding:5px 10px;border-radius:14px;opacity:.92;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.35)'; document.body.appendChild(el); }
       const auj = new Date().toISOString().slice(0, 10); let tot = 0, ok = 0, jour = 0, rec = 0; const DJ = 86400000, FEN = 14, lim = new Date(Date.now() - (FEN - 1) * DJ).toISOString().slice(0, 10); let prem = auj;
-      state.books.forEach(b => { if (b.status === 'wish') return; tot++; const a = b.extra && b.extra.amazon; if (a) { ok++; if (a === auj) jour++; if (a >= lim) rec++; if (a < prem) prem = a; } });
+      state.books.forEach(b => { if (b.status === 'wish' || (b.extra && b.extra.removed)) return; tot++; const a = b.extra && b.extra.amazon; if (a) { ok++; if (a === auj) jour++; if (a >= lim) rec++; if (a < prem) prem = a; } });
       /* rythme = fiches faites par jour sur les 14 derniers jours (ou depuis le premier jour si moins de 14 jours) → jours restants et date de fin */
       const nbj = Math.max(1, Math.min(FEN, Math.round((Date.parse(auj) - Date.parse(prem)) / DJ) + 1)), rythme = rec / nbj, reste = tot - ok;
       let fin = '';
@@ -103,6 +103,17 @@
     } catch (_) {}
   };
   setInterval(compteur, 1500);
+  /* ajouts / retraits faits dans Calibre : le site ne relit la base qu'à l'ouverture ; on la relit ici toutes les 2 min (si rien n'est en cours d'édition) pour que le reste à faire suive */
+  let dernierRecalc = Date.now();
+  const relire = async () => {
+    try {
+      if (document.visibilityState !== 'visible' || typeof pullAndMerge !== 'function' || typeof state === 'undefined' || state.dirty) return;
+      if ((typeof pushing !== 'undefined' && pushing) || (typeof dlg !== 'undefined' && dlg.open) || Date.now() - dernierRecalc < 90000) return;
+      dernierRecalc = Date.now(); await pullAndMerge(); compteur();
+    } catch (_) {}
+  };
+  setInterval(relire, 120000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(relire, 500); });
   const bloc = () => {
     const bd = document.getElementById('impres'); if (!bd || document.getElementById('bm-amz-box')) return;
     const box = document.createElement('div'); box.id = 'bm-amz-box'; box.style.cssText = 'margin-top:16px';
