@@ -90,10 +90,15 @@
     try {
       if (typeof state === 'undefined' || !state.books || !state.books.length) return;
       let el = document.getElementById('amz-count');
-      if (!el) { el = document.createElement('div'); el.id = 'amz-count'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:50;background:#b45309;color:#fff;font:600 .78rem system-ui,sans-serif;padding:5px 10px;border-radius:14px;opacity:.92;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.35)'; document.body.appendChild(el); }
-      const auj = new Date().toISOString().slice(0, 10); let tot = 0, ok = 0, jour = 0;
-      state.books.forEach(b => { if (b.status === 'wish') return; tot++; const a = b.extra && b.extra.amazon; if (a) { ok++; if (a === auj) jour++; } });
-      const txt = '📖 Amazon : ' + ok.toLocaleString('fr-FR') + ' / ' + tot.toLocaleString('fr-FR') + ' · aujourd’hui ' + jour;
+      if (!el) { el = document.createElement('div'); el.id = 'amz-count'; el.setAttribute('role', 'status'); el.style.cssText = 'position:fixed;left:10px;bottom:10px;max-width:calc(100vw - 20px);z-index:50;background:#b45309;color:#fff;font:600 .78rem system-ui,sans-serif;padding:5px 10px;border-radius:14px;opacity:.92;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.35)'; document.body.appendChild(el); }
+      const auj = new Date().toISOString().slice(0, 10); let tot = 0, ok = 0, jour = 0, rec = 0; const DJ = 86400000, FEN = 14, lim = new Date(Date.now() - (FEN - 1) * DJ).toISOString().slice(0, 10); let prem = auj;
+      state.books.forEach(b => { if (b.status === 'wish') return; tot++; const a = b.extra && b.extra.amazon; if (a) { ok++; if (a === auj) jour++; if (a >= lim) rec++; if (a < prem) prem = a; } });
+      /* rythme = fiches faites par jour sur les 14 derniers jours (ou depuis le premier jour si moins de 14 jours) → jours restants et date de fin */
+      const nbj = Math.max(1, Math.min(FEN, Math.round((Date.parse(auj) - Date.parse(prem)) / DJ) + 1)), rythme = rec / nbj, reste = tot - ok;
+      let fin = '';
+      if (reste <= 0) fin = ' · terminé 🎉';
+      else if (rythme > 0) { const nj = Math.ceil(reste / rythme), d = new Date(Date.now() + nj * DJ); fin = ' · reste ' + reste.toLocaleString('fr-FR') + ' · ' + (Math.round(rythme * 10) / 10).toLocaleString('fr-FR') + '/j → ~' + nj.toLocaleString('fr-FR') + ' j (fin ' + d.toLocaleDateString('fr-FR') + ')'; }
+      const txt = '📖 Amazon : ' + ok.toLocaleString('fr-FR') + ' / ' + tot.toLocaleString('fr-FR') + ' · aujourd’hui ' + jour + fin;
       if (el.textContent !== txt) el.textContent = txt;
     } catch (_) {}
   };
