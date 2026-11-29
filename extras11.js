@@ -97,8 +97,8 @@
       const nbj = Math.max(1, Math.min(FEN, Math.round((Date.parse(auj) - Date.parse(prem)) / DJ) + 1)), rythme = rec / nbj, reste = tot - ok;
       let fin = '';
       if (reste <= 0) fin = ' · terminé 🎉';
-      else if (rythme > 0) { const nj = Math.ceil(reste / rythme), d = new Date(Date.now() + nj * DJ); fin = ' · reste ' + reste.toLocaleString('fr-FR') + ' · ' + (Math.round(rythme * 10) / 10).toLocaleString('fr-FR') + '/j → ~' + nj.toLocaleString('fr-FR') + ' j (fin ' + d.toLocaleDateString('fr-FR') + ')'; }
-      const txt = '📖 Amazon : ' + ok.toLocaleString('fr-FR') + ' / ' + tot.toLocaleString('fr-FR') + ' · aujourd’hui ' + jour + fin;
+      else if (rythme > 0) { const nj = Math.ceil(reste / rythme), d = new Date(Date.now() + nj * DJ); fin = ' · ~' + nj.toLocaleString('fr-FR') + ' j → ' + d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }); }
+      const txt = '📖 ' + ok.toLocaleString('fr-FR') + ' / ' + tot.toLocaleString('fr-FR') + ' · auj. ' + jour + fin;
       if (el.textContent !== txt) el.textContent = txt;
     } catch (_) {}
   };
