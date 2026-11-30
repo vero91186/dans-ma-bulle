@@ -23,7 +23,7 @@
   const run = () => {
     const q = norm(inp.value); if (q.length < 2) return close();
     const toks = q.split(' ').filter(Boolean);
-    const books = []; for (const b of state.books) { if (isHidden(b)) continue; const k = skey(b); if (kwMatch(k, q)) { books.push(b); if (books.length > 400) break; } }
+    const books = []; for (const b of state.books) { if (isHidden(b)) continue; const k = skey(b); if (kwMatch(k, q) || calMatch(b, q)) { books.push(b); if (books.length > 400) break; } }
     books.sort((a, b) => (norm(b.title).startsWith(q) - norm(a.title).startsWith(q)) || a.title.localeCompare(b.title, 'fr'));
     const ser = seriesList().filter(x => toks.every(t => x.k.includes(t))).slice(0, 5);
     const aut = authors().filter(x => toks.every(t => x.k.includes(t))).sort((a, b) => b.n - a.n).slice(0, 5);
