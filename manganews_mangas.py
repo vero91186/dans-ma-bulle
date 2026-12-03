@@ -44,7 +44,7 @@ MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 
 def lire_fiche(serie, tome):
     global essais; essais = []
     parts = [p.strip() for p in re.split(r'\s+[-–—:~]\s+', serie) if len(p.strip()) >= 3]   # « 2nd Love - Once Upon a Lie » : Manga-News n'en garde parfois qu'une partie
-    noms = list(dict.fromkeys([serie] + parts + [re.sub(r'\s+[-–—:~]\s+', ' ', serie), re.sub(r'\b2nd\b', 'Second', serie, flags=re.I), re.sub(r'\b3rd\b', 'Third', serie, flags=re.I), re.sub(r"^(a|an|the|le|la|les|l['’]|un|une)\s+", '', serie, flags=re.I)]))   # sans article de tête (A Journey… → Journey…)
+    noms = list(dict.fromkeys([serie] + parts + [re.sub(r'\s+[-–—:~]\s+', ' ', serie), re.sub(r'\b2nd\b', 'Second', serie, flags=re.I), re.sub(r'\b3rd\b', 'Third', serie, flags=re.I), re.sub(r"^(a|an|the|le|la|les|l['’]|un|une)\s+", '', serie, flags=re.I), re.sub(r'\s+of\s+(?!the\b)', ' of the ', serie, count=1, flags=re.I)]))   # sans article de tête (A Journey… → Journey…)
     noms = [n for n in noms if len(n) >= 3]
     cle = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower()).replace('eme', 'e')
     ok_serie = lambda slug: any(cle(slug).startswith(cle(n)) for n in noms)
@@ -130,12 +130,11 @@ for b in cibles[:MAX]:
         if d['resume'][:1].islower(): print('    (résumé de %s T%s ignoré : il commence par une minuscule, première lettre probablement manquante)' % (nom[:30], b['tome']), flush=True)
         else: remplacer('summary', d['resume'])
     remplacer('publisher', d.get('editeur')); remplacer('pubdate', d.get('date')); remplacer('isbn', d.get('isbn')); remplacer('pages', d.get('pages'))
-    nt = TT.sub('', d.get('titre') or '').strip()
-    if nt and len(nt) > 1:
-        ot = b.get('title') or ''; mt = TT.search(ot)
-        nouveau = nt + (ot[mt.start():] if mt else '')    # le nom vient de Manga-News, le suffixe de tome garde le format de la fiche
-        cl = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
-        if nouveau != ot and cl(nt) == cl(nom): ancien['title'] = ot; maj['title'] = nouveau
+    # Titre : on ne touche JAMAIS au format de la fiche (casse, accents, tirets). Seul un titre qui ne contient pas du tout le nom de la série
+    # (ex. « Sous-total ») est remis au format « Série T01 ».
+    cl = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
+    if b.get('series_id') in series and cl(nom) and cl(nom) not in cl(b.get('title') or ''):
+        nouveau = '%s T%s' % (nom, str(b['tome']).zfill(2)); ancien['title'] = b.get('title'); maj['title'] = nouveau
     (None if '/storage/v' in (b.get('cover') or '') else remplacer('cover', d.get('cover')))   # une couverture que tu as toi-même enregistrée est gardée
     ex = dict(b.get('extra') or {}); ex.pop('manganews_essai', None)
     sg = sousgenre(d.get('genre'))
