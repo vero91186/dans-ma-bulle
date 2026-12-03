@@ -9,6 +9,12 @@ on:
       delai_jours:
         description: "Ne pas rechercher les fiches déjà cherchées depuis moins de N jours (0 = tout refaire, sauf ce qui a été cherché aujourd'hui)"
         default: '30'
+      max_fiches:
+        description: "Nombre maximum de fiches à chercher"
+        default: '10'
+      essai_a_blanc:
+        description: "1 = essai à blanc : montre ce qui serait trouvé SANS rien écrire dans la base ; 0 = écrire"
+        default: '1'
 
 jobs:
   internet:
@@ -27,4 +33,7 @@ jobs:
           BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
           GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
           DELAI_JOURS: ${{ inputs.delai_jours || '30' }}
+          MAX_INTERNET: ${{ inputs.max_fiches || '10' }}
+          DRY_RUN: ${{ inputs.essai_a_blanc || '1' }}
+          WIKIPEDIA: '0'
         run: python enrichir_internet.py

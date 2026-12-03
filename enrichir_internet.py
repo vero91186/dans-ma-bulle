@@ -45,6 +45,12 @@ def avec_src(extra, **kv):
     e = dict(extra or {}); e['src'] = dict(e.get('src') or {}, **kv); return e
 
 def envoyer(table, rows, taille=400, upsert=False):
+    if os.environ.get('DRY_RUN') == '1':   # essai à blanc : on montre ce qui serait écrit, sans rien modifier
+        print('ESSAI À BLANC — rien n’est écrit dans ta base (%s, %d ligne(s)) :' % (table, len(rows)))
+        for r_ in rows:
+            sr = ((r_.get('extra') or {}).get('src') or {})
+            print('  •', str(r_.get('title', ''))[:50], '| couverture' if r_.get('cover') else '| sans couverture', '| résumé : ' + str(r_.get('summary') or '')[:70].replace('\n', ' ') if r_.get('summary') else '| sans résumé', '| pages', r_.get('pages') or '-', '|', r_.get('publisher') or '-', '|', r_.get('pubdate') or '-', '| sources', sorted(set(sr.values())) if sr else '-')
+        return
     suffixe = '?on_conflict=user_id,id' if upsert else ''
     extra = {'Prefer': 'resolution=merge-duplicates,return=minimal' if upsert else 'return=minimal'}
     for i in range(0, len(rows), taille):
@@ -57,6 +63,13 @@ stats = {}
 if cfg.get('internet', True):
     import time, xml.etree.ElementTree as ET, datetime
     MAX = int(cfg.get('max_internet_par_passage', 2000)); GKEY = str(cfg.get('google_books_key', '') or '')
+    if not GKEY:   # clé saisie dans les Réglages du site : utilisée à défaut du secret GitHub
+        try:
+            _r = call('GET', '/rest/v1/ml_settings?select=goal&limit=1', token=tok)
+            GKEY = str(((_r or [{}])[0].get('goal') or {}).get('gbkey', '') or '').strip()
+            if GKEY: print('Clé Google Books : reprise des Réglages du site.', flush=True)
+        except SystemExit: raise
+        except Exception: pass
     gdown = [False]
     gbudget = [int(os.environ.get('MAX_GOOGLE', '600') or 600)]  # requêtes Google max par passage : le reste du quota quotidien (1000) sert aux ⟳ de la journée
     if GKEY:
@@ -71,14 +84,14 @@ if cfg.get('internet', True):
                 try: m = json.loads(e.read().decode('utf-8', 'replace')).get('error', {}).get('message', '')
                 except Exception: m = ''
                 if e.code in (400, 403):
-                    print('Clé Google Books : trouvée dans sync_config.json mais REFUSÉE par Google (HTTP %s). %s' % (e.code, m[:150]), flush=True)
+                    print('Clé Google Books : trouvée mais REFUSÉE par Google (HTTP %s). %s' % (e.code, m[:150]), flush=True)
                     gdown[0] = True
                     break
                 if essai < 3: _t.sleep(3); continue
-                print('Clé Google Books : bien trouvée dans sync_config.json, mais Google est momentanément indisponible (HTTP %s) : sa validité n’a pas pu être testée, réessaie plus tard.' % e.code, flush=True)
+                print('Clé Google Books : bien trouvée, mais Google est momentanément indisponible (HTTP %s) : sa validité n’a pas pu être testée, réessaie plus tard.' % e.code, flush=True)
             except Exception as e:
                 if essai < 3: _t.sleep(3); continue
-                print('Clé Google Books : trouvée dans sync_config.json, mais test impossible (%s).' % type(e).__name__, flush=True)
+                print('Clé Google Books : trouvée, mais test impossible (%s).' % type(e).__name__, flush=True)
     else:
         print('Clé Google Books : absente de sync_config.json (ajoute google_books_key).', flush=True)
     def web(url, timeout=25, brut=False):
