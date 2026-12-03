@@ -26,13 +26,18 @@ def get(u):
         with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=30) as r: return r.status, r.read().decode('utf-8', 'replace')
     except urllib.error.HTTPError as e: return e.code, ''
     except Exception: return 0, ''
+PETITS = {'a', 'an', 'the', 'of', 'in', 'on', 'at', 'to', 'for', 'and', 'or', 'but', 'with', 'from', 'by', 'beyond', 'into', 'over', 'under', 'de', 'du', 'des', 'la', 'le', 'les', 'et', 'au', 'aux', 'sur', 'sous', 'dans', 'un', 'une', 'ou', 'no', 'wa', 'ga', 'ni', 'to'}
 def slugs(nom):
     out = []
-    for texte_ in (re.sub(r"[^A-Za-z0-9 ]+", ' ', ascii_(nom)), re.sub(r"[^A-Za-z0-9 ]+", '', re.sub(r"['’]", '', ascii_(nom)))):
+    a = ascii_(nom)
+    for texte_ in (re.sub(r"[^A-Za-z0-9 ]+", ' ', a), re.sub(r"[^A-Za-z0-9 ]+", '', re.sub(r"['’]", '', a))):
         base = texte_.split(); j = '-'.join(base)
         out += [j[:1].upper() + j[1:].lower(), j, '-'.join(w.capitalize() for w in base)]
-    base = re.sub(r"[^A-Za-z0-9 ]+", ' ', re.sub(r"['’]", '', ascii_(nom))).split()
+    base = re.sub(r"[^A-Za-z0-9 ]+", ' ', re.sub(r"['’]", '', a)).split()
     cap = '-'.join(w.capitalize() for w in base)
+    # Manga-News respecte la casse « titre anglais » : petits mots en minuscules (A-Journey-beyond-Heaven), ou mots de 3 lettres et moins en minuscules
+    out.insert(3, '-'.join(w.capitalize() if (k == 0 or w.lower() not in PETITS) else w.lower() for k, w in enumerate(base)))
+    out.insert(4, '-'.join(w.capitalize() if (k == 0 or len(w) > 3) else w.lower() for k, w in enumerate(base)))
     out += [cap + '-' + suf for suf in ('Deluxe', 'Perfect-Edition', 'Edition-Deluxe', 'Ultimate', 'Integrale')]   # éditions spéciales : Manga-News les nomme à part (ex. Master-Keaton-Deluxe)
     return list(dict.fromkeys(out))
 MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'aout': 8, 'septembre': 9, 'octobre': 10, 'novembre': 11, 'decembre': 12}
