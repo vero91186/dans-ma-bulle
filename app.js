@@ -389,7 +389,7 @@ const serieBook = b => !!(b.seriesId && b.kind !== 'roman' && seriesById(b.serie
 const resumeOf = b => (b.summary || '').trim();   /* chaque tome a son propre résumé */
 function fichManque(b) {
   const m = []; if (!(b.cover || '').trim() || (b.extra && b.extra.coverKo === b.cover)) m.push('couverture'); if (autInc(b.authors)) m.push('auteur'); if (!b.pages) m.push('nombre de pages'); if (!resumeOf(b)) m.push('résumé'); if (!b.pubdate) m.push('date de parution'); if (!b.kind) m.push('genre'); if (['bd', 'manga', 'comics'].includes(b.kind) && !(b.extra && String(b.extra.subgenre || '').trim())) m.push('sous-genre');   /* un roman graphique n'a pas de sous-genre : fiche complète sans */
-  if (b.status !== 'wish' && !(b.extra && b.extra.amazon)) m.push('recherche Amazon');   /* une fiche n'est complète qu'une fois passée par l'import Amazon */
+  if (b.status !== 'wish') { if (b.kind === 'manga') { if (!(b.extra && b.extra.manganews)) m.push('recherche Manga-News'); } else if (!(b.extra && b.extra.amazon)) m.push('recherche Amazon'); }   /* une fiche n'est complète qu'une fois passée par l'import Amazon */
   return m;
 }
 /* Boutons « Bedetheque » et « BDfugue » sous le résumé des fiches BD / manga / comics : ouvrent la recherche du livre dans un nouvel onglet (ces sites bloquent la lecture automatique) */
@@ -1616,7 +1616,8 @@ function openFiche(id) {
         ${row('Titre', inp('title', b.title))}
         ${row('Genre', `<select data-f="kind"><option value="">—</option>${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
         ${row('Sous-genre', `<select data-f="x.subgenre"><option value="">—</option>${[...new Set(SOUSGENRES.concat(x.subgenre ? [x.subgenre] : []))].map(v => `<option value="${esc(v)}"${v === x.subgenre ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`)}
-        ${b.extra && b.extra.amazon ? `<div class="mut" style="margin:4px 2px 10px">📖 Complétée avec Amazon le ${esc(frDate(b.extra.amazon))}${b.extra.amzInfo ? ' · ' + esc(b.extra.amzInfo) : ''}</div>` : ''}
+        ${b.extra && b.extra.manganews ? `<div class="mut" style="margin:4px 2px 10px">📘 Complétée avec Manga-News${b.extra.manganews.date ? ' le ' + esc(frDate(b.extra.manganews.date)) : ''}</div>` : ''}
+        ${b.extra && b.extra.amazon && b.kind !== 'manga' ? `<div class="mut" style="margin:4px 2px 10px">📖 Complétée avec Amazon le ${esc(frDate(b.extra.amazon))}${b.extra.amzInfo ? ' · ' + esc(b.extra.amzInfo) : ''}</div>` : ''}
         ${b.extra && b.extra.bdfugue ? `<div class="mut" style="margin:4px 2px 10px">🅱 Complétée avec BDfugue le ${esc(frDate(b.extra.bdfugue))}${b.extra.bdfInfo ? ' · ' + esc(b.extra.bdfInfo) : ''}</div>` : ''}
         ${row('Format', inp('x.format', x.format || '', 'Broché, poche, ebook…', 'list="dl-format"') + `<datalist id="dl-format">${FORMATS.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}
         ${row('Publication', inp('pubdate', frDate(b.pubdate), 'JJ/MM/AAAA'))}

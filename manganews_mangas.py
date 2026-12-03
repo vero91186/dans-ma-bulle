@@ -131,7 +131,7 @@ for b in cibles[:MAX]:
     sg = sousgenre(d.get('genre'))
     if sg and sg != ex.get('subgenre'): ancien['sous-genre'] = ex.get('subgenre'); maj['sous-genre'] = sg; ex['subgenre'] = sg
     elif not sg: print('    (genre Manga-News « %s » : pas de sous-genre correspondant, celui de la fiche est gardé)' % d.get('genre'), flush=True)
-    ex['manganews'] = {'url': d['url']}; maj['extra'] = ex
+    ex['manganews'] = {'url': d['url'], 'date': time.strftime('%Y-%m-%d')}; maj['extra'] = ex
     plan.append((b['id'], maj))
     cut = lambda v: (v[:50] + '…') if isinstance(v, str) and len(v) > 50 else v
     print('  ✓ %-32s T%s → remplacerait : %s' % (nom[:32], b['tome'], {k: '%s ⇒ %s' % (cut(ancien.get(k)), cut(v)) for k, v in maj.items() if k != 'extra'} or 'rien (déjà identique)'), flush=True)
