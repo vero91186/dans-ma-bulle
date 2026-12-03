@@ -10,7 +10,7 @@
       tok = (prompt('Colle ton jeton GitHub (limité au dépôt dans-ma-bulle, droit « Actions : lecture et écriture »). Il reste sur cet appareil :') || '').trim();
       if (!tok) return; try { localStorage.setItem(K, tok); } catch (_) {}
     }
-    const bk = (window.state && state.books || []).find(x => x.id === id), nbS = bk && bk.seriesId ? state.books.filter(x => x.seriesId === bk.seriesId).length : 0;
+    const L = typeof state !== 'undefined' && state.books || [], bk = L.find(x => x.id === id), nbS = bk && bk.seriesId ? L.filter(x => x.seriesId === bk.seriesId).length : 0;
     const rep = (prompt('Manga-News : que veux-tu compléter ?\n\n1 = ce livre seulement' + (nbS > 1 ? '\nS = toute la série (' + nbS + ' tomes)' : '') + '\nun nombre (ex. 50) = les 50 prochains mangas pas encore traités, tous titres confondus', '1') || '').trim().toLowerCase();
     if (!rep) return;
     const inputs = { essai_a_blanc: '0', max_tomes: '1' };
