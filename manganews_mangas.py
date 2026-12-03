@@ -34,14 +34,15 @@ def slugs(nom):
     return list(dict.fromkeys(out))
 MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'aout': 8, 'septembre': 9, 'octobre': 10, 'novembre': 11, 'decembre': 12}
 def lire_fiche(serie, tome):
+    global essais; essais = []
     for sl in slugs(serie):
         c, h = get('https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)); time.sleep(1.5)
-        if c != 200 or 'Erreur - Manga News' in h[:3000]: continue
+        if c != 200 or 'Erreur - Manga News' in h[:3000]: essais.append('%s→%s' % (sl, c)); continue
         d = {'url': 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)}
         m = re.search(r'<meta name="description" content="(.*?)"\s*/?>', h, re.S)
         meta = html.unescape(m.group(1)) if m else ''
         mm = re.search(r'est un (?:manga|webtoon|manhwa|manhua)\s*(.*?)\s*de\s+(.+?)\s+publi[ée] le\s+(\d{1,2})\s+(\w+)\s+(\d{4})\s+par\s+(.+?)\s+-', meta)
-        if not mm: continue
+        if not mm: essais.append('%s→page sans description reconnue (« %s »)' % (sl, meta[:90])); continue
         d['genre'], d['auteur'], d['editeur'] = mm.group(1), mm.group(2), mm.group(6).strip()
         mo = MOIS.get(ascii_(mm.group(4)).lower())
         if mo: d['date'] = '%s-%02d-%02d' % (mm.group(5), mo, int(mm.group(3)))
@@ -69,7 +70,7 @@ print('%d tome(s) de manga ; %d pas encore passés par Manga-News ; on en traite
 sur = douteux = introuvable = 0; plan = []
 for b in cibles[:MAX]:
     nom = series[b['series_id']]; d = lire_fiche(nom, int(b['tome']))
-    if not d: introuvable += 1; print('  ? %-32s T%s : fiche introuvable sur Manga-News' % (nom[:32], b['tome']), flush=True); continue
+    if not d: introuvable += 1; print('  ? %-32s T%s : fiche introuvable sur Manga-News ; essais : %s' % (nom[:32], b['tome'], ' | '.join(essais) or 'aucun'), flush=True); continue
     if not (mots(d['auteur']) & mots(b.get('authors'))):
         douteux += 1; print('  ! %-32s T%s : AUTEUR DIFFÉRENT (Manga-News « %s » ≠ fiche « %s ») → rien écrit' % (nom[:32], b['tome'], d['auteur'], (b.get('authors') or '')[:30]), flush=True); continue
     sur += 1; maj = {}; ancien = {}
