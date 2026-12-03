@@ -17,6 +17,8 @@
     });
     var get = function (re) { for (var k in D) if (re.test(k)) return D[k]; return ''; };
     var title = q('#productTitle') || T((doc.querySelector('h1') || {}).textContent);
+    /* Amazon ajoute parfois « [Pocket Book] Auteur » après le titre : on le retire */
+    title = T(title.replace(/\s*\[[^\]]*\].*$/, ''));
     var isbn = get(/^ISBN-13/i).replace(/[^0-9X]/gi, '');
     if (!/^97[89]\d{10}$/.test(isbn)) { var m = TXT.match(/97[89][\d-]{10,14}/); isbn = m ? m[0].replace(/\D/g, '') : ''; }
     if (!/^97[89]\d{10}$/.test(isbn)) isbn = '';
