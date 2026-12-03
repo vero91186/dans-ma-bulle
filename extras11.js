@@ -127,3 +127,15 @@
   const go = () => { bloc(); new MutationObserver(qf).observe(document.body, { childList: true, subtree: true }); };
   if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
 })();
+
+/* Recherche Amazon par lot : un clic ouvre les recherches des 10 prochaines fiches sans import Amazon (un onglet par livre, nommé comme le bouton de la fiche pour que le favori d'import retrouve la bonne fiche) */
+document.addEventListener('click', e => {
+  const btn = e.target.closest && e.target.closest('#amz-batch'); if (!btn) return;
+  let vus = []; try { vus = JSON.parse(sessionStorage.getItem('ml_amz_batch') || '[]'); } catch (_) {}
+  const L = state.books.filter(b => b.status !== 'wish' && !(b.extra && b.extra.amazon) && !(b.extra && b.extra.hidden) && String(b.title || '').trim() && !vus.includes(b.id)).slice(0, 10);
+  if (!L.length) { alert('Plus aucune fiche à rechercher sur Amazon pour cette session.'); return; }
+  let ouverts = 0;
+  L.forEach(b => { const w = window.open('https://www.amazon.fr/s?i=stripbooks&k=' + encodeURIComponent(String(b.title).trim()), 'ml-bdf-' + b.id); if (w) { ouverts++; vus.push(b.id); } });
+  try { sessionStorage.setItem('ml_amz_batch', JSON.stringify(vus)); } catch (_) {}
+  const n = document.getElementById('amz-batch-n'); if (n) n.textContent = ouverts + ' onglet' + (ouverts > 1 ? 's' : '') + ' ouvert' + (ouverts > 1 ? 's' : '') + (ouverts < L.length ? ' (le navigateur en a bloqué ' + (L.length - ouverts) + ' : autorise les fenêtres surgissantes pour ce site)' : '');
+});
