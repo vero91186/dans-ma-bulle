@@ -31,6 +31,9 @@ def slugs(nom):
     for texte_ in (re.sub(r"[^A-Za-z0-9 ]+", ' ', ascii_(nom)), re.sub(r"[^A-Za-z0-9 ]+", '', re.sub(r"['’]", '', ascii_(nom)))):
         base = texte_.split(); j = '-'.join(base)
         out += [j[:1].upper() + j[1:].lower(), j, '-'.join(w.capitalize() for w in base)]
+    base = re.sub(r"[^A-Za-z0-9 ]+", ' ', re.sub(r"['’]", '', ascii_(nom))).split()
+    cap = '-'.join(w.capitalize() for w in base)
+    out += [cap + '-' + suf for suf in ('Deluxe', 'Perfect-Edition', 'Edition-Deluxe', 'Ultimate', 'Integrale')]   # éditions spéciales : Manga-News les nomme à part (ex. Master-Keaton-Deluxe)
     return list(dict.fromkeys(out))
 MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'aout': 8, 'septembre': 9, 'octobre': 10, 'novembre': 11, 'decembre': 12}
 def lire_fiche(serie, tome):
