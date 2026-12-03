@@ -1,0 +1,69 @@
+/* Lecture d'une page produit Amazon.fr (même code que le favori d'import) : sert aux imports pilotés depuis Chrome */
+  window.__amzParse = function parse(doc, url, TXT) {
+    var T = function (s) { return String(s || '').replace(/[‎‏ ]/g, ' ').replace(/\s+/g, ' ').trim(); };
+    var q = function (sel) { var e = doc.querySelector(sel); return e ? T(e.textContent) : ''; };
+    /* « Éditeur : Le Livre de Poche », « ISBN-13 : 978-… » : libellé -> valeur */
+    var D = {};
+    doc.querySelectorAll('#detailBullets_feature_div li, #detailBulletsWrapper_feature_div li').forEach(function (li) {
+      var sp = li.querySelectorAll('span span'); if (sp.length < 2) return;
+      var k = T(sp[0].textContent).replace(/\s*:\s*$/, ''); if (k && !(k in D)) D[k] = T(sp[1].textContent);
+    });
+    doc.querySelectorAll('#productDetails_techSpec_section_1 tr, #productDetails_detailBullets_sections1 tr, table.prodDetTable tr').forEach(function (tr) {
+      var th = tr.querySelector('th'), td = tr.querySelector('td'); if (th && td) { var k = T(th.textContent); if (!(k in D)) D[k] = T(td.textContent); }
+    });
+    doc.querySelectorAll('.rpi-carousel-attribute-card').forEach(function (c) {
+      var l = c.querySelector('.rpi-attribute-label'), v = c.querySelector('.rpi-attribute-value');
+      if (l && v) { var k = T(l.textContent); if (!(k in D)) D[k] = T(v.textContent); }
+    });
+    var get = function (re) { for (var k in D) if (re.test(k)) return D[k]; return ''; };
+    var title = q('#productTitle') || T((doc.querySelector('h1') || {}).textContent);
+    var isbn = get(/^ISBN-13/i).replace(/[^0-9X]/gi, '');
+    if (!/^97[89]\d{10}$/.test(isbn)) { var m = TXT.match(/97[89][\d-]{10,14}/); isbn = m ? m[0].replace(/\D/g, '') : ''; }
+    if (!/^97[89]\d{10}$/.test(isbn)) isbn = '';
+    /* auteurs : « Stephen King (Auteur) », « … (Traduction) », « … (Illustrations) » ; préfaciers ignorés */
+    var aut = [], ill = [], tra = [];
+    doc.querySelectorAll('#bylineInfo .author, #bylineInfo_feature_div .author').forEach(function (a) {
+      var l = a.querySelector('a'), nom = T(l ? l.textContent : ''), c = a.querySelector('.contribution'), role = T(c ? c.textContent : '').toLowerCase();
+      if (!nom) return;
+      if (/tradu/.test(role)) tra.push(nom); else if (/illustr|dessin|couverture/.test(role)) ill.push(nom); else if (/pr[ée]fac|postfac|introduct|avant-propos/.test(role)) { } else aut.push(nom);
+    });
+    /* auteur : celui de la carte « Suivre l'auteur » (en bas à gauche), le premier ; à défaut la ligne sous le titre */
+    var fa = doc.querySelector('a[href*="aufs_dp_fta_an"]'), fn = '';
+    if (fa) { var ft = fa.querySelector('.a-truncate-full'); fn = T(ft ? ft.textContent : fa.textContent); }
+    if (fn) aut = [fn];
+    var MOIS = { janvier: 1, 'février': 2, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, 'août': 8, aout: 8, septembre: 9, octobre: 10, novembre: 11, 'décembre': 12, decembre: 12 };
+    var pd = get(/^Date de publication|^Date de parution|^Parution/i).toLowerCase(), date = '';
+    var d = pd.match(/(\d{1,2})(?:er)?\s+([a-zéûè]+)\.?\s+(\d{4})/);
+    if (d && MOIS[d[2]]) date = d[3] + '-' + ('0' + MOIS[d[2]]).slice(-2) + '-' + ('0' + d[1]).slice(-2); else { var y = pd.match(/\d{4}/); if (y) date = y[0]; }
+    var pages = (get(/^Nombre de pages|^Pages|^Broch[ée]|^Poche|^Reli[ée]/i).match(/\d+/) || [''])[0];
+    /* sous-genre : dernier élément du fil d'Ariane (« Fantastique et Terreur »), première lettre en majuscule */
+    var bc = []; doc.querySelectorAll('#wayfinding-breadcrumbs_feature_div li:not(.a-breadcrumb-divider) a, #wayfinding-breadcrumbs_container li:not(.a-breadcrumb-divider) a').forEach(function (a) { var t = T(a.textContent); if (t) bc.push(t); });
+    /* pages Kindle : « Boutique Kindle › Ebooks Kindle › Bandes dessinées › Comics » -> on ignore la boutique et le format, le rayon commence après */
+    bc = ['Livres'].concat(bc.filter(function (x) { return !/^(livres?|boutique kindle|ebooks? kindle|kindle( store)?|livres? kindle)$/i.test(x); }));
+    /* sous-genre = libellé exact du rayon Amazon, niveau 2 (« Mystère et suspense ») ; pour Manga / BD / Comics, le niveau qui suit le type (« Seinen ») */
+    var si = 1; if (bc[1] && /^(manga|mangas|bandes? dessin[ée]es?|bd|comics?|romans? graphiques?|webtoons?)$/i.test(bc[1])) si = 2;
+    var sub = bc.length > si ? bc[si] : '';
+    if (/^livres?$/i.test(sub)) sub = '';
+    if (sub) sub = sub.charAt(0).toUpperCase() + sub.slice(1);
+    /* type d'après le rayon : Manga, Bandes dessinées, Comics, Roman graphique ; sinon roman */
+    var rayon = bc.join(' ').toLowerCase(), kind = /roman(s)? graphique/.test(rayon) ? 'rg' : /manga|webtoon|manhwa/.test(rayon) ? 'manga' : /comics?\b/.test(rayon) ? 'comics' : /bandes? dessin|\bbd\b/.test(rayon) ? 'bd' : 'roman';
+    if (kind !== 'roman' && sub && /^(manga|mangas|bandes? dessin[ée]es?|bd|comics?|romans? graphiques?|livres?)$/i.test(sub)) sub = '';
+    /* manga : le sous-genre (Shojo, Shonen, Seinen, Josei…) est souvent absent du fil d'Ariane ; il figure dans « Classement des meilleures ventes : 2 512 en Manga shōjo » */
+    if (kind === 'manga') {
+      var rk = (TXT + ' ' + doc.body.textContent).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/\ben\s+manga\s+(shojo|shoujo|shonen|shounen|seinen|josei|yaoi|yuri)(?![a-z])/);
+      if (rk) { var MG = { shojo: 'Shojo', shoujo: 'Shojo', shonen: 'Shonen', shounen: 'Shonen', seinen: 'Seinen', josei: 'Josei', yaoi: 'Yaoi', yuri: 'Yuri' }; sub = MG[rk[1]]; }
+    }
+    /* série et numéro de tome : « Livre 3 sur 3 : The Horizon » (3e tome d'une série de 3), sinon « … - Tome 3 » dans le titre */
+    var serie = '', tome = '', total = '', ls = TXT.match(/Livre\s+(\d+)\s+sur\s+(\d+)\s*:\s*([^\n|]+)/i);
+    if (ls) { tome = ls[1]; total = ls[2]; serie = T(ls[3]); } else { for (var lk in D) { var lm = /^Livre\s+(\d+)\s+sur\s+(\d+)/i.exec(lk); if (lm) { tome = lm[1]; total = lm[2]; serie = D[lk]; break; } } }
+    serie = T(serie.replace(/^#\s*/, ''));
+    var tm = title.match(/^(.*?)\s*[-–,:]?\s*\b(?:tome|t|vol(?:ume)?|n[°o])\.?\s*(\d+)(?:\s*[-:–(\[].*)?$/i);
+    /* la série d'Amazon (« Livre 1 sur 3 : 10th - à couper le souffle ») fait foi et le titre de la fiche en découle (« Série T01 ») ;
+       si elle ne diffère du titre que par la casse, l'espacement ou un « # », on garde l'écriture du titre (« Les Mémés ») */
+    if (tm) { var kn = function (x) { return String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); }; if (!serie || kn(tm[1]) === kn(serie)) serie = T(tm[1]); if (!tome) tome = tm[2]; }
+    var cov = doc.querySelector('#landingImage, #imgBlkFront, #ebooksImgBlkFront'), cover = cov ? (cov.getAttribute('data-old-hires') || cov.getAttribute('src') || '') : '';
+    if (!/^https?:/.test(cover)) { var mo = doc.querySelector('meta[property="og:image"]'); cover = mo ? mo.content : ''; }
+    var de = doc.querySelector('#bookDescription_feature_div .a-expander-content, #bookDescription_feature_div, #productDescription'), sm = de ? T(de.textContent) : '';
+    var canon = doc.querySelector('link[rel=canonical]'), src = canon ? canon.href : url;
+    return { title: serie && tome ? serie + ' T' + tome : title, authors: aut.join(', '), publisher: get(/^[ÉE]diteur/i).replace(/\s*\(.*\)\s*$/, ''), isbn: isbn, pubdate: date, summary: sm, cover: cover, kind: kind, series: serie, tome: tome, total: total, pages: pages, illus: ill.join(', '), trad: tra.join(', '), sub: sub, genraw: bc.join(' › '), src: /amazon\./i.test(src) ? src : url };
+  };
