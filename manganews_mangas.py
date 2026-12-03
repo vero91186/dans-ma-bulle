@@ -1,5 +1,5 @@
 # Compléter les TOMES de mangas avec Manga-News (résumé français, éditeur, date de parution, ISBN) — adresse déduite du titre de la série et du numéro de tome.
-# Sécurité : on n'écrit QUE si l'auteur de la fiche correspond à celui de Manga-News, et seulement dans les champs VIDES. Essai à blanc par défaut (DRY_RUN=1).
+# Sécurité : on n'écrit QUE si l'auteur de la fiche correspond à celui de Manga-News, et en REMPLAÇANT les valeurs de la fiche par celles de Manga-News (jamais de champ vidé). Essai à blanc par défaut (DRY_RUN=1).
 import html, json, os, re, sys, time, unicodedata, urllib.request, urllib.error
 URL = os.environ['SUPABASE_URL'].rstrip('/'); KEY = os.environ['SUPABASE_ANON_KEY']
 DRY = os.environ.get('DRY_RUN', '1') != '0'; MAX = int(os.environ.get('MAX_TOMES', '10') or 10)
@@ -54,25 +54,25 @@ def lire_fiche(serie, tome):
     return None
 series = {s['id']: s['name'] for s in lire('ml_series', 'id,name')}
 livres = [b for b in lire('ml_books', 'id,title,series_id,tome,authors,isbn,summary,publisher,pubdate,pages,extra', '&kind=eq.manga') if b.get('series_id') in series and b.get('tome')]
-cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and (not (b.get('summary') or '').strip() or not b.get('publisher') or not b.get('pubdate'))]
-print('%d tome(s) de manga ; %d avec un champ vide et pas encore cherchés sur Manga-News ; on en traite %d.' % (len(livres), len(cibles), min(MAX, len(cibles))), flush=True)
+cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews')]
+print('%d tome(s) de manga ; %d pas encore passés par Manga-News ; on en traite %d.' % (len(livres), len(cibles), min(MAX, len(cibles))), flush=True)
 sur = douteux = introuvable = 0; plan = []
 for b in cibles[:MAX]:
     nom = series[b['series_id']]; d = lire_fiche(nom, int(b['tome']))
     if not d: introuvable += 1; print('  ? %-32s T%s : fiche introuvable sur Manga-News' % (nom[:32], b['tome']), flush=True); continue
     if not (mots(d['auteur']) & mots(b.get('authors'))):
         douteux += 1; print('  ! %-32s T%s : AUTEUR DIFFÉRENT (Manga-News « %s » ≠ fiche « %s ») → rien écrit' % (nom[:32], b['tome'], d['auteur'], (b.get('authors') or '')[:30]), flush=True); continue
-    sur += 1; maj = {}
-    if not (b.get('summary') or '').strip() and d.get('resume'):
+    sur += 1; maj = {}; ancien = {}
+    def remplacer(champ, valeur):
+        if valeur not in (None, '', 0) and valeur != b.get(champ): ancien[champ] = b.get(champ); maj[champ] = valeur   # Manga-News remplace la valeur de la fiche, mais ne vide jamais un champ
+    if d.get('resume'):
         if d['resume'][:1].islower(): print('    (résumé de %s T%s ignoré : il commence par une minuscule, première lettre probablement manquante)' % (nom[:30], b['tome']), flush=True)
-        else: maj['summary'] = d['resume']
-    if not b.get('publisher') and d.get('editeur'): maj['publisher'] = d['editeur']
-    if not b.get('pubdate') and d.get('date'): maj['pubdate'] = d['date']
-    if not b.get('isbn') and d.get('isbn'): maj['isbn'] = d['isbn']
-    if not b.get('pages') and d.get('pages'): maj['pages'] = d['pages']
+        else: remplacer('summary', d['resume'])
+    remplacer('publisher', d.get('editeur')); remplacer('pubdate', d.get('date')); remplacer('isbn', d.get('isbn')); remplacer('pages', d.get('pages'))
     ex = dict(b.get('extra') or {}); ex['manganews'] = {'url': d['url']}; maj['extra'] = ex
     plan.append((b['id'], maj))
-    print('  ✓ %-32s T%s → écrirait : %s' % (nom[:32], b['tome'], {k: (v[:60] + '…' if isinstance(v, str) and len(v) > 60 else v) for k, v in maj.items() if k != 'extra'}), flush=True)
+    cut = lambda v: (v[:50] + '…') if isinstance(v, str) and len(v) > 50 else v
+    print('  ✓ %-32s T%s → remplacerait : %s' % (nom[:32], b['tome'], {k: '%s ⇒ %s' % (cut(ancien.get(k)), cut(v)) for k, v in maj.items() if k != 'extra'} or 'rien (déjà identique)'), flush=True)
 print('Bilan : %d sûrs, %d à vérifier (auteur différent), %d introuvables.' % (sur, douteux, introuvable), flush=True)
 if DRY: print('ESSAI À BLANC : rien n’a été écrit dans ta base.'); sys.exit(0)
 for bid, maj in plan: call('PATCH', '/rest/v1/ml_books?id=eq.%s' % bid, maj, token=tok, extra={'Prefer': 'return=minimal'})
