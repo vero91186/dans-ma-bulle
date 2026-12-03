@@ -38,22 +38,26 @@ def slugs(nom):
 MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'aout': 8, 'septembre': 9, 'octobre': 10, 'novembre': 11, 'decembre': 12}
 def lire_fiche(serie, tome):
     global essais; essais = []
+    parts = [p.strip() for p in re.split(r'\s+[-–—:~]\s+', serie) if len(p.strip()) >= 3]   # « 2nd Love - Once Upon a Lie » : Manga-News n'en garde parfois qu'une partie
+    noms = list(dict.fromkeys([serie] + parts + [re.sub(r'\s+[-–—:~]\s+', ' ', serie), re.sub(r'\b2nd\b', 'Second', serie, flags=re.I), re.sub(r'\b3rd\b', 'Third', serie, flags=re.I)]))
+    cle = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower()).replace('eme', 'e')
+    ok_serie = lambda slug: any(cle(slug).startswith(cle(n)) for n in noms)
     urls = [(sl, 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)) for sl in slugs(serie)]
-    if tome == 1: urls += [(sl, 'https://www.manga-news.com/index.php/manga/%s' % sl) for sl in slugs(serie)[:3]]   # one-shot : page sans numéro de volume
+    for nm in noms[1:]: urls += [(sl, 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)) for sl in slugs(nm)[:3]]
+    if tome == 1: urls += [(sl, 'https://www.manga-news.com/index.php/manga/%s' % sl) for nm in noms for sl in slugs(nm)[:3]]   # one-shot : page sans numéro de volume
     i_u = 0; repli = False
     while True:
         if i_u >= len(urls):
             if repli: break
             repli = True   # dernier recours : la page « série » de Manga-News donne l'adresse exacte des volumes (ex. 103e → 103eme)
-            base = re.sub(r'[^a-z0-9]+', '-', ascii_(serie).lower()).strip('-')
-            for sp in dict.fromkeys([base, re.sub(r'(?<=\d)e(?=-|$)', 'eme', base), re.sub(r'-(le|la|les|l|the)-', '-', base)]):
+            bases = [re.sub(r'[^a-z0-9]+', '-', ascii_(n).lower()).strip('-') for n in noms]
+            for sp in dict.fromkeys([v for base in bases for v in (base, re.sub(r'(?<=\d)e(?=-|$)', 'eme', base), re.sub(r'-(le|la|les|l|the)-', '-', base))]):
                 c, h = get('https://www.manga-news.com/index.php/serie/%s' % sp); time.sleep(1.5)
                 if c != 200: essais.append('serie/%s→%s' % (sp, c)); continue
                 liens = re.findall(r'/index\.php/manga/([^/"?#\s]+)/vol-(\d+)', h)
-                cle = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower()).replace('eme', 'e')
-                liens = [l for l in liens if cle(l[0]).startswith(cle(serie))]   # uniquement les volumes de CETTE série (la page cite aussi d'autres séries)
+                liens = [l for l in liens if ok_serie(l[0])]   # uniquement les volumes de CETTE série (la page cite aussi d'autres séries)
                 if not liens:   # pas de lien /vol-N : on cherche toute adresse /manga/<série> de cette série
-                    tous = [x for x in dict.fromkeys(re.findall(r'(?:https?://www\.manga-news\.com)?/index\.php/manga/([^/"?#\s]+)([^"\s<>]*)', h)) if cle(x[0]).startswith(cle(serie))]
+                    tous = [x for x in dict.fromkeys(re.findall(r'(?:https?://www\.manga-news\.com)?/index\.php/manga/([^/"?#\s]+)([^"\s<>]*)', h)) if ok_serie(x[0])]
                     essais.append('serie/%s→200 sans volume (liens de la série : %s)' % (sp, ' ; '.join(a + b for a, b in tous[:4]) or 'aucun'))
                     if tous:
                         urls.append((tous[0][0], 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (tous[0][0], tome)))
