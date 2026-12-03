@@ -1,0 +1,30 @@
+name: Mangas avec AniList
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_series:
+        description: "Nombre maximum de séries à traiter"
+        default: '10'
+      essai_a_blanc:
+        description: "1 = essai à blanc (rien n'est écrit) ; 0 = écrire dans la base"
+        default: '1'
+
+jobs:
+  anilist:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compléter les mangas avec AniList (contrôle de l'auteur)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          BULLE_EMAIL: ${{ secrets.BULLE_EMAIL }}
+          BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
+          MAX_SERIES: ${{ inputs.max_series || '10' }}
+          DRY_RUN: ${{ inputs.essai_a_blanc || '1' }}
+        run: python anilist_mangas.py
