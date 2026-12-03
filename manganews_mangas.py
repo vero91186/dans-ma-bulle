@@ -38,10 +38,12 @@ def slugs(nom):
 MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'aout': 8, 'septembre': 9, 'octobre': 10, 'novembre': 11, 'decembre': 12}
 def lire_fiche(serie, tome):
     global essais; essais = []
-    for sl in slugs(serie):
-        c, h = get('https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)); time.sleep(1.5)
+    urls = [(sl, 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)) for sl in slugs(serie)]
+    if tome == 1: urls += [(sl, 'https://www.manga-news.com/index.php/manga/%s' % sl) for sl in slugs(serie)[:3]]   # one-shot : page sans numéro de volume
+    for sl, url in urls:
+        c, h = get(url); time.sleep(1.5)
         if c != 200 or 'Erreur - Manga News' in h[:3000]: essais.append('%s→%s' % (sl, c)); continue
-        d = {'url': 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)}
+        d = {'url': url}
         m = re.search(r'<meta name="description" content="(.*?)"\s*/?>', h, re.S)
         meta = html.unescape(m.group(1)) if m else ''
         mm = re.search(r'est un (?:manga|webtoon|manhwa|manhua)\s*(.*?)\s*de\s+(.+?)\s+publi[ée] le\s+(\d{1,2})\s+(\w+)\s+(\d{4})\s+par\s+(.+?)\s+-', meta)
@@ -67,12 +69,21 @@ def sousgenre(g):
         if ascii_(v).lower() in g: return v
     return None
 series = {s['id']: s['name'] for s in lire('ml_series', 'id,name')}
-livres = [b for b in lire('ml_books', 'id,title,series_id,tome,authors,isbn,summary,publisher,pubdate,pages,cover,extra', '&kind=eq.manga') if b.get('series_id') in series and b.get('tome')]
+TT = re.compile(r'\s*[-–—,:(]?\s*(?:tome|vol\.?|volume|t\.?)\s*\d+.*$', re.I)
+tous = lire('ml_books', 'id,title,series_id,tome,authors,isbn,summary,publisher,pubdate,pages,cover,extra', '&kind=eq.manga')
+livres = [b for b in tous if b.get('series_id') in series and b.get('tome')]
+sans = []
+for b in tous:   # mangas sans série : on cherche avec leur titre (tome 1 si le titre n'en porte pas)
+    if b.get('series_id') in series or not (b.get('title') or '').strip(): continue
+    t = b['title']; m = re.search(r'(?:tome|vol\.?|volume|t\.?)\s*(\d+)', t, re.I)
+    b['_nom'] = TT.sub('', t).strip() or t; b['tome'] = b.get('tome') or (int(m.group(1)) if m else 1); sans.append(b)
+livres += sans
+print('%d manga(s) sans série ajoutés à la recherche.' % len(sans), flush=True)
 cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews')]
 print('%d tome(s) de manga ; %d pas encore passés par Manga-News ; on en traite %d.' % (len(livres), len(cibles), min(MAX, len(cibles))), flush=True)
 sur = douteux = introuvable = 0; plan = []
 for b in cibles[:MAX]:
-    nom = series[b['series_id']]; d = lire_fiche(nom, int(b['tome']))
+    nom = b.get('_nom') or series[b['series_id']]; d = lire_fiche(nom, int(b['tome']))
     if not d: introuvable += 1; print('  ? %-32s T%s : fiche introuvable sur Manga-News ; essais : %s' % (nom[:32], b['tome'], ' | '.join(essais) or 'aucun'), flush=True); continue
     if not (mots(d['auteur']) & mots(b.get('authors'))):
         douteux += 1; print('  ! %-32s T%s : AUTEUR DIFFÉRENT (Manga-News « %s » ≠ fiche « %s ») → rien écrit' % (nom[:32], b['tome'], d['auteur'], (b.get('authors') or '')[:30]), flush=True); continue
@@ -83,7 +94,6 @@ for b in cibles[:MAX]:
         if d['resume'][:1].islower(): print('    (résumé de %s T%s ignoré : il commence par une minuscule, première lettre probablement manquante)' % (nom[:30], b['tome']), flush=True)
         else: remplacer('summary', d['resume'])
     remplacer('publisher', d.get('editeur')); remplacer('pubdate', d.get('date')); remplacer('isbn', d.get('isbn')); remplacer('pages', d.get('pages'))
-    TT = re.compile(r'\s*[-–—,:(]?\s*(?:tome|vol\.?|volume|t\.?)\s*\d+.*$', re.I)
     nt = TT.sub('', d.get('titre') or '').strip()
     if nt and len(nt) > 1:
         ot = b.get('title') or ''; mt = TT.search(ot)
