@@ -69,3 +69,13 @@
   };
   setInterval(passe, 20000); setTimeout(passe, 3000);
 })();
+
+/* Case à cocher « Manga-News » de la fiche : valide ou retire à la main la complétion Manga-News (même marque que l'import automatique). */
+document.addEventListener('change', e => {
+  const c = e.target.closest && e.target.closest('[data-mnchk]'); if (!c) return;
+  const b = (state.books || []).find(x => x.id === c.getAttribute('data-mnchk')); if (!b) return;
+  b.extra = Object.assign({}, b.extra);
+  if (c.checked) b.extra.manganews = Object.assign({}, b.extra.manganews, { date: new Date().toISOString().slice(0, 10), manuel: !(b.extra.manganews && b.extra.manganews.url) }); else delete b.extra.manganews;
+  save(); try { openFiche(b.id); } catch (_) { if (typeof render === 'function') render(); }
+  toast(c.checked ? 'Marquée « complétée avec Manga-News »' : 'Marque Manga-News retirée');
+}, true);
