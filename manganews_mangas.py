@@ -45,6 +45,8 @@ def lire_fiche(serie, tome):
         d['genre'], d['auteur'], d['editeur'] = mm.group(1), mm.group(2), mm.group(6).strip()
         mo = MOIS.get(ascii_(mm.group(4)).lower())
         if mo: d['date'] = '%s-%02d-%02d' % (mm.group(5), mo, int(mm.group(3)))
+        oi = re.search(r'<meta property="og:image" content="(.*?)"', h)
+        d['cover'] = html.unescape(oi.group(1)) if oi and oi.group(1).startswith('http') else ''
         t = re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]+>', ' ', re.sub(r'(?is)<(script|style|noscript).*?</\1>', ' ', h)))).strip()
         r = re.search(r'Résumé (.+?)(?: Voir plus| Lire la suite| Informations| Fiche technique| Critique| Avis| Dans ma collection| Ajouter|$)', t)
         if r: d['resume'] = r.group(1).strip()[:3000]
@@ -52,8 +54,14 @@ def lire_fiche(serie, tome):
         p = re.search(r'(\d{2,4})\s*pages', t); d['pages'] = int(p.group(1)) if p else None
         return d
     return None
+SOUS = ['Aventure','Fantastique','Fantasy','Historique','Horreur','Humour','Josei','Polar','Romance','Science-Fiction','Seinen','Shojo','Shonen','Slice of life','Sport','Super-héros','Thriller','Western']
+def sousgenre(g):
+    g = ascii_(g or '').lower()
+    for v in SOUS:
+        if ascii_(v).lower() in g: return v
+    return None
 series = {s['id']: s['name'] for s in lire('ml_series', 'id,name')}
-livres = [b for b in lire('ml_books', 'id,title,series_id,tome,authors,isbn,summary,publisher,pubdate,pages,extra', '&kind=eq.manga') if b.get('series_id') in series and b.get('tome')]
+livres = [b for b in lire('ml_books', 'id,title,series_id,tome,authors,isbn,summary,publisher,pubdate,pages,cover,extra', '&kind=eq.manga') if b.get('series_id') in series and b.get('tome')]
 cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews')]
 print('%d tome(s) de manga ; %d pas encore passés par Manga-News ; on en traite %d.' % (len(livres), len(cibles), min(MAX, len(cibles))), flush=True)
 sur = douteux = introuvable = 0; plan = []
@@ -69,11 +77,18 @@ for b in cibles[:MAX]:
         if d['resume'][:1].islower(): print('    (résumé de %s T%s ignoré : il commence par une minuscule, première lettre probablement manquante)' % (nom[:30], b['tome']), flush=True)
         else: remplacer('summary', d['resume'])
     remplacer('publisher', d.get('editeur')); remplacer('pubdate', d.get('date')); remplacer('isbn', d.get('isbn')); remplacer('pages', d.get('pages'))
-    ex = dict(b.get('extra') or {}); ex['manganews'] = {'url': d['url']}; maj['extra'] = ex
+    remplacer('authors', d.get('auteur')); remplacer('cover', d.get('cover'))
+    ex = dict(b.get('extra') or {})
+    sg = sousgenre(d.get('genre'))
+    if sg and sg != ex.get('subgenre'): ancien['sous-genre'] = ex.get('subgenre'); maj['sous-genre'] = sg; ex['subgenre'] = sg
+    elif not sg: print('    (genre Manga-News « %s » : pas de sous-genre correspondant, celui de la fiche est gardé)' % d.get('genre'), flush=True)
+    ex['manganews'] = {'url': d['url']}; maj['extra'] = ex
     plan.append((b['id'], maj))
     cut = lambda v: (v[:50] + '…') if isinstance(v, str) and len(v) > 50 else v
     print('  ✓ %-32s T%s → remplacerait : %s' % (nom[:32], b['tome'], {k: '%s ⇒ %s' % (cut(ancien.get(k)), cut(v)) for k, v in maj.items() if k != 'extra'} or 'rien (déjà identique)'), flush=True)
 print('Bilan : %d sûrs, %d à vérifier (auteur différent), %d introuvables.' % (sur, douteux, introuvable), flush=True)
 if DRY: print('ESSAI À BLANC : rien n’a été écrit dans ta base.'); sys.exit(0)
-for bid, maj in plan: call('PATCH', '/rest/v1/ml_books?id=eq.%s' % bid, maj, token=tok, extra={'Prefer': 'return=minimal'})
+for bid, maj in plan:
+    maj.pop('sous-genre', None)
+    call('PATCH', '/rest/v1/ml_books?id=eq.%s' % bid, maj, token=tok, extra={'Prefer': 'return=minimal'})
 print('Écrit pour %d tome(s).' % len(plan))
