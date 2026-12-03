@@ -117,7 +117,7 @@ elif SERIE_ID: cibles = [b for b in livres if str(b.get('series_id')) == SERIE_I
 elif TITRE: cibles = [b for b in livres if TITRE in ((b.get('title') or '') + ' ' + (b.get('_nom') or series.get(b.get('series_id'), ''))).lower()]
 else: cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and not (b.get('extra') or {}).get('manganews_essai')]
 print('%d tome(s) de manga ; %d pas encore passés par Manga-News ; on en traite %d.' % (len(livres), len(cibles), min(MAX, len(cibles))), flush=True)
-sur = douteux = introuvable = 0; plan = []
+sur = douteux = introuvable = 0; plan = []; renames = {}
 for b in cibles[:MAX]:
     nom = b.get('_nom') or series[b['series_id']]; d = lire_fiche(nom, int(b['tome']))
     if not d: introuvable += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, manganews_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'introuvable'})})); print('  ? %-32s T%s : fiche introuvable sur Manga-News ; essais : %s' % (nom[:32], b['tome'], ' | '.join(essais) or 'aucun'), flush=True); continue
@@ -130,11 +130,19 @@ for b in cibles[:MAX]:
         if d['resume'][:1].islower(): print('    (résumé de %s T%s ignoré : il commence par une minuscule, première lettre probablement manquante)' % (nom[:30], b['tome']), flush=True)
         else: remplacer('summary', d['resume'])
     remplacer('publisher', d.get('editeur')); remplacer('pubdate', d.get('date')); remplacer('isbn', d.get('isbn')); remplacer('pages', d.get('pages'))
-    # Titre : on ne touche JAMAIS au format de la fiche (casse, accents, tirets). Seul un titre qui ne contient pas du tout le nom de la série
-    # (ex. « Sous-total ») est remis au format « Série T01 ».
-    cl = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
-    if b.get('series_id') in series and cl(nom) and cl(nom) not in cl(b.get('title') or ''):
-        nouveau = '%s T%s' % (nom, str(b['tome']).zfill(2)); ancien['title'] = b.get('title'); maj['title'] = nouveau
+    # Titre et série : ils prennent le nom de Manga-News. Le suffixe de tome garde le format de la fiche (T01). Le nom de la SÉRIE n'est changé que
+    # si Manga-News n'ajoute pas de mention d'édition (Deluxe, Perfect Edition, Intégrale…) : ces éditions ne renomment que le titre du tome.
+    nm = TT.sub('', d.get('titre') or '').strip()
+    if nm and len(nm) > 1:
+        edition = re.search(r'\b(deluxe|perfect|ultimate|int[eé]grale|[eé]dition|collector|coffret|prestige)\b', nm, re.I)
+        sid = b.get('series_id')
+        if sid in series:
+            nouveau = '%s T%s' % (nm, str(b['tome']).zfill(2))
+            if not edition and nm != series[sid]:
+                renames[sid] = nm; ancien['série'] = series[sid]; maj['série'] = nm; series[sid] = nm
+        else:
+            ot = b.get('title') or ''; mt = TT.search(ot); nouveau = nm + (ot[mt.start():] if mt else '')
+        if nouveau != b.get('title'): ancien['title'] = b.get('title'); maj['title'] = nouveau
     (None if '/storage/v' in (b.get('cover') or '') else remplacer('cover', d.get('cover')))   # une couverture que tu as toi-même enregistrée est gardée
     ex = dict(b.get('extra') or {}); ex.pop('manganews_essai', None)
     sg = sousgenre(d.get('genre'))
@@ -148,5 +156,8 @@ print('Bilan : %d sûrs, %d à vérifier (auteur différent), %d introuvables.' 
 if DRY: print('ESSAI À BLANC : rien n’a été écrit dans ta base.'); sys.exit(0)
 for bid, maj in plan:
     maj.pop('sous-genre', None)
+    maj.pop('série', None)
     call('PATCH', '/rest/v1/ml_books?id=eq.%s' % bid, maj, token=tok, extra={'Prefer': 'return=minimal'})
 print('Écrit pour %d tome(s).' % len(plan))
+for sid, nm in renames.items(): call('PATCH', '/rest/v1/ml_series?id=eq.%s' % sid, {'name': nm}, token=tok, extra={'Prefer': 'return=minimal'})
+if renames: print('Séries renommées d\'après Manga-News : %d.' % len(renames))
