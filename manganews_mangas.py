@@ -52,7 +52,13 @@ def lire_fiche(serie, tome):
                 liens = re.findall(r'/index\.php/manga/([^/"?#\s]+)/vol-(\d+)', h)
                 cle = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower()).replace('eme', 'e')
                 liens = [l for l in liens if cle(l[0]).startswith(cle(serie))]   # uniquement les volumes de CETTE série (la page cite aussi d'autres séries)
-                if not liens: essais.append('serie/%s→200 sans volume' % sp); continue
+                if not liens:   # pas de lien /vol-N : on cherche toute adresse /manga/<série> de cette série
+                    tous = [x for x in dict.fromkeys(re.findall(r'(?:https?://www\.manga-news\.com)?/index\.php/manga/([^/"?#\s]+)([^"\s<>]*)', h)) if cle(x[0]).startswith(cle(serie))]
+                    essais.append('serie/%s→200 sans volume (liens de la série : %s)' % (sp, ' ; '.join(a + b for a, b in tous[:4]) or 'aucun'))
+                    if tous:
+                        urls.append((tous[0][0], 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (tous[0][0], tome)))
+                        urls.append((tous[0][0], 'https://www.manga-news.com/index.php/manga/%s' % tous[0][0])); break
+                    continue
                 exact = [l for l in liens if int(l[1]) == tome]; sl_, n_ = (exact or liens)[0]
                 urls.append((sl_, 'https://www.manga-news.com/index.php/manga/%s/vol-%s' % (sl_, n_))); break
             if i_u >= len(urls): break
