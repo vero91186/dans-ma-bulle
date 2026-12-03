@@ -88,8 +88,9 @@ for b in cibles[:MAX]:
     if nt and len(nt) > 1:
         ot = b.get('title') or ''; mt = TT.search(ot)
         nouveau = nt + (ot[mt.start():] if mt else '')    # le nom vient de Manga-News, le suffixe de tome garde le format de la fiche
-        if nouveau != ot: ancien['title'] = ot; maj['title'] = nouveau
-    remplacer('authors', d.get('auteur')); remplacer('cover', d.get('cover'))
+        cl = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
+        if nouveau != ot and cl(nt) == cl(nom): ancien['title'] = ot; maj['title'] = nouveau
+    remplacer('cover', d.get('cover'))
     ex = dict(b.get('extra') or {})
     sg = sousgenre(d.get('genre'))
     if sg and sg != ex.get('subgenre'): ancien['sous-genre'] = ex.get('subgenre'); maj['sous-genre'] = sg; ex['subgenre'] = sg
