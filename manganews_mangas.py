@@ -40,6 +40,17 @@ def slugs(nom):
     out.insert(4, '-'.join(w.capitalize() if (k == 0 or len(w) > 3) else w.lower() for k, w in enumerate(base)))
     out += [cap + '-' + suf for suf in ('Deluxe', 'Perfect-Edition', 'Edition-Deluxe', 'Ultimate', 'Integrale')]   # éditions spéciales : Manga-News les nomme à part (ex. Master-Keaton-Deluxe)
     return list(dict.fromkeys(out))
+def auteurs_mn(a):
+    """« Naoki URASAWA et NAGASAKI Takashi » (nom en majuscules) → « Naoki Urasawa, Takashi Nagasaki » (format Prénom Nom, séparés par des virgules)."""
+    out = []
+    for seg in re.split(r'\s+et\s+|\s*[,&/;]\s*', a or ''):
+        w = seg.split()
+        if not w: continue
+        nom = [x for x in w if len(re.sub(r"[^A-Za-zÀ-ÿ]", '', x)) > 1 and x == x.upper()]
+        pre = [x for x in w if x not in nom]
+        cap = lambda x: '-'.join(p[:1].upper() + p[1:].lower() for p in x.split('-'))
+        out.append(' '.join(pre + [cap(x) for x in nom]) if nom else seg.strip())
+    return ', '.join(dict.fromkeys(out))
 MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'aout': 8, 'septembre': 9, 'octobre': 10, 'novembre': 11, 'decembre': 12}
 def lire_fiche(serie, tome):
     global essais; essais = []
@@ -143,6 +154,7 @@ for b in cibles[:MAX]:
         else:
             ot = b.get('title') or ''; mt = TT.search(ot); nouveau = nm + (ot[mt.start():] if mt else '')
         if nouveau != b.get('title'): ancien['title'] = b.get('title'); maj['title'] = nouveau
+    if d.get('auteur'): remplacer('authors', auteurs_mn(d['auteur']))   # le contrôle d'auteur a déjà eu lieu plus haut
     (None if '/storage/v' in (b.get('cover') or '') else remplacer('cover', d.get('cover')))   # une couverture que tu as toi-même enregistrée est gardée
     ex = dict(b.get('extra') or {}); ex.pop('manganews_essai', None)
     sg = sousgenre(d.get('genre'))
