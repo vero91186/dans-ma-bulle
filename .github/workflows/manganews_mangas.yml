@@ -6,6 +6,9 @@ on:
       max_tomes:
         description: "Nombre maximum de tomes à traiter"
         default: '10'
+      titre:
+        description: "Facultatif : ne traiter que les livres dont le titre contient ce texte (ex. Adieu Eri)"
+        default: ''
       essai_a_blanc:
         description: "1 = essai à blanc (rien n'est écrit) ; 0 = écrire dans la base"
         default: '1'
@@ -26,5 +29,6 @@ jobs:
           BULLE_EMAIL: ${{ secrets.BULLE_EMAIL }}
           BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
           MAX_TOMES: ${{ inputs.max_tomes || '10' }}
+          TITRE: ${{ inputs.titre }}
           DRY_RUN: ${{ inputs.essai_a_blanc || '1' }}
         run: python manganews_mangas.py
