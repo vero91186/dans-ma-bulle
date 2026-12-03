@@ -12,6 +12,9 @@ on:
       livre_id:
         description: "Réservé au site : identifiant d'un livre précis"
         default: ''
+      serie_id:
+        description: "Réservé au site : identifiant d'une série entière"
+        default: ''
       essai_a_blanc:
         description: "1 = essai à blanc (rien n'est écrit) ; 0 = écrire dans la base"
         default: '1'
@@ -32,6 +35,7 @@ jobs:
           BULLE_EMAIL: ${{ secrets.BULLE_EMAIL }}
           BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
           MAX_TOMES: ${{ inputs.max_tomes || '10' }}
+          SERIE_ID: ${{ inputs.serie_id }}
           LIVRE_ID: ${{ inputs.livre_id }}
           TITRE: ${{ inputs.titre }}
           DRY_RUN: ${{ inputs.essai_a_blanc || '1' }}

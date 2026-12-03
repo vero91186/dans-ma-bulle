@@ -10,10 +10,18 @@
       tok = (prompt('Colle ton jeton GitHub (limité au dépôt dans-ma-bulle, droit « Actions : lecture et écriture »). Il reste sur cet appareil :') || '').trim();
       if (!tok) return; try { localStorage.setItem(K, tok); } catch (_) {}
     }
+    const bk = (window.state && state.books || []).find(x => x.id === id), nbS = bk && bk.seriesId ? state.books.filter(x => x.seriesId === bk.seriesId).length : 0;
+    const rep = (prompt('Manga-News : que veux-tu compléter ?\n\n1 = ce livre seulement' + (nbS > 1 ? '\nS = toute la série (' + nbS + ' tomes)' : '') + '\nun nombre (ex. 50) = les 50 prochains mangas pas encore traités, tous titres confondus', '1') || '').trim().toLowerCase();
+    if (!rep) return;
+    const inputs = { essai_a_blanc: '0', max_tomes: '1' };
+    if (rep === '1') inputs.livre_id = id;
+    else if (rep === 's' && nbS > 1) { inputs.serie_id = String(bk.seriesId); inputs.max_tomes = '1000'; }
+    else if (/^\d+$/.test(rep) && +rep > 0) inputs.max_tomes = String(Math.min(+rep, 1000));
+    else { toast('Réponse non comprise'); return; }
     bt.disabled = true; const t0 = bt.textContent; bt.textContent = '… envoi';
     try {
-      const r = await fetch('https://api.github.com/repos/' + DEP + '/actions/workflows/manganews_mangas.yml/dispatches', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main', inputs: { livre_id: id, max_tomes: '1', essai_a_blanc: '0' } }) });
-      if (r.status === 204) toast('Manga-News lancé pour ce livre : recharge la fiche dans 1 à 2 minutes');
+      const r = await fetch('https://api.github.com/repos/' + DEP + '/actions/workflows/manganews_mangas.yml/dispatches', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main', inputs }) });
+      if (r.status === 204) toast('Manga-News lancé : ' + (rep === '1' ? 'recharge la fiche dans 1 à 2 minutes' : 'compte environ 5 secondes par tome, puis recharge le site'), 7000);
       else if (r.status === 401 || r.status === 403 || r.status === 404) { try { localStorage.removeItem(K); } catch (_) {} toast('Jeton refusé (' + r.status + ') : clique à nouveau pour en saisir un autre', 7000); }
       else toast('GitHub a répondu ' + r.status, 6000);
     } catch (_) { toast('Impossible de joindre GitHub', 6000); }
