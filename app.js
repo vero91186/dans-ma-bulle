@@ -404,7 +404,7 @@ function completeLegend(list) {
   const inc = list.length - n;
   const nt = state.books.filter(b => b.seriesId && b.tome && mangaTitle(b) !== (b.title || '')).length;
   return `<div class="synleg"><span class="sm ok">✓</span> Fiche complète <b>${n}</b> sur ${list.length} <button class="ghost ${flt.incomplete ? 'on' : ''}" data-x="incomplete" style="margin-left:8px;padding:2px 10px">${flt.incomplete ? '⚠ Incomplètes seulement · tout afficher' : `⚠ Voir les ${inc} incomplète${inc > 1 ? 's' : ''}`}</button>
-    ${inc ? `<div style="margin-top:6px"><button class="primary" id="amz-batch" style="padding:4px 12px">🔍 Ouvrir les 10 prochaines recherches Amazon</button> <span class="mut" id="amz-batch-n"></span></div>` : ''}
+    ${inc ? `<div style="margin-top:6px"><button class="primary" id="amz-batch" style="padding:4px 12px">🔍 Liste des 10 prochaines recherches Amazon</button> <span class="mut" id="amz-batch-n"></span></div>` : ''}
     ${nt ? `<div style="margin-top:6px"><button class="primary" id="ren-titres" style="padding:4px 12px">✎ ${nt} titre${nt > 1 ? 's' : ''} à renommer en « Série T01 » · voir et corriger</button></div>` : ''}
     ${inc ? `<div class="filters" style="margin-top:6px"><span class="mut">Il manque :</span> ${MISS.map(([k, l]) => { const c = list.filter(b => fichManque(b).includes(l)).length; return c ? `<button class="ghost ${flt['m_' + k] ? 'on' : ''}" data-x="m_${k}" style="padding:2px 10px">${l} · ${c}</button>` : ''; }).join('')}</div>` : ''}</div>`;
 }
