@@ -102,7 +102,7 @@ for b in cibles[:MAX]:
         nouveau = nt + (ot[mt.start():] if mt else '')    # le nom vient de Manga-News, le suffixe de tome garde le format de la fiche
         cl = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
         if nouveau != ot and cl(nt) == cl(nom): ancien['title'] = ot; maj['title'] = nouveau
-    remplacer('cover', d.get('cover'))
+    (None if '/storage/v' in (b.get('cover') or '') else remplacer('cover', d.get('cover')))   # une couverture que tu as toi-même enregistrée est gardée
     ex = dict(b.get('extra') or {})
     sg = sousgenre(d.get('genre'))
     if sg and sg != ex.get('subgenre'): ancien['sous-genre'] = ex.get('subgenre'); maj['sous-genre'] = sg; ex['subgenre'] = sg
