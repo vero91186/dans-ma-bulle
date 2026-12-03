@@ -40,7 +40,21 @@ def lire_fiche(serie, tome):
     global essais; essais = []
     urls = [(sl, 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)) for sl in slugs(serie)]
     if tome == 1: urls += [(sl, 'https://www.manga-news.com/index.php/manga/%s' % sl) for sl in slugs(serie)[:3]]   # one-shot : page sans numéro de volume
-    for sl, url in urls:
+    i_u = 0; repli = False
+    while True:
+        if i_u >= len(urls):
+            if repli: break
+            repli = True   # dernier recours : la page « série » de Manga-News donne l'adresse exacte des volumes (ex. 103e → 103eme)
+            base = re.sub(r'[^a-z0-9]+', '-', ascii_(serie).lower()).strip('-')
+            for sp in dict.fromkeys([base, re.sub(r'(?<=\d)e(?=-|$)', 'eme', base), re.sub(r'-(le|la|les|l|the)-', '-', base)]):
+                c, h = get('https://www.manga-news.com/index.php/serie/%s' % sp); time.sleep(1.5)
+                if c != 200: essais.append('serie/%s→%s' % (sp, c)); continue
+                liens = re.findall(r'/index\.php/manga/([^/"?#\s]+)/vol-(\d+)', h)
+                if not liens: essais.append('serie/%s→200 sans volume' % sp); continue
+                exact = [l for l in liens if int(l[1]) == tome]; sl_, n_ = (exact or liens)[0]
+                urls.append((sl_, 'https://www.manga-news.com/index.php/manga/%s/vol-%s' % (sl_, n_))); break
+            if i_u >= len(urls): break
+        sl, url = urls[i_u]; i_u += 1
         c, h = get(url); time.sleep(1.5)
         if c != 200 or 'Erreur - Manga News' in h[:3000]: essais.append('%s→%s' % (sl, c)); continue
         d = {'url': url}
