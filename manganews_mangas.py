@@ -45,6 +45,8 @@ def lire_fiche(serie, tome):
         d['genre'], d['auteur'], d['editeur'] = mm.group(1), mm.group(2), mm.group(6).strip()
         mo = MOIS.get(ascii_(mm.group(4)).lower())
         if mo: d['date'] = '%s-%02d-%02d' % (mm.group(5), mo, int(mm.group(3)))
+        h1 = re.search(r'<h1[^>]*>(.*?)</h1>', h, re.S)
+        d['titre'] = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', h1.group(1)))).strip() if h1 else ''
         oi = re.search(r'<meta property="og:image" content="(.*?)"', h)
         d['cover'] = html.unescape(oi.group(1)) if oi and oi.group(1).startswith('http') else ''
         t = re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]+>', ' ', re.sub(r'(?is)<(script|style|noscript).*?</\1>', ' ', h)))).strip()
@@ -77,6 +79,12 @@ for b in cibles[:MAX]:
         if d['resume'][:1].islower(): print('    (résumé de %s T%s ignoré : il commence par une minuscule, première lettre probablement manquante)' % (nom[:30], b['tome']), flush=True)
         else: remplacer('summary', d['resume'])
     remplacer('publisher', d.get('editeur')); remplacer('pubdate', d.get('date')); remplacer('isbn', d.get('isbn')); remplacer('pages', d.get('pages'))
+    TT = re.compile(r'\s*[-–—,:(]?\s*(?:tome|vol\.?|volume|t\.?)\s*\d+.*$', re.I)
+    nt = TT.sub('', d.get('titre') or '').strip()
+    if nt and len(nt) > 1:
+        ot = b.get('title') or ''; mt = TT.search(ot)
+        nouveau = nt + (ot[mt.start():] if mt else '')    # le nom vient de Manga-News, le suffixe de tome garde le format de la fiche
+        if nouveau != ot: ancien['title'] = ot; maj['title'] = nouveau
     remplacer('authors', d.get('auteur')); remplacer('cover', d.get('cover'))
     ex = dict(b.get('extra') or {})
     sg = sousgenre(d.get('genre'))
