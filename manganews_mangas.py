@@ -27,9 +27,11 @@ def get(u):
     except urllib.error.HTTPError as e: return e.code, ''
     except Exception: return 0, ''
 def slugs(nom):
-    base = re.sub(r"[^A-Za-z0-9 ]+", ' ', ascii_(nom)).split()
-    j = '-'.join(base)
-    return list(dict.fromkeys([j[:1].upper() + j[1:].lower(), j, '-'.join(w.capitalize() for w in base)]))
+    out = []
+    for texte_ in (re.sub(r"[^A-Za-z0-9 ]+", ' ', ascii_(nom)), re.sub(r"[^A-Za-z0-9 ]+", '', re.sub(r"['’]", '', ascii_(nom)))):
+        base = texte_.split(); j = '-'.join(base)
+        out += [j[:1].upper() + j[1:].lower(), j, '-'.join(w.capitalize() for w in base)]
+    return list(dict.fromkeys(out))
 MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'aout': 8, 'septembre': 9, 'octobre': 10, 'novembre': 11, 'decembre': 12}
 def lire_fiche(serie, tome):
     for sl in slugs(serie):
@@ -61,7 +63,9 @@ for b in cibles[:MAX]:
     if not (mots(d['auteur']) & mots(b.get('authors'))):
         douteux += 1; print('  ! %-32s T%s : AUTEUR DIFFÉRENT (Manga-News « %s » ≠ fiche « %s ») → rien écrit' % (nom[:32], b['tome'], d['auteur'], (b.get('authors') or '')[:30]), flush=True); continue
     sur += 1; maj = {}
-    if not (b.get('summary') or '').strip() and d.get('resume'): maj['summary'] = d['resume']
+    if not (b.get('summary') or '').strip() and d.get('resume'):
+        if d['resume'][:1].islower(): print('    (résumé de %s T%s ignoré : il commence par une minuscule, première lettre probablement manquante)' % (nom[:30], b['tome']), flush=True)
+        else: maj['summary'] = d['resume']
     if not b.get('publisher') and d.get('editeur'): maj['publisher'] = d['editeur']
     if not b.get('pubdate') and d.get('date'): maj['pubdate'] = d['date']
     if not b.get('isbn') and d.get('isbn'): maj['isbn'] = d['isbn']
