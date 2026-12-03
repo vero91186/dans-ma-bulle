@@ -1,0 +1,30 @@
+name: Mangas avec Manga-News
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_tomes:
+        description: "Nombre maximum de tomes à traiter"
+        default: '10'
+      essai_a_blanc:
+        description: "1 = essai à blanc (rien n'est écrit) ; 0 = écrire dans la base"
+        default: '1'
+
+jobs:
+  manganews:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compléter les tomes de mangas avec Manga-News (contrôle de l'auteur, champs vides seulement)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          BULLE_EMAIL: ${{ secrets.BULLE_EMAIL }}
+          BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
+          MAX_TOMES: ${{ inputs.max_tomes || '10' }}
+          DRY_RUN: ${{ inputs.essai_a_blanc || '1' }}
+        run: python manganews_mangas.py

@@ -1,0 +1,75 @@
+# Compléter les TOMES de mangas avec Manga-News (résumé français, éditeur, date de parution, ISBN) — adresse déduite du titre de la série et du numéro de tome.
+# Sécurité : on n'écrit QUE si l'auteur de la fiche correspond à celui de Manga-News, et seulement dans les champs VIDES. Essai à blanc par défaut (DRY_RUN=1).
+import html, json, os, re, sys, time, unicodedata, urllib.request, urllib.error
+URL = os.environ['SUPABASE_URL'].rstrip('/'); KEY = os.environ['SUPABASE_ANON_KEY']
+DRY = os.environ.get('DRY_RUN', '1') != '0'; MAX = int(os.environ.get('MAX_TOMES', '10') or 10)
+UA = {'User-Agent': 'Mozilla/5.0 (compatible; DansMaBulle/1.0; usage personnel)', 'Accept-Language': 'fr-FR,fr;q=0.9'}
+def call(method, path, body=None, token=None, extra=None):
+    h = {'apikey': KEY, 'Content-Type': 'application/json'}
+    if token: h['Authorization'] = 'Bearer ' + token
+    if extra: h.update(extra)
+    req = urllib.request.Request(URL + path, method=method, headers=h, data=json.dumps(body).encode() if body is not None else None)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r: t = r.read().decode(); return json.loads(t) if t else None
+    except urllib.error.HTTPError as e: sys.exit('Erreur Supabase %s %s : %s' % (e.code, path, e.read().decode('utf-8', 'replace')[:300]))
+tok = call('POST', '/auth/v1/token?grant_type=password', {'email': os.environ['BULLE_EMAIL'], 'password': os.environ['BULLE_PASSWORD']})['access_token']
+def lire(table, cols, filtre=''):
+    out, start = [], 0
+    while True:
+        r = call('GET', '/rest/v1/%s?select=%s%s&order=id&offset=%d&limit=1000' % (table, cols, filtre, start), token=tok); out += r
+        if len(r) < 1000: return out
+        start += 1000
+def ascii_(s): return unicodedata.normalize('NFD', str(s or '')).encode('ascii', 'ignore').decode()
+def mots(s): return set(w for w in re.sub(r'[^a-z ]', ' ', ascii_(s).lower()).split() if len(w) > 1)
+def get(u):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=30) as r: return r.status, r.read().decode('utf-8', 'replace')
+    except urllib.error.HTTPError as e: return e.code, ''
+    except Exception: return 0, ''
+def slugs(nom):
+    base = re.sub(r"[^A-Za-z0-9 ]+", ' ', ascii_(nom)).split()
+    j = '-'.join(base)
+    return list(dict.fromkeys([j[:1].upper() + j[1:].lower(), j, '-'.join(w.capitalize() for w in base)]))
+MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'aout': 8, 'septembre': 9, 'octobre': 10, 'novembre': 11, 'decembre': 12}
+def lire_fiche(serie, tome):
+    for sl in slugs(serie):
+        c, h = get('https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)); time.sleep(1.5)
+        if c != 200 or 'Erreur - Manga News' in h[:3000]: continue
+        d = {'url': 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)}
+        m = re.search(r'<meta name="description" content="(.*?)"\s*/?>', h, re.S)
+        meta = html.unescape(m.group(1)) if m else ''
+        mm = re.search(r'est un (?:manga|webtoon|manhwa|manhua)\s*(.*?)\s*de\s+(.+?)\s+publi[ée] le\s+(\d{1,2})\s+(\w+)\s+(\d{4})\s+par\s+(.+?)\s+-', meta)
+        if not mm: continue
+        d['genre'], d['auteur'], d['editeur'] = mm.group(1), mm.group(2), mm.group(6).strip()
+        mo = MOIS.get(ascii_(mm.group(4)).lower())
+        if mo: d['date'] = '%s-%02d-%02d' % (mm.group(5), mo, int(mm.group(3)))
+        t = re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]+>', ' ', re.sub(r'(?is)<(script|style|noscript).*?</\1>', ' ', h)))).strip()
+        r = re.search(r'Résumé (.+?)(?: Voir plus| Lire la suite| Informations| Fiche technique| Critique| Avis| Dans ma collection| Ajouter|$)', t)
+        if r: d['resume'] = r.group(1).strip()[:3000]
+        i = re.findall(r'97[89]\d{10}', h); d['isbn'] = i[0] if i else ''
+        p = re.search(r'(\d{2,4})\s*pages', t); d['pages'] = int(p.group(1)) if p else None
+        return d
+    return None
+series = {s['id']: s['name'] for s in lire('ml_series', 'id,name')}
+livres = [b for b in lire('ml_books', 'id,title,series_id,tome,authors,isbn,summary,publisher,pubdate,pages,extra', '&kind=eq.manga') if b.get('series_id') in series and b.get('tome')]
+cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and (not (b.get('summary') or '').strip() or not b.get('publisher') or not b.get('pubdate'))]
+print('%d tome(s) de manga ; %d avec un champ vide et pas encore cherchés sur Manga-News ; on en traite %d.' % (len(livres), len(cibles), min(MAX, len(cibles))), flush=True)
+sur = douteux = introuvable = 0; plan = []
+for b in cibles[:MAX]:
+    nom = series[b['series_id']]; d = lire_fiche(nom, int(b['tome']))
+    if not d: introuvable += 1; print('  ? %-32s T%s : fiche introuvable sur Manga-News' % (nom[:32], b['tome']), flush=True); continue
+    if not (mots(d['auteur']) & mots(b.get('authors'))):
+        douteux += 1; print('  ! %-32s T%s : AUTEUR DIFFÉRENT (Manga-News « %s » ≠ fiche « %s ») → rien écrit' % (nom[:32], b['tome'], d['auteur'], (b.get('authors') or '')[:30]), flush=True); continue
+    sur += 1; maj = {}
+    if not (b.get('summary') or '').strip() and d.get('resume'): maj['summary'] = d['resume']
+    if not b.get('publisher') and d.get('editeur'): maj['publisher'] = d['editeur']
+    if not b.get('pubdate') and d.get('date'): maj['pubdate'] = d['date']
+    if not b.get('isbn') and d.get('isbn'): maj['isbn'] = d['isbn']
+    if not b.get('pages') and d.get('pages'): maj['pages'] = d['pages']
+    ex = dict(b.get('extra') or {}); ex['manganews'] = {'url': d['url']}; maj['extra'] = ex
+    plan.append((b['id'], maj))
+    print('  ✓ %-32s T%s → écrirait : %s' % (nom[:32], b['tome'], {k: (v[:60] + '…' if isinstance(v, str) and len(v) > 60 else v) for k, v in maj.items() if k != 'extra'}), flush=True)
+print('Bilan : %d sûrs, %d à vérifier (auteur différent), %d introuvables.' % (sur, douteux, introuvable), flush=True)
+if DRY: print('ESSAI À BLANC : rien n’a été écrit dans ta base.'); sys.exit(0)
+for bid, maj in plan: call('PATCH', '/rest/v1/ml_books?id=eq.%s' % bid, maj, token=tok, extra={'Prefer': 'return=minimal'})
+print('Écrit pour %d tome(s).' % len(plan))
