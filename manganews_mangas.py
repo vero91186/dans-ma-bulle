@@ -79,8 +79,9 @@ for b in tous:   # mangas sans série : on cherche avec leur titre (tome 1 si le
     b['_nom'] = TT.sub('', t).strip() or t; b['tome'] = b.get('tome') or (int(m.group(1)) if m else 1); sans.append(b)
 livres += sans
 print('%d manga(s) sans série ajoutés à la recherche.' % len(sans), flush=True)
-TITRE = os.environ.get('TITRE', '').strip().lower()
-if TITRE: cibles = [b for b in livres if TITRE in ((b.get('title') or '') + ' ' + (b.get('_nom') or series.get(b.get('series_id'), ''))).lower()]
+TITRE = os.environ.get('TITRE', '').strip().lower(); LIVRE_ID = os.environ.get('LIVRE_ID', '').strip()
+if LIVRE_ID: cibles = [b for b in livres if b['id'] == LIVRE_ID]
+elif TITRE: cibles = [b for b in livres if TITRE in ((b.get('title') or '') + ' ' + (b.get('_nom') or series.get(b.get('series_id'), ''))).lower()]
 else: cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews')]
 print('%d tome(s) de manga ; %d pas encore passés par Manga-News ; on en traite %d.' % (len(livres), len(cibles), min(MAX, len(cibles))), flush=True)
 sur = douteux = introuvable = 0; plan = []
