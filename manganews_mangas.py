@@ -50,6 +50,8 @@ def lire_fiche(serie, tome):
                 c, h = get('https://www.manga-news.com/index.php/serie/%s' % sp); time.sleep(1.5)
                 if c != 200: essais.append('serie/%s→%s' % (sp, c)); continue
                 liens = re.findall(r'/index\.php/manga/([^/"?#\s]+)/vol-(\d+)', h)
+                cle = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower()).replace('eme', 'e')
+                liens = [l for l in liens if cle(l[0]).startswith(cle(serie))]   # uniquement les volumes de CETTE série (la page cite aussi d'autres séries)
                 if not liens: essais.append('serie/%s→200 sans volume' % sp); continue
                 exact = [l for l in liens if int(l[1]) == tome]; sl_, n_ = (exact or liens)[0]
                 urls.append((sl_, 'https://www.manga-news.com/index.php/manga/%s/vol-%s' % (sl_, n_))); break
