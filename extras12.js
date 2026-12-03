@@ -14,8 +14,22 @@
     try { if (Notification.permission === 'granted') new Notification('Dans ma bulle', { body: msg }); } catch (_) {}
     try { const t = document.title; document.title = '✅ Terminé · ' + t; setTimeout(() => { document.title = t; }, 30000); } catch (_) {}
   };
-  async function suivre(tok, depuis, un, fid) {
-    try { localStorage.setItem('ml_mn_suivi', JSON.stringify({ depuis, un, fid })); } catch (_) {}
+  const barre = {
+    el: null, t: 0,
+    go(depuis, nb) {   // barre de progression (estimation : ~30 s de démarrage + ~5 s par tome)
+      this.stop(); const el = this.el = document.createElement('div');
+      el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:99999;width:min(92vw,420px);background:#111827;color:#fff;border-radius:12px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.35);font:14px system-ui,sans-serif';
+      el.innerHTML = '<div id="mn-b-txt" style="margin-bottom:6px"></div><div style="height:8px;background:#374151;border-radius:6px;overflow:hidden"><div id="mn-b-bar" style="height:100%;width:0;background:#3b82f6;transition:width .8s"></div></div>';
+      document.body.appendChild(el); const tot = 30 + 5 * Math.max(1, nb || 1);
+      const maj = () => { const s = (Date.now() - depuis) / 1000, p = Math.min(95, 100 * s / tot), q = el.querySelector('#mn-b-bar'), x = el.querySelector('#mn-b-txt'); if (!q) return;
+        q.style.width = p + '%'; x.textContent = '🔎 Manga-News en cours… ' + Math.floor(s / 60) + ' min ' + String(Math.floor(s % 60)).padStart(2, '0') + ' s' + (nb > 1 ? ' · ' + nb + ' tomes' : ''); };
+      maj(); this.t = setInterval(maj, 1000);
+    },
+    stop(fin) { clearInterval(this.t); if (this.el) { if (fin) { const q = this.el.querySelector('#mn-b-bar'), x = this.el.querySelector('#mn-b-txt'); if (q) q.style.width = '100%'; if (x) x.textContent = fin; const el = this.el; setTimeout(() => el.remove(), 6000); } else this.el.remove(); this.el = null; } }
+  };
+  async function suivre(tok, depuis, un, fid, nb) {
+    try { localStorage.setItem('ml_mn_suivi', JSON.stringify({ depuis, un, fid, nb })); } catch (_) {}
+    barre.go(depuis, nb);
     let id = 0;
     for (let n = 0; n < 480; n++) {   // jusqu'à ~2 h, une vérification toutes les 15 s
       await new Promise(r => setTimeout(r, n ? 15000 : 8000));
@@ -26,13 +40,13 @@
           if (c) id = c.id; else continue;
         }
         const r = await (await fetch(API + 'runs/' + id, { headers: hd(tok) })).json();
-        if (r.status === 'completed') { try { localStorage.removeItem('ml_mn_suivi'); } catch (_) {} await actualiser(fid, un); prevenir(r.conclusion === 'success', un, true); return; }
+        if (r.status === 'completed') { try { localStorage.removeItem('ml_mn_suivi'); } catch (_) {} await actualiser(fid, un); barre.stop(r.conclusion === 'success' ? '✅ Terminé' : '⚠ Terminé avec une erreur'); prevenir(r.conclusion === 'success', un, true); return; }
       } catch (_) {}
     }
   }
   try {   // si le site a été rechargé pendant la recherche, on reprend le suivi
     const s = JSON.parse(localStorage.getItem('ml_mn_suivi') || 'null'), tk = localStorage.getItem(K);
-    if (s && tk && Date.now() - s.depuis < 3 * 3600e3) setTimeout(() => suivre(tk, s.depuis, s.un, s.fid), 4000);
+    if (s && tk && Date.now() - s.depuis < 3 * 3600e3) setTimeout(() => suivre(tk, s.depuis, s.un, s.fid, s.nb), 4000);
   } catch (_) {}
   document.addEventListener('click', async e => {
     const bt = e.target.closest && e.target.closest('[data-mn]'); if (!bt) return;
@@ -53,7 +67,7 @@
     bt.disabled = true; const t0 = bt.textContent; bt.textContent = '… envoi';
     try {
       const r = await fetch('https://api.github.com/repos/' + DEP + '/actions/workflows/manganews_mangas.yml/dispatches', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main', inputs }) });
-      if (r.status === 204) { try { Notification && Notification.permission === 'default' && Notification.requestPermission(); } catch (_) {} suivre(tok, Date.now(), rep === '1', id); }
+      if (r.status === 204) { try { Notification && Notification.permission === 'default' && Notification.requestPermission(); } catch (_) {} suivre(tok, Date.now(), rep === '1', id, rep === '1' ? 1 : rep === 's' ? nbS : +rep); }
       if (r.status === 204) toast('Manga-News lancé : ' + (rep === '1' ? 'recharge la fiche dans 1 à 2 minutes' : 'compte environ 5 secondes par tome, puis recharge le site'), 7000);
       else if (r.status === 401 || r.status === 403 || r.status === 404) { try { localStorage.removeItem(K); } catch (_) {} toast('Jeton refusé (' + r.status + ') : clique à nouveau pour en saisir un autre', 7000); }
       else toast('GitHub a répondu ' + r.status, 6000);
