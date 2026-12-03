@@ -4,12 +4,12 @@
   const DEP = 'vero91186/dans-ma-bulle', K = 'ml_gh_token';
   const API = 'https://api.github.com/repos/' + DEP + '/actions/';
   const hd = tok => ({ Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' });
-  const actualiser = async (fid, un) => {   // rapatrie les fiches écrites par GitHub, puis réaffiche la fiche ouverte (ou la liste)
+  const actualiser = async (fid, un) => {   // rapatrie les fiches écrites par GitHub, ferme la fiche ouverte et réaffiche la liste
     try { await new Promise(r => setTimeout(r, 4000)); if (window.cloudPull) await window.cloudPull(); } catch (_) {}
-    try { if (un && fid && document.getElementById('fiche') && typeof openFiche === 'function') openFiche(fid); else if (typeof render === 'function') render(); } catch (_) {}
+    try { const f = document.getElementById('fiche'); if (f) { f.remove(); document.body.classList.remove('fiche-on'); } if (typeof render === 'function') render(); } catch (_) {}   // la fiche se ferme à la fin de la recherche
   };
   const prevenir = (ok, un, maj) => {
-    const msg = ok ? '✅ Manga-News terminé' + (maj ? ' : fiches mises à jour' : un ? ' : recharge la fiche pour voir le résultat' : ' : recharge le site pour voir les fiches mises à jour') : '⚠ Manga-News s’est terminé avec une erreur (voir l’onglet Actions de GitHub)';
+    const msg = ok ? '✅ Manga-News terminé' + (maj ? ' : fiche mise à jour, rouvre-la pour la voir' : un ? ' : recharge la fiche pour voir le résultat' : ' : recharge le site pour voir les fiches mises à jour') : '⚠ Manga-News s’est terminé avec une erreur (voir l’onglet Actions de GitHub)';
     try { toast(msg, 20000); } catch (_) {}
     try { if (Notification.permission === 'granted') new Notification('Dans ma bulle', { body: msg }); } catch (_) {}
     try { const t = document.title; document.title = '✅ Terminé · ' + t; setTimeout(() => { document.title = t; }, 30000); } catch (_) {}
