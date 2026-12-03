@@ -135,6 +135,7 @@ async function pullBooksIncremental() {
   return { books: [...map.values()], b: maxUpd(rows) > c.b ? maxUpd(rows) : c.b };
 }
 let lastPull = Date.now();
+window.cloudPull = async () => { if (!sb || !cloudUser || state.dirty || pushing) return false; await pullAndMerge(); lastPull = Date.now(); return true; };   // utilisé par le bouton Manga-News : rapatrie les fiches modifiées par GitHub
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !sb || !cloudUser || state.dirty || pushing) return;
   if (Date.now() - lastPull < 600000 || (typeof dlg !== 'undefined' && dlg.open)) return;   // retour sur le site après 10 min : on recharge les changements faits ailleurs

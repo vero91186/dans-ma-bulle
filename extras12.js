@@ -4,14 +4,18 @@
   const DEP = 'vero91186/dans-ma-bulle', K = 'ml_gh_token';
   const API = 'https://api.github.com/repos/' + DEP + '/actions/';
   const hd = tok => ({ Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' });
-  const prevenir = (ok, un) => {
-    const msg = ok ? '✅ Manga-News terminé' + (un ? ' : recharge la fiche pour voir le résultat' : ' : recharge le site pour voir les fiches mises à jour') : '⚠ Manga-News s’est terminé avec une erreur (voir l’onglet Actions de GitHub)';
+  const actualiser = async (fid, un) => {   // rapatrie les fiches écrites par GitHub, puis réaffiche la fiche ouverte (ou la liste)
+    try { await new Promise(r => setTimeout(r, 4000)); if (window.cloudPull) await window.cloudPull(); } catch (_) {}
+    try { if (un && fid && document.getElementById('fiche') && typeof openFiche === 'function') openFiche(fid); else if (typeof render === 'function') render(); } catch (_) {}
+  };
+  const prevenir = (ok, un, maj) => {
+    const msg = ok ? '✅ Manga-News terminé' + (maj ? ' : fiches mises à jour' : un ? ' : recharge la fiche pour voir le résultat' : ' : recharge le site pour voir les fiches mises à jour') : '⚠ Manga-News s’est terminé avec une erreur (voir l’onglet Actions de GitHub)';
     try { toast(msg, 20000); } catch (_) {}
     try { if (Notification.permission === 'granted') new Notification('Dans ma bulle', { body: msg }); } catch (_) {}
     try { const t = document.title; document.title = '✅ Terminé · ' + t; setTimeout(() => { document.title = t; }, 30000); } catch (_) {}
   };
-  async function suivre(tok, depuis, un) {
-    try { localStorage.setItem('ml_mn_suivi', JSON.stringify({ depuis, un })); } catch (_) {}
+  async function suivre(tok, depuis, un, fid) {
+    try { localStorage.setItem('ml_mn_suivi', JSON.stringify({ depuis, un, fid })); } catch (_) {}
     let id = 0;
     for (let n = 0; n < 480; n++) {   // jusqu'à ~2 h, une vérification toutes les 15 s
       await new Promise(r => setTimeout(r, n ? 15000 : 8000));
@@ -22,13 +26,13 @@
           if (c) id = c.id; else continue;
         }
         const r = await (await fetch(API + 'runs/' + id, { headers: hd(tok) })).json();
-        if (r.status === 'completed') { try { localStorage.removeItem('ml_mn_suivi'); } catch (_) {} prevenir(r.conclusion === 'success', un); return; }
+        if (r.status === 'completed') { try { localStorage.removeItem('ml_mn_suivi'); } catch (_) {} await actualiser(fid, un); prevenir(r.conclusion === 'success', un, true); return; }
       } catch (_) {}
     }
   }
   try {   // si le site a été rechargé pendant la recherche, on reprend le suivi
     const s = JSON.parse(localStorage.getItem('ml_mn_suivi') || 'null'), tk = localStorage.getItem(K);
-    if (s && tk && Date.now() - s.depuis < 3 * 3600e3) setTimeout(() => suivre(tk, s.depuis, s.un), 4000);
+    if (s && tk && Date.now() - s.depuis < 3 * 3600e3) setTimeout(() => suivre(tk, s.depuis, s.un, s.fid), 4000);
   } catch (_) {}
   document.addEventListener('click', async e => {
     const bt = e.target.closest && e.target.closest('[data-mn]'); if (!bt) return;
@@ -49,7 +53,7 @@
     bt.disabled = true; const t0 = bt.textContent; bt.textContent = '… envoi';
     try {
       const r = await fetch('https://api.github.com/repos/' + DEP + '/actions/workflows/manganews_mangas.yml/dispatches', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main', inputs }) });
-      if (r.status === 204) { try { Notification && Notification.permission === 'default' && Notification.requestPermission(); } catch (_) {} suivre(tok, Date.now(), rep === '1'); }
+      if (r.status === 204) { try { Notification && Notification.permission === 'default' && Notification.requestPermission(); } catch (_) {} suivre(tok, Date.now(), rep === '1', id); }
       if (r.status === 204) toast('Manga-News lancé : ' + (rep === '1' ? 'recharge la fiche dans 1 à 2 minutes' : 'compte environ 5 secondes par tome, puis recharge le site'), 7000);
       else if (r.status === 401 || r.status === 403 || r.status === 404) { try { localStorage.removeItem(K); } catch (_) {} toast('Jeton refusé (' + r.status + ') : clique à nouveau pour en saisir un autre', 7000); }
       else toast('GitHub a répondu ' + r.status, 6000);
