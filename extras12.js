@@ -28,3 +28,14 @@
     bt.disabled = false; bt.textContent = t0;
   }, true);
 })();
+
+/* Les mangas ne sont plus identifiés par Amazon mais par Manga-News : la coche Amazon est retirée de tous les mangas (sauvegardée côté base dans ml_books_amazon_backup). */
+(function () {
+  const essai = n => {
+    if (typeof state === 'undefined' || !state.books || !state.books.length) { if (n < 40) setTimeout(() => essai(n + 1), 1500); return; }
+    let k = 0;
+    for (const b of state.books) if (b.kind === 'manga' && b.extra && (b.extra.amazon || b.extra.amzInfo)) { b.extra = Object.assign({}, b.extra); delete b.extra.amazon; delete b.extra.amzInfo; k++; }
+    if (k) { try { save(); if (typeof render === 'function') render(); } catch (_) {} try { toast(k + ' manga(s) : coche Amazon retirée'); } catch (_) {} }
+  };
+  if (document.readyState === 'complete') setTimeout(() => essai(0), 2500); else window.addEventListener('load', () => setTimeout(() => essai(0), 2500));
+})();
