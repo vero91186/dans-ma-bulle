@@ -38,6 +38,14 @@ def slugs(nom):
     # Manga-News respecte la casse « titre anglais » : petits mots en minuscules (A-Journey-beyond-Heaven), ou mots de 3 lettres et moins en minuscules
     out.insert(3, '-'.join(w.capitalize() if (k == 0 or w.lower() not in PETITS) else w.lower() for k, w in enumerate(base)))
     out.insert(4, '-'.join(w.capitalize() if (k == 0 or len(w) > 3) else w.lower() for k, w in enumerate(base)))
+    # Titre à rallonge « Série - Sous-titre » : Manga-News met une majuscule au 1er mot de chaque partie seulement (2nd-love-Once-upon-a-lie)
+    segs = [s for s in re.split(r'\s+[-–—:~]\s+', nom) if s.strip()]
+    if len(segs) > 1:
+        def _seg(s, bas):
+            w = re.sub(r"[^A-Za-z0-9 ]+", ' ', re.sub(r"['’]", '', ascii_(s))).split()
+            return [x.lower() if (k or bas) else x for k, x in enumerate(w)] if bas else [x if k == 0 else x.lower() for k, x in enumerate(w)]
+        out.insert(0, '-'.join(m for s in segs for m in _seg(s, False)))
+        out.insert(1, '-'.join(m for s in segs for m in _seg(s, True)))
     out += [cap + '-' + suf for suf in ('Deluxe', 'Perfect-Edition', 'Edition-Deluxe', 'Ultimate', 'Integrale')]   # éditions spéciales : Manga-News les nomme à part (ex. Master-Keaton-Deluxe)
     return list(dict.fromkeys(out))
 def auteurs_mn(a):
