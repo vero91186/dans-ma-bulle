@@ -97,3 +97,46 @@ document.addEventListener('change', e => {
   save(); try { openFiche(b.id); } catch (_) { if (typeof render === 'function') render(); }
   toast(c.checked ? 'Marquée « complétée avec Manga-News »' : 'Marque Manga-News retirée');
 }, true);
+
+/* Filtres Manga-News : mangas traités / à traiter, avec le compteur « reste à traiter » (bouton de filtre, bandeau de la bibliothèque et accueil).
+   Traité = marque extra.manganews ; à traiter = manga (hors liste de souhaits) sans cette marque ; « essayés » = déjà cherchés sans résultat (extra.manganews_essai). */
+(function () {
+  const mnStats = () => {
+    let ok = 0, reste = 0, essai = 0;
+    for (const b of (state.books || [])) {
+      if (b.kind !== 'manga' || b.status === 'wish' || (typeof isHidden === 'function' && isHidden(b))) continue;
+      if (b.extra && b.extra.manganews) ok++; else { reste++; if (b.extra && b.extra.manganews_essai) essai++; }
+    }
+    return { ok, reste, essai, total: ok + reste };
+  };
+  const fr = n => n.toLocaleString('fr-FR');
+  const majLabels = () => { const s = mnStats(); FLT.mnok = '✓ Mangas traités Manga-News (' + fr(s.ok) + ')'; FLT.mnko = '⏳ Mangas à traiter Manga-News (' + fr(s.reste) + ')'; return s; };
+
+  if (typeof vLibrary === 'function') {
+    const _vl12 = vLibrary;
+    vLibrary = function () {
+      let s = null; try { s = majLabels(); } catch (e) {}
+      _vl12();
+      try {
+        if (s && (flt.mnok || flt.mnko)) {
+          const pct = s.total ? Math.round(s.ok / s.total * 100) : 0;
+          view.insertAdjacentHTML('afterbegin', `<div class="card" data-mnbar style="font-size:.9rem">📖 Manga-News : <b>${fr(s.ok)}</b> traités sur ${fr(s.total)} (${pct} %) · <b>reste ${fr(s.reste)} à traiter</b>${s.essai ? ` dont ${fr(s.essai)} cherché(s) sans résultat` : ''}</div>`);
+        }
+      } catch (e) {}
+    };
+  }
+
+  if (typeof homeExtras === 'function') {
+    const _hx12 = homeExtras;
+    homeExtras = function () {
+      _hx12();
+      try {
+        const home = view.querySelector('.home'); if (!home) return;
+        const s = mnStats(); if (!s.total) return;
+        const txt = s.reste > 0 ? `📖 Manga-News : reste <b>${fr(s.reste)}</b> manga(s) à traiter sur ${fr(s.total)}` : '📖 Manga-News : tous les mangas sont traités';
+        home.insertAdjacentHTML('afterbegin', `<div class="mut" data-mn12 style="padding:6px 4px;font-size:.85rem;cursor:pointer">${txt}</div>`);
+        const d = home.querySelector('[data-mn12]'); if (d) d.onclick = () => { tab = 'library'; Object.keys(flt).forEach(k => { flt[k] = false; }); flt.mnko = true; render(); };
+      } catch (e) {}
+    };
+  }
+})();
