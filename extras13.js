@@ -86,3 +86,46 @@ document.addEventListener('change', e => {
   save(); try { openFiche(b.id); } catch (_) { if (typeof render === 'function') render(); }
   toast(c.checked ? 'Marquée « complétée avec Planète BD »' : 'Marque Planète BD retirée');
 }, true);
+
+/* Filtres Planète BD : BD traitées / à traiter, avec le compteur « reste à traiter » (bouton de filtre, bandeau de la bibliothèque et accueil), comme pour Manga-News.
+   Traitée = marque extra.planetebd ; à traiter = BD (hors liste de souhaits) sans cette marque ; « essayées » = déjà cherchées sans résultat (extra.planetebd_essai). */
+(function () {
+  const pbStats = () => {
+    let ok = 0, reste = 0, essai = 0;
+    for (const b of (state.books || [])) {
+      if (b.kind !== 'bd' || b.status === 'wish' || (typeof isHidden === 'function' && isHidden(b))) continue;
+      if (b.extra && b.extra.planetebd) ok++; else { reste++; if (b.extra && b.extra.planetebd_essai) essai++; }
+    }
+    return { ok, reste, essai, total: ok + reste };
+  };
+  const fr = n => n.toLocaleString('fr-FR');
+  const majLabels = () => { const s = pbStats(); FLT.pbok = '✓ BD traitées Planète BD (' + fr(s.ok) + ')'; FLT.pbko = '⏳ BD à traiter Planète BD (' + fr(s.reste) + ')'; return s; };
+
+  if (typeof vLibrary === 'function') {
+    const _vl13 = vLibrary;
+    vLibrary = function () {
+      let s = null; try { s = majLabels(); } catch (e) {}
+      _vl13();
+      try {
+        if (s && (flt.pbok || flt.pbko)) {
+          const pct = s.total ? Math.round(s.ok / s.total * 100) : 0;
+          view.insertAdjacentHTML('afterbegin', `<div class="card" data-pbbar style="font-size:.9rem">📗 Planète BD : <b>${fr(s.ok)}</b> traitées sur ${fr(s.total)} (${pct} %) · <b>reste ${fr(s.reste)} à traiter</b>${s.essai ? ` dont ${fr(s.essai)} cherchée(s) sans résultat` : ''}</div>`);
+        }
+      } catch (e) {}
+    };
+  }
+
+  if (typeof homeExtras === 'function') {
+    const _hx13 = homeExtras;
+    homeExtras = function () {
+      _hx13();
+      try {
+        const home = view.querySelector('.home'); if (!home) return;
+        const s = pbStats(); if (!s.total) return;
+        const txt = s.reste > 0 ? `📗 Planète BD : reste <b>${fr(s.reste)}</b> BD à traiter sur ${fr(s.total)}` : '📗 Planète BD : toutes les BD sont traitées';
+        home.insertAdjacentHTML('afterbegin', `<div class="mut" data-pb13 style="padding:6px 4px;font-size:.85rem;cursor:pointer">${txt}</div>`);
+        const d = home.querySelector('[data-pb13]'); if (d) d.onclick = () => { tab = 'library'; Object.keys(flt).forEach(k => { flt[k] = false; }); flt.pbko = true; render(); };
+      } catch (e) {}
+    };
+  }
+})();
