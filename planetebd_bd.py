@@ -40,7 +40,15 @@ def lire_fiche(serie, tome):
     global essais; essais = []
     parts = [p.strip() for p in re.split(r'\s+[-–—:~]\s+', serie) if len(p.strip()) >= 3]
     avant = re.sub(r'\s*\(\d+\)\s*$', '', serie.split(':')[0]).strip()
-    noms = [n for n in dict.fromkeys([serie, avant] + parts[:1]) if n]
+    def net(x):
+        x = re.sub(r'^Zz+', '', x.strip()); x = re.sub(r'\s*§\s*$', '', x)
+        m = re.match(r'^(.*?)\s*\((L|La|Le|Les|L\'|Un|Une)\)\s*$', x, re.I)
+        if m: x = (m.group(2) + ('' if m.group(2).endswith("'") else ' ') + m.group(1)).strip()
+        x = re.sub(r'\s*[-–]?\s*(deluxe|int[ée]grale|collector|nouvelle [ée]dition)\s*$', '', x, flags=re.I)
+        x = re.sub(r'\s+saison\s+\d+\s*$', '', x, flags=re.I)
+        return re.sub(r'[.]+', ' ', x).strip()
+    base = [serie, avant] + parts[:1]
+    noms = [n for n in dict.fromkeys(base + [net(b) for b in base]) if n and len(n) >= 3]
     for nm in noms:
         k = cle(nm); cand = []; liens_tot = []
         for typ in ('', 'mangas', 'comics'):   # la recherche par défaut ne couvre que les BD : on essaie ensuite les rubriques mangas et comics
@@ -48,7 +56,7 @@ def lire_fiche(serie, tome):
             if c != 200: essais.append('recherche « %s » %s→%s' % (nm, typ or 'bd', c)); continue
             liens = list(dict.fromkeys(re.findall(r'href="(/(?:bd|manga|comics)/[^"/]+/([^"/]+)/([^"/]+)/(\d+)\.html)"', h))); liens_tot += liens
             for url, ser, alb, i_ in liens:
-                if cle(ser) not in (k, ART.sub('', k)) and ART.sub('', cle(ser)) != ART.sub('', k) and not (len(cle(ser)) >= 10 and k.endswith('-' + cle(ser))): continue
+                if cle(ser) not in (k, ART.sub('', k)) and ART.sub('', cle(ser)) != ART.sub('', k) and not (len(cle(ser)) >= 10 and k.endswith('-' + cle(ser))) and not (len(k) >= 8 and cle(ser).startswith(k + '-')) and not (len(cle(ser)) >= 8 and k.startswith(cle(ser) + '-')): continue
                 m = re.search(r'-t(\d+)$', alb)
                 if (m and int(m.group(1)) == tome) or (not m and tome == 1): cand.append(url)
             if cand: break
