@@ -49,6 +49,10 @@ def lire_fiche(serie, tome):
         return re.sub(r'[.]+', ' ', x).strip()
     base = [serie, avant] + parts[:1]
     noms = [n for n in dict.fromkeys(base + [net(b) for b in base]) if n and len(n) >= 3]
+    for n in list(noms):   # variantes sans article initial et sans accents (la recherche du site ignore parfois les titres avec article)
+        sa = re.sub(r"^(le|la|les|l'|l’|un|une|the)\s+", '', n, flags=re.I).strip()
+        for v in (sa, ascii_(sa).replace('-', ' ')):
+            if len(v) >= 3 and v not in noms: noms.append(v)
     for nm in noms:
         k = cle(nm); cand = []; liens_tot = []
         for typ in ('', 'mangas', 'comics'):   # la recherche par défaut ne couvre que les BD : on essaie ensuite les rubriques mangas et comics
