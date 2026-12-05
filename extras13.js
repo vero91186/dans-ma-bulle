@@ -99,7 +99,7 @@ document.addEventListener('change', e => {
     return { ok, reste, essai, total: ok + reste };
   };
   const fr = n => n.toLocaleString('fr-FR');
-  const majLabels = () => { const s = pbStats(); FLT.pbok = '✓ BD traitées Planète BD (' + fr(s.ok) + ')'; FLT.pbko = '⏳ BD à traiter Planète BD (' + fr(s.reste) + ')'; return s; };
+  const majLabels = () => { const s = pbStats(); FLT.pbok = '✓ BD et comics traités Planète BD (' + fr(s.ok) + ')'; FLT.pbko = '⏳ BD et comics à traiter Planète BD (' + fr(s.reste) + ')'; return s; };
 
   if (typeof vLibrary === 'function') {
     const _vl13 = vLibrary;
@@ -122,7 +122,7 @@ document.addEventListener('change', e => {
       try {
         const home = view.querySelector('.home'); if (!home) return;
         const s = pbStats(); if (!s.total) return;
-        const txt = s.reste > 0 ? `📗 Planète BD : reste <b>${fr(s.reste)}</b> BD à traiter sur ${fr(s.total)}` : '📗 Planète BD : toutes les BD sont traitées';
+        const txt = s.reste > 0 ? `📗 Planète BD : reste <b>${fr(s.reste)}</b> BD et comics à traiter sur ${fr(s.total)}` : '📗 Planète BD : toutes les BD et comics sont traités';
         home.insertAdjacentHTML('afterbegin', `<div class="mut" data-pb13 style="padding:6px 4px;font-size:.85rem;cursor:pointer">${txt}</div>`);
         const d = home.querySelector('[data-pb13]'); if (d) d.onclick = () => { tab = 'library'; Object.keys(flt).forEach(k => { flt[k] = false; }); flt.pbko = true; render(); };
       } catch (e) {}
