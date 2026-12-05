@@ -114,7 +114,8 @@ for b in cibles[:MAX]:
         else:
             ot = b.get('title') or ''; mt = TT.search(ot); nouveau = nm + (ot[mt.start():] if mt else '')
         if nouveau != b.get('title'): ancien['title'] = b.get('title'); maj['title'] = nouveau
-    if d['auteurs']: remplacer('authors', d['auteurs'][0])   # le 1er nom donné par Planète BD est l'auteur (scénariste) : il remplace toujours l'auteur de la fiche, le dessinateur n'est pas repris
+    if d['auteurs'] and not (mots(b.get('authors')) and any(mots(b.get('authors')) <= mots(x) or mots(x) <= mots(b.get('authors')) for x in d['auteurs'])): remplacer('authors', d['auteurs'][0])   # l'auteur de la fiche est gardé s'il figure déjà parmi les noms de Planète BD (le 1er nom est parfois le dessinateur) ; sinon le 1er nom le remplace
+    _ = None   # le 1er nom donné par Planète BD est l'auteur (scénariste) : il remplace toujours l'auteur de la fiche, le dessinateur n'est pas repris
     (None if '/storage/v' in (b.get('cover') or '') else remplacer('cover', d.get('cover')))   # une couverture que tu as toi-même enregistrée est gardée
     ex = dict(b.get('extra') or {}); ex.pop('planetebd_essai', None)
     ex['planetebd'] = {'url': d['url'], 'date': time.strftime('%Y-%m-%d'), 'genres': d['genres']}; maj['extra'] = ex
