@@ -89,6 +89,8 @@
 
   /* compteur en direct des fiches complétées avec Amazon (pastille en bas à gauche) */
   const compteur = () => {
+    try { const x = document.getElementById('amz-count'); if (x) x.remove(); } catch (_) {}
+    return;   /* pastille orange « N / total · jours restants » retirée à la demande de Véronique (05/12/2026) ; pour la réafficher, supprimer ce « return » */
     try {
       if (typeof state === 'undefined' || !state.books || !state.books.length) return;
       let el = document.getElementById('amz-count');
