@@ -1,0 +1,27 @@
+name: Détecter les mangas rangés en BD (lecture seule)
+on:
+  workflow_dispatch:
+    inputs:
+      max_series:
+        description: "Nombre de séries à contrôler"
+        default: '150'
+      debut:
+        description: "Rang de départ (pour enchaîner les lots)"
+        default: '0'
+jobs:
+  detecte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python manganews_detecte.py
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          BULLE_EMAIL: ${{ secrets.BULLE_EMAIL }}
+          BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
+          MAX_TOMES: ${{ inputs.max_series || '150' }}
+          DEBUT: ${{ inputs.debut || '0' }}
