@@ -1,0 +1,46 @@
+name: BD avec BDphile
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_tomes:
+        description: "Nombre maximum de tomes à traiter"
+        default: '10'
+      titre:
+        description: "Facultatif : ne traiter que les livres dont le titre contient ce texte (ex. Adieu Eri)"
+        default: ''
+      livre_id:
+        description: "Réservé au site : identifiant d'un livre précis"
+        default: ''
+      serie_id:
+        description: "Réservé au site : identifiant d'une série entière"
+        default: ''
+      genre:
+        description: "bd ou comics"
+        default: 'bd'
+      essai_a_blanc:
+        description: "1 = essai à blanc (rien n'est écrit) ; 0 = écrire dans la base"
+        default: '1'
+
+jobs:
+  bdphile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compléter les tomes de BD avec BDphile (contrôle de l'auteur, remplace les infos de la fiche)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          BULLE_EMAIL: ${{ secrets.BULLE_EMAIL }}
+          BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
+          MAX_TOMES: ${{ inputs.max_tomes || '10' }}
+          SERIE_ID: ${{ inputs.serie_id }}
+          LIVRE_ID: ${{ inputs.livre_id }}
+          TITRE: ${{ inputs.titre }}
+          DRY_RUN: ${{ inputs.essai_a_blanc || '1' }}
+          KIND: ${{ inputs.genre || 'bd' }}
+        run: python bdphile_bd.py
