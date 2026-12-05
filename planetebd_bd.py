@@ -28,7 +28,7 @@ def get(u):
     except Exception: return 0, ''
 import urllib.parse
 KIND = os.environ.get('KIND', 'bd')
-def cle(s): return re.sub(r'[^a-z0-9]+', '-', ascii_(s).lower()).strip('-')
+def cle(s): return re.sub(r'[^a-z0-9]+', '-', ascii_(re.sub(r"['’`´‘]", ' ', s or '')).lower()).strip('-')   # l'apostrophe devient un tiret, comme sur Planète BD (l'année → l-annee)
 ART = re.compile(r'^(?:le|la|les|l|un|une|the|a|an)-')
 def texte(h): return re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]+>', ' ', h))).strip()
 def isbn13(e):
