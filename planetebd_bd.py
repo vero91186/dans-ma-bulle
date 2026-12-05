@@ -39,14 +39,15 @@ def isbn13(e):
 def lire_fiche(serie, tome):
     global essais; essais = []
     parts = [p.strip() for p in re.split(r'\s+[-–—:~]\s+', serie) if len(p.strip()) >= 3]
-    noms = list(dict.fromkeys([serie] + parts[:1]))
+    avant = re.sub(r'\s*\(\d+\)\s*$', '', serie.split(':')[0]).strip()
+    noms = [n for n in dict.fromkeys([serie, avant] + parts[:1]) if n]
     for nm in noms:
         c, h = get('https://www.planetebd.com/recherche.html?mot-clef=' + urllib.parse.quote_plus(nm)); time.sleep(1.5)
         if c != 200: essais.append('recherche « %s »→%s' % (nm, c)); continue
         liens = list(dict.fromkeys(re.findall(r'href="(/bd/[^"/]+/([^"/]+)/([^"/]+)/(\d+)\.html)"', h)))
         k = cle(nm); cand = []
         for url, ser, alb, i_ in liens:
-            if cle(ser) not in (k, ART.sub('', k)) and ART.sub('', cle(ser)) != ART.sub('', k): continue
+            if cle(ser) not in (k, ART.sub('', k)) and ART.sub('', cle(ser)) != ART.sub('', k) and not (len(cle(ser)) >= 10 and k.endswith('-' + cle(ser))): continue
             m = re.search(r'-t(\d+)$', alb)
             if (m and int(m.group(1)) == tome) or (not m and tome == 1): cand.append(url)
         if not cand: essais.append('recherche « %s » : %d résultat(s), aucun pour la série et le tome %s (%s)' % (nm, len(liens), tome, ', '.join(sorted({l[1] for l in liens}))[:90])); continue
@@ -62,6 +63,13 @@ def lire_fiche(serie, tome):
             if not j: essais.append('fiche %s sans données' % url); continue
             d = {'url': 'https://www.planetebd.com' + url}
             d['serie'] = re.sub(r'\s+T\d+$', '', j.get('name') or '').strip()
+            for x in re.findall(r'(?is)<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', h):   # le nom de la SÉRIE vient du fil d'Ariane (le titre de l'album peut contenir un sous-titre)
+                try:
+                    o = json.loads(x)
+                    if isinstance(o, dict) and o.get('@type') == 'BreadcrumbList':
+                        it = sorted(o.get('itemListElement') or [], key=lambda e: e.get('position', 0))
+                        if len(it) >= 4 and it[3].get('name'): d['serie'] = it[3]['name'].strip()
+                except Exception: pass
             d['auteurs'] = [a.get('name') for a in (j.get('author') or []) if isinstance(a, dict) and a.get('name')]
             d['auteur'] = ', '.join(d['auteurs']); d['editeur'] = ((j.get('publisher') or {}).get('name') or '').strip()
             d['date'] = (j.get('datePublished') or '')[:10]; d['isbn'] = isbn13(j.get('isbn')); d['cover'] = j.get('image') or ''
@@ -113,6 +121,18 @@ for b in cibles[:MAX]:
     plan.append((b['id'], maj))
     cut = lambda v: (v[:50] + '…') if isinstance(v, str) and len(v) > 50 else v
     print('  ✓ %-32s T%s → remplacerait : %s | genres Planète BD : %s' % (nom[:32], b['tome'], {k: '%s ⇒ %s' % (cut(ancien.get(k)), cut(v)) for k, v in maj.items() if k != 'extra'} or 'rien (déjà identique)', ', '.join(d['genres']) or '-'), flush=True)
+# Règle permanente : le sous-genre du tome 1 (à défaut, du plus petit tome qui en a un) s'applique à tous les tomes de la série
+par_id = {bid: maj for bid, maj in plan}; nb_sg = 0
+for sid in {b_.get('series_id') for b_ in cibles[:MAX] if b_.get('series_id') in series}:
+    tomes = sorted([x for x in tous if x.get('series_id') == sid and x.get('tome')], key=lambda x: x['tome'])
+    exi = lambda x: (par_id.get(x['id'], {}).get('extra') or x.get('extra') or {})
+    sg = next((str(exi(x).get('subgenre') or '').strip() for x in tomes if str(exi(x).get('subgenre') or '').strip()), '')
+    if not sg: continue
+    for x in tomes:
+        if str(exi(x).get('subgenre') or '').strip() != sg:
+            ex2 = dict(exi(x)); ex2['subgenre'] = sg; par_id.setdefault(x['id'], {})['extra'] = ex2; nb_sg += 1
+plan = list(par_id.items())
+if nb_sg: print('Sous-genre du tome 1 appliqué à %d autre(s) tome(s) de la série.' % nb_sg, flush=True)
 print('Bilan : %d sûrs, %d à vérifier (auteur différent), %d introuvables.' % (sur, douteux, introuvable), flush=True)
 if DRY: print('ESSAI À BLANC : rien n’a été écrit dans ta base.'); sys.exit(0)
 for bid, maj in plan:
