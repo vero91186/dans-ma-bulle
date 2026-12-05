@@ -1,4 +1,4 @@
-name: Test BDfugue et Bedetheque (lecture seule)
+name: Test BDphile et Bubble (lecture seule)
 
 on:
   workflow_dispatch:
@@ -12,5 +12,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Lire des fiches BDfugue et Bedetheque (rien n'est écrit)
+      - name: Lire des fiches BDphile et Bubble (rien n'est écrit)
         run: python test_bd_sources.py
