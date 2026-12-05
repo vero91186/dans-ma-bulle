@@ -53,6 +53,10 @@ def lire_fiche(serie, tome):
         sa = re.sub(r"^(le|la|les|l'|l’|un|une|the)\s+", '', n, flags=re.I).strip()
         for v in (sa, ascii_(sa).replace('-', ' ')):
             if len(v) >= 3 and v not in noms: noms.append(v)
+    n0 = noms[0] if noms else ''
+    if n0 and not re.match(r"^(le|la|les|l'|l’|un|une|the)\s", n0, re.I) and len(n0.split()) <= 3:   # fiche sans article (« tour sombre ») : le site indexe « La tour sombre »
+        for art in ('La ', 'Le ', 'Les '):
+            if art + n0 not in noms: noms.append(art + n0)
     for nm in noms:
         k = cle(nm); cand = []; liens_tot = []
         for typ in ('', 'mangas', 'comics'):   # la recherche par défaut ne couvre que les BD : on essaie ensuite les rubriques mangas et comics
