@@ -27,7 +27,7 @@ def get(u):
     except urllib.error.HTTPError as e: return e.code, ''
     except Exception: return 0, ''
 import urllib.parse
-KIND = os.environ.get('KIND', 'bd')
+KIND = os.environ.get('KIND', 'bd,comics')   # BD et comics (les mangas relèvent de Manga-News)
 def cle(s): return re.sub(r'[^a-z0-9]+', '-', ascii_(re.sub(r"['’`´‘]", ' ', s or '')).lower()).strip('-')   # l'apostrophe devient un tiret, comme sur Planète BD (l'année → l-annee)
 ART = re.compile(r'^(?:le|la|les|l|un|une|the|a|an)-')
 def texte(h): return re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]+>', ' ', h))).strip()
@@ -98,7 +98,7 @@ def lire_fiche(serie, tome):
     return None
 series = {s['id']: s['name'] for s in lire('ml_series', 'id,name')}
 TT = re.compile(r'\s*[-–—,:(]?\s*(?:tome|vol\.?|volume|t\.?)\s*\d+.*$', re.I)
-tous = lire('ml_books', 'id,title,series_id,tome,authors,isbn,summary,publisher,pubdate,pages,cover,extra', '&kind=eq.%s' % KIND)
+tous = lire('ml_books', 'id,title,series_id,tome,authors,isbn,summary,publisher,pubdate,pages,cover,extra', '&kind=in.(%s)' % KIND)
 livres = [b for b in tous if b.get('series_id') in series and b.get('tome')]
 sans = []
 for b in tous:   # BD sans série : on cherche avec leur titre (tome 1 si le titre n'en porte pas)

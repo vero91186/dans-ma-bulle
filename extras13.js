@@ -93,7 +93,7 @@ document.addEventListener('change', e => {
   const pbStats = () => {
     let ok = 0, reste = 0, essai = 0;
     for (const b of (state.books || [])) {
-      if (b.kind !== 'bd' || b.status === 'wish' || (typeof isHidden === 'function' && isHidden(b))) continue;
+      if ((b.kind !== 'bd' && b.kind !== 'comics') || b.status === 'wish' || (typeof isHidden === 'function' && isHidden(b))) continue;
       if (b.extra && b.extra.planetebd) ok++; else { reste++; if (b.extra && b.extra.planetebd_essai) essai++; }
     }
     return { ok, reste, essai, total: ok + reste };

@@ -42,5 +42,5 @@ jobs:
           LIVRE_ID: ${{ inputs.livre_id }}
           TITRE: ${{ inputs.titre }}
           DRY_RUN: ${{ inputs.essai_a_blanc || '1' }}
-          KIND: ${{ inputs.genre || 'bd' }}
+          KIND: ${{ inputs.genre || 'bd,comics' }}
         run: python planetebd_bd.py
