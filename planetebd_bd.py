@@ -42,15 +42,17 @@ def lire_fiche(serie, tome):
     avant = re.sub(r'\s*\(\d+\)\s*$', '', serie.split(':')[0]).strip()
     noms = [n for n in dict.fromkeys([serie, avant] + parts[:1]) if n]
     for nm in noms:
-        c, h = get('https://www.planetebd.com/recherche.html?mot-clef=' + urllib.parse.quote_plus(nm)); time.sleep(1.5)
-        if c != 200: essais.append('recherche « %s »→%s' % (nm, c)); continue
-        liens = list(dict.fromkeys(re.findall(r'href="(/bd/[^"/]+/([^"/]+)/([^"/]+)/(\d+)\.html)"', h)))
-        k = cle(nm); cand = []
-        for url, ser, alb, i_ in liens:
-            if cle(ser) not in (k, ART.sub('', k)) and ART.sub('', cle(ser)) != ART.sub('', k) and not (len(cle(ser)) >= 10 and k.endswith('-' + cle(ser))): continue
-            m = re.search(r'-t(\d+)$', alb)
-            if (m and int(m.group(1)) == tome) or (not m and tome == 1): cand.append(url)
-        if not cand: essais.append('recherche « %s » : %d résultat(s), aucun pour la série et le tome %s (%s)' % (nm, len(liens), tome, ', '.join(sorted({l[1] for l in liens}))[:90])); continue
+        k = cle(nm); cand = []; liens_tot = []
+        for typ in ('', 'mangas', 'comics'):   # la recherche par défaut ne couvre que les BD : on essaie ensuite les rubriques mangas et comics
+            c, h = get('https://www.planetebd.com/recherche.html?mot-clef=' + urllib.parse.quote_plus(nm) + ('&type=' + typ if typ else '')); time.sleep(1.5)
+            if c != 200: essais.append('recherche « %s » %s→%s' % (nm, typ or 'bd', c)); continue
+            liens = list(dict.fromkeys(re.findall(r'href="(/(?:bd|manga|comics)/[^"/]+/([^"/]+)/([^"/]+)/(\d+)\.html)"', h))); liens_tot += liens
+            for url, ser, alb, i_ in liens:
+                if cle(ser) not in (k, ART.sub('', k)) and ART.sub('', cle(ser)) != ART.sub('', k) and not (len(cle(ser)) >= 10 and k.endswith('-' + cle(ser))): continue
+                m = re.search(r'-t(\d+)$', alb)
+                if (m and int(m.group(1)) == tome) or (not m and tome == 1): cand.append(url)
+            if cand: break
+        if not cand: essais.append('recherche « %s » : %d résultat(s) (bd, mangas, comics), aucun pour la série et le tome %s (%s)' % (nm, len(liens_tot), tome, ', '.join(sorted({l[1] for l in liens_tot}))[:90])); continue
         for url in cand[:2]:
             c, h = get('https://www.planetebd.com' + url); time.sleep(1.5)
             if c != 200: essais.append('fiche %s→%s' % (url, c)); continue
