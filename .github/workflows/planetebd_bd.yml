@@ -16,8 +16,8 @@ on:
         description: "Réservé au site : identifiant d'une série entière"
         default: ''
       genre:
-        description: "bd ou comics"
-        default: 'bd'
+        description: "bd, comics ou bd,comics"
+        default: 'bd,comics'
       essai_a_blanc:
         description: "1 = essai à blanc (rien n'est écrit) ; 0 = écrire dans la base"
         default: '1'
