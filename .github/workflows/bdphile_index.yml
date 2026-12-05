@@ -1,0 +1,31 @@
+name: Index des séries BDphile
+
+on:
+  workflow_dispatch:
+    inputs:
+      categorie:
+        description: "bd ou comics"
+        default: 'bd'
+
+permissions:
+  contents: write
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Parcourir les listes de séries BDphile
+        env:
+          CATEGORIE: ${{ inputs.categorie || 'bd' }}
+        run: python bdphile_index.py
+      - name: Enregistrer l'index dans le dépôt
+        run: |
+          git config user.name "dans-ma-bulle-bot"; git config user.email "bot@users.noreply.github.com"
+          git add bdphile_index_*.json
+          git commit -m "Index BDphile (${{ inputs.categorie || 'bd' }})" || echo "rien de neuf"
+          git pull --rebase -q origin main && git push origin HEAD:main
