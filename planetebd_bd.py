@@ -106,7 +106,7 @@ for b in cibles[:MAX]:
         else:
             ot = b.get('title') or ''; mt = TT.search(ot); nouveau = nm + (ot[mt.start():] if mt else '')
         if nouveau != b.get('title'): ancien['title'] = b.get('title'); maj['title'] = nouveau
-    remplacer('authors', d['auteur'])   # Planète BD ne distingue pas scénario et dessin dans ses données
+    if not (b.get('authors') or '').strip(): remplacer('authors', d['auteur'])   # l'auteur de la fiche n'est JAMAIS remplacé (Planète BD ne distingue pas scénario et dessin) ; il n'est rempli que s'il est vide
     (None if '/storage/v' in (b.get('cover') or '') else remplacer('cover', d.get('cover')))   # une couverture que tu as toi-même enregistrée est gardée
     ex = dict(b.get('extra') or {}); ex.pop('planetebd_essai', None)
     ex['planetebd'] = {'url': d['url'], 'date': time.strftime('%Y-%m-%d'), 'genres': d['genres']}; maj['extra'] = ex
