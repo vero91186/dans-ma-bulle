@@ -91,6 +91,11 @@ def lire_fiche(serie, tome):
     for nm in noms[1:]: urls += [(sl, 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)) for sl in slugs(nm)[:3]]
     if tome == 1: urls += [(sl, 'https://www.manga-news.com/index.php/manga/%s' % sl) for nm in noms for sl in slugs(nm)[:3]]   # one-shot : page sans numéro de volume
     if serie in BON_SLUG: urls.insert(0, (BON_SLUG[serie], 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (BON_SLUG[serie], tome)))
+    from concurrent.futures import ThreadPoolExecutor
+    def _un(u):
+        r = get(u); time.sleep(0.4); return u, r
+    with ThreadPoolExecutor(max_workers=6) as ex_:   # les adresses devinées sont testées 6 à la fois (au lieu d'une par une)
+        PRE = dict(ex_.map(_un, [u for _, u in urls]))
     i_u = 0; repli = False
     while True:
         if i_u >= len(urls):
@@ -114,13 +119,14 @@ def lire_fiche(serie, tome):
                 urls.append((sl_, 'https://www.manga-news.com/index.php/manga/%s/vol-%s' % (sl_, n_))); break
             if i_u >= len(urls): break
         sl, url = urls[i_u]; i_u += 1
-        c, h = get(url); time.sleep(0.8)
+        if url in PRE: c, h = PRE[url]
+        else: c, h = get(url); time.sleep(0.8)
         if c == 200: vu200 = True
         if c != 200 or 'Erreur - Manga News' in h[:3000]: essais.append('%s→%s' % (sl, c)); continue
         d = {'url': url}
         m = re.search(r'<meta name="description" content="(.*?)"\s*/?>', h, re.S)
         meta = html.unescape(m.group(1)) if m else ''
-        mm = re.search(r'est une? (?:bd |bande dessinée )?(?:manga|webtoon|manhwa|manhua|manfra)\s*(.*?)\s*de\s+(.+?)\s+publi[ée] le\s+(\d{1,2})\s+(\w+)\s+(\d{4})\s+par\s+(.+?)\s+-', meta)
+        mm = re.search(r'est une? (?:bd |bande dessinée )?(?:global-manga|manga|webtoon|manhwa|manhua|manfra|comics?)\s*(.*?)\s*de\s+(.+?)\s+publi[ée] le\s+(\d{1,2})\s+(\w+)\s+(\d{4})\s+par\s+(.+?)\s+-', meta)
         if not mm: essais.append('%s→page sans description reconnue (« %s »)' % (sl, meta[:90])); continue
         d['genre'], d['auteur'], d['editeur'] = mm.group(1), mm.group(2), mm.group(6).strip()
         mo = MOIS.get(ascii_(mm.group(4)).lower())
