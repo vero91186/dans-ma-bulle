@@ -46,7 +46,7 @@ def slugs(nom):
             return [x.lower() if (k or bas) else x for k, x in enumerate(w)] if bas else [x if k == 0 else x.lower() for k, x in enumerate(w)]
         out.insert(0, '-'.join(m for s in segs for m in _seg(s, False)))
         out.insert(1, '-'.join(m for s in segs for m in _seg(s, True)))
-    out += [cap + '-' + suf for suf in ('Deluxe', 'Perfect-Edition', 'Edition-Deluxe', 'Ultimate', 'Integrale')]   # éditions spéciales : Manga-News les nomme à part (ex. Master-Keaton-Deluxe)
+    out += [cap + '-' + suf for suf in ('Deluxe', 'Perfect-Edition', 'Edition-Deluxe', 'Ultimate', 'Integrale', '2Ed', '3Ed', '2', 'Nouvelle-Edition')]   # éditions spéciales : Manga-News les nomme à part (ex. Master-Keaton-Deluxe)
     return list(dict.fromkeys(out))
 def auteurs_mn(a):
     """« Naoki URASAWA et NAGASAKI Takashi » (nom en majuscules) → « Naoki Urasawa, Takashi Nagasaki » (format Prénom Nom, séparés par des virgules)."""
@@ -63,7 +63,7 @@ MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 
 def lire_fiche(serie, tome):
     global essais; essais = []
     parts = [p.strip() for p in re.split(r'\s+[-–—:~]\s+', serie) if len(p.strip()) >= 3]   # « 2nd Love - Once Upon a Lie » : Manga-News n'en garde parfois qu'une partie
-    noms = list(dict.fromkeys([serie] + parts + [re.sub(r'\s+[-–—:~]\s+', ' ', serie), re.sub(r'\b2nd\b', 'Second', serie, flags=re.I), re.sub(r'\b3rd\b', 'Third', serie, flags=re.I), re.sub(r'\b(\d+)(?:st|nd|rd)\b', r'\1th', serie, flags=re.I), re.sub(r"^(a|an|the|le|la|les|l['’]|un|une)\s+", '', serie, flags=re.I), re.sub(r'\s+of\s+(?!the\b)', ' of the ', serie, count=1, flags=re.I)]))   # sans article de tête (A Journey… → Journey…)
+    noms = list(dict.fromkeys([serie] + parts + [re.sub(r'\s+[-–—:~]\s+', ' ', serie), re.sub(r'\b2nd\b', 'Second', serie, flags=re.I), re.sub(r'\b3rd\b', 'Third', serie, flags=re.I), re.sub(r'\b(\d+)(?:st|nd|rd)\b', r'\1th', serie, flags=re.I), re.sub(r"^(a|an|the|le|la|les|l['’]|un|une)\s+", '', serie, flags=re.I), re.sub(r'\s+of\s+(?!the\b)', ' of the ', serie, count=1, flags=re.I)] + [re.sub(r"^(les|le|la|l['’]|un|une)\s*(.+)$", r'\2 (\1)', n, flags=re.I) for n in (serie, re.sub(r'\s+[-–—:~]\s+.*$', '', serie)) if re.match(r"^(les|le|la|l['’]|un|une)\s*\S", n, re.I)]))   # « Les gouttes de Dieu » → « Gouttes de Dieu (les) » : article rejeté en fin de titre sur Manga-News   # sans article de tête (A Journey… → Journey…)
     noms = [n for n in noms if len(n) >= 3]
     cle = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower()).replace('eme', 'e')
     ok_serie = lambda slug: any(cle(slug).startswith(cle(n)) for n in noms)
