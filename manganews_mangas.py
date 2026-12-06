@@ -11,7 +11,14 @@ def call(method, path, body=None, token=None, extra=None):
     req = urllib.request.Request(URL + path, method=method, headers=h, data=json.dumps(body).encode() if body is not None else None)
     try:
         with urllib.request.urlopen(req, timeout=60) as r: t = r.read().decode(); return json.loads(t) if t else None
-    except urllib.error.HTTPError as e: sys.exit('Erreur Supabase %s %s : %s' % (e.code, path, e.read().decode('utf-8', 'replace')[:300]))
+    except urllib.error.HTTPError as e:
+        if e.code == 401 and token and not getattr(call, 'relogin', False):   # la session dure ~1 h : un long import doit se reconnecter
+            call.relogin = True
+            try:
+                global tok; tok = call('POST', '/auth/v1/token?grant_type=password', {'email': os.environ['BULLE_EMAIL'], 'password': os.environ['BULLE_PASSWORD']})['access_token']
+                return call(method, path, body, token=tok, extra=extra)
+            finally: call.relogin = False
+        sys.exit('Erreur Supabase %s %s : %s' % (e.code, path, e.read().decode('utf-8', 'replace')[:300]))
 tok = call('POST', '/auth/v1/token?grant_type=password', {'email': os.environ['BULLE_EMAIL'], 'password': os.environ['BULLE_PASSWORD']})['access_token']
 def lire(table, cols, filtre=''):
     out, start = [], 0
@@ -148,7 +155,14 @@ else: cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews')
 cibles.sort(key=lambda b: ((b.get('_nom') or series.get(b.get('series_id'), '') or b.get('title') or '').lower(), int(b.get('tome') or 0)))   # ordre : série (A→Z) puis tome 1, 2, 3…
 print('%d tome(s) de manga ; %d pas encore passés par Manga-News ; on en traite %d.' % (len(livres), len(cibles), min(MAX, len(cibles))), flush=True)
 sur = douteux = introuvable = 0; plan = []; renames = {}
+ecrits = 0
+def ecrire(lot):   # écrit au fur et à mesure (tous les 50 livres) : un arrêt en cours de route ne perd plus tout le travail déjà fait
+    global ecrits
+    for bid, maj in lot:
+        maj.pop('sous-genre', None); maj.pop('série', None)
+        call('PATCH', '/rest/v1/ml_books?id=eq.%s' % bid, maj, token=tok, extra={'Prefer': 'return=minimal'}); ecrits += 1
 for b in cibles[:MAX]:
+    if not DRY and len(plan) >= 50: ecrire(plan); plan = []
     nom = b.get('_nom') or series[b['series_id']]; d = lire_fiche(nom, int(b['tome']))
     if not d: introuvable += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, manganews_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'introuvable'})})); print('  ? %-32s T%s : fiche introuvable sur Manga-News ; essais : %s' % (nom[:32], b['tome'], ' | '.join(essais) or 'aucun'), flush=True); continue
     if not (mots(d['auteur']) & mots(b.get('authors'))):
@@ -185,10 +199,7 @@ for b in cibles[:MAX]:
     print('  ✓ %-32s T%s → remplacerait : %s' % (nom[:32], b['tome'], {k: '%s ⇒ %s' % (cut(ancien.get(k)), cut(v)) for k, v in maj.items() if k != 'extra'} or 'rien (déjà identique)'), flush=True)
 print('Bilan : %d sûrs, %d à vérifier (auteur différent), %d introuvables.' % (sur, douteux, introuvable), flush=True)
 if DRY: print('ESSAI À BLANC : rien n’a été écrit dans ta base.'); sys.exit(0)
-for bid, maj in plan:
-    maj.pop('sous-genre', None)
-    maj.pop('série', None)
-    call('PATCH', '/rest/v1/ml_books?id=eq.%s' % bid, maj, token=tok, extra={'Prefer': 'return=minimal'})
-print('Écrit pour %d tome(s).' % len(plan))
+ecrire(plan)
+print('Écrit pour %d tome(s).' % ecrits)
 for sid, nm in renames.items(): call('PATCH', '/rest/v1/ml_series?id=eq.%s' % sid, {'name': nm}, token=tok, extra={'Prefer': 'return=minimal'})
 if renames: print('Séries renommées d\'après Manga-News : %d.' % len(renames))
