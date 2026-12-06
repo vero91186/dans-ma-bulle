@@ -386,12 +386,15 @@ def serie_id(nom):
 
 # ---------- Nettoyage des titres à l'import (règle permanente) ----------
 _NT_PETITS = {'le','la','les','l','de','du','des','d','un','une','et','en','au','aux','à','a','sur','dans','the','of','and','to','in','a','an','or'}
+_NT_ACC = {"cle": "clé", "cles": "clés", "pere": "père", "mere": "mère", "frere": "frère", "foret": "forêt", "ete": "été", "etre": "être", "tete": "tête", "fete": "fête", "ile": "île", "iles": "îles", "reve": "rêve", "reves": "rêves", "derniere": "dernière", "dernieres": "dernières", "premiere": "première", "premieres": "premières", "lumiere": "lumière", "riviere": "rivière", "ecole": "école", "eleve": "élève", "eleves": "élèves", "etoile": "étoile", "etoiles": "étoiles", "etrange": "étrange", "etranger": "étranger", "epee": "épée", "ame": "âme", "ames": "âmes", "mystere": "mystère", "meme": "même", "apres": "après", "deja": "déjà", "voila": "voilà", "tres": "très", "zero": "zéro", "heros": "héros", "heroine": "héroïne", "legende": "légende", "legendes": "légendes", "creature": "créature", "creatures": "créatures", "epoque": "époque", "eternel": "éternel", "eternite": "éternité", "enigme": "énigme", "enquete": "enquête", "equipe": "équipe", "espece": "espèce", "evasion": "évasion", "evenement": "événement", "fantome": "fantôme", "fantomes": "fantômes", "gout": "goût", "hopital": "hôpital", "hotel": "hôtel", "interieur": "intérieur", "memoire": "mémoire", "memoires": "mémoires", "metier": "métier", "noel": "noël", "opera": "opéra", "paques": "pâques", "pecheur": "pêcheur", "peche": "péché", "republique": "république", "siecle": "siècle", "siecles": "siècles", "tempete": "tempête", "theatre": "théâtre", "tresor": "trésor", "tresors": "trésors", "verite": "vérité", "mysteres": "mystères", "genie": "génie", "deesse": "déesse", "demon": "démon", "demons": "démons", "desir": "désir", "desert": "désert", "detective": "détective", "echo": "écho", "eclipse": "éclipse", "ecrivain": "écrivain", "elu": "élu", "epoux": "époux", "etat": "état", "etudiant": "étudiant", "evangile": "évangile", "fievre": "fièvre", "fleche": "flèche", "frontiere": "frontière", "guerriere": "guerrière", "idee": "idée", "ideal": "idéal", "lecon": "leçon", "lecons": "leçons", "liberte": "liberté", "mediterranee": "méditerranée", "ocean": "océan", "pensee": "pensée", "pensees": "pensées", "piece": "pièce", "poeme": "poème", "poesie": "poésie", "proces": "procès", "quete": "quête", "reponse": "réponse", "resistance": "résistance", "reveil": "réveil", "revolution": "révolution", "sauvee": "sauvée", "sauve": "sauvé", "tenebres": "ténèbres", "traitre": "traître"}
 _NT_SCENE = re.compile(r'(?i)(?<![A-Za-zÀ-ÿ])((?:19|20)\d{2}|FRENCH|TRUEFRENCH|VF|FR|HYBRID|HYBRiD|COMIC|COMiC|CBZ|CBR|EPUB|PDF|EBOOK|eBook|SCAN|DIGITAL|MANGA|INTERNAL)(?![A-Za-zÀ-ÿ])')
 def nettoyer_titre(t):
     """Titre propre à l'import : entités HTML, noms de fichiers « scène », étiquettes [..], tome en « T01 », points/underscores, MAJUSCULES, majuscule initiale."""
     import html as _h
     t = _h.unescape(str(t or '')).strip()
     if not t: return t
+    t = re.sub(r'^(?:Zz|ZZz)(?=[#A-ZÀ-Ý])', '', t).lstrip('#').strip()                # « Zz » : marqueur de tri, pas du titre
+    t = re.sub(r'(?i)[\s_-]*(?:v\d+[-_]?)?\d{0,3}[a-z]?\.(?:jpe?g|png|webp|gif)$', '', t)   # nom de fichier image (« 00a.jpg », « v2-000.jpg »)
     t = re.sub(r'(?i)\.(cbz|cbr|epub|pdf|mobi|azw3?)$', '', t)
     t = re.sub(r'\[T0*(\d{1,3})\]', (lambda m: '.T%s.' % m.group(1)) if ' ' not in t else (lambda m: ' T%s ' % m.group(1)), t)                                   # « [T09] » : le tome est gardé
     t = re.sub(r'(?i)^manga\.fr\.-\.', '', t)
@@ -408,6 +411,8 @@ def nettoyer_titre(t):
     t = re.sub(r'(?<=[A-Za-zÀ-ÿ]{2})\.(?=[A-Za-zÀ-ÿ]{2})', ' ', t)             # « SOS.Love » -> « SOS Love »
     t = re.sub(r'(?<=[A-Za-zÀ-ÿ]{3})\.(?=\s*T\d+$)', '', t)                      # « SOS Love. T02 »
     t = re.sub(r'\s+', ' ', t).strip()
+    t = re.sub(r'\s\.(?=\s)', '', t)                                             # « Mon destin . entre » -> « Mon destin entre »
+    t = re.sub(r"^(.*?)\s*\((Le|La|Les|Un|Une|L')\)(\s+T\d+)?$", lambda m: (m.group(2) + ('' if m.group(2).endswith("'") else ' ') + m.group(1) + (m.group(3) or '')).strip(), t)   # « Fin du système (La) T03 » -> « La Fin du système T03 »
     t = re.sub(r'(?:\s*[-–])+$', '', t).strip()
     # tome : « Tome 5 », « Volume 09 », « Vol. 3 » -> « T05 » ; numéro nu en fin de nom de scan -> « T08 »
     t = re.sub(r'(?i)\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*0*(\d{1,3})\b', lambda m: ' T%02d' % int(m.group(1)), t, count=1) if re.search(r'\S\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*\d', t, re.I) else t
@@ -423,8 +428,10 @@ def nettoyer_titre(t):
             if "'" in m or '’' in m:
                 a, b = re.split(r"['’]", m, maxsplit=1); sep = m[len(a)]
                 return (a.lower() if i else a[:1].upper() + a[1:].lower()) + sep + (b.lower() if b.lower() in _NT_PETITS else b[:1].upper() + b[1:].lower())
+            if m.lower() in _NT_ACC: m = _NT_ACC[m.lower()]
             return m.lower() if (i and m.lower() in _NT_PETITS) else m[:1].upper() + m[1:].lower()
         t = ' '.join(_mot(m, i) for i, m in enumerate(mots))
+        t = re.sub(r"^A (?=(?:la|le|les|l'|au|aux)\b)", 'À ', t); t = re.sub(r" a (?=(?:la|le|les|l'|au|aux)\b)", ' à ', t)
     return t[:1].upper() + t[1:] if t else t
 
 nouvelles_series, nouveaux, maj = [], [], []

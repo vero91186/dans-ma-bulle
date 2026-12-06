@@ -978,10 +978,13 @@ function softKey(b) {
 }
 /* Nettoyage des titres à l'import (règle permanente) : entités HTML, noms « scène », [étiquettes], tome en « T01 », points/underscores, MAJUSCULES, majuscule initiale */
 const NT_PETITS = new Set(['le','la','les','l','de','du','des','d','un','une','et','en','au','aux','à','a','sur','dans','the','of','and','to','in','an','or']);
+const NT_ACC = {"cle": "clé", "cles": "clés", "pere": "père", "mere": "mère", "frere": "frère", "foret": "forêt", "ete": "été", "etre": "être", "tete": "tête", "fete": "fête", "ile": "île", "iles": "îles", "reve": "rêve", "reves": "rêves", "derniere": "dernière", "dernieres": "dernières", "premiere": "première", "premieres": "premières", "lumiere": "lumière", "riviere": "rivière", "ecole": "école", "eleve": "élève", "eleves": "élèves", "etoile": "étoile", "etoiles": "étoiles", "etrange": "étrange", "etranger": "étranger", "epee": "épée", "ame": "âme", "ames": "âmes", "mystere": "mystère", "meme": "même", "apres": "après", "deja": "déjà", "voila": "voilà", "tres": "très", "zero": "zéro", "heros": "héros", "heroine": "héroïne", "legende": "légende", "legendes": "légendes", "creature": "créature", "creatures": "créatures", "epoque": "époque", "eternel": "éternel", "eternite": "éternité", "enigme": "énigme", "enquete": "enquête", "equipe": "équipe", "espece": "espèce", "evasion": "évasion", "evenement": "événement", "fantome": "fantôme", "fantomes": "fantômes", "gout": "goût", "hopital": "hôpital", "hotel": "hôtel", "interieur": "intérieur", "memoire": "mémoire", "memoires": "mémoires", "metier": "métier", "noel": "noël", "opera": "opéra", "paques": "pâques", "pecheur": "pêcheur", "peche": "péché", "republique": "république", "siecle": "siècle", "siecles": "siècles", "tempete": "tempête", "theatre": "théâtre", "tresor": "trésor", "tresors": "trésors", "verite": "vérité", "mysteres": "mystères", "genie": "génie", "deesse": "déesse", "demon": "démon", "demons": "démons", "desir": "désir", "desert": "désert", "detective": "détective", "echo": "écho", "eclipse": "éclipse", "ecrivain": "écrivain", "elu": "élu", "epoux": "époux", "etat": "état", "etudiant": "étudiant", "evangile": "évangile", "fievre": "fièvre", "fleche": "flèche", "frontiere": "frontière", "guerriere": "guerrière", "idee": "idée", "ideal": "idéal", "lecon": "leçon", "lecons": "leçons", "liberte": "liberté", "mediterranee": "méditerranée", "ocean": "océan", "pensee": "pensée", "pensees": "pensées", "piece": "pièce", "poeme": "poème", "poesie": "poésie", "proces": "procès", "quete": "quête", "reponse": "réponse", "resistance": "résistance", "reveil": "réveil", "revolution": "révolution", "sauvee": "sauvée", "sauve": "sauvé", "tenebres": "ténèbres", "traitre": "traître"};
 const NT_SCENE = /(?<![A-Za-zÀ-ÿ])((?:19|20)\d{2}|FRENCH|TRUEFRENCH|VF|FR|HYBRID|COMIC|CBZ|CBR|EPUB|PDF|EBOOK|SCAN|DIGITAL|MANGA|INTERNAL)(?![A-Za-zÀ-ÿ])/gi;
 function nettoyerTitre(t) {
   const ta = document.createElement('textarea'); ta.innerHTML = String(t || ''); t = ta.value.trim();
   if (!t) return t;
+  t = t.replace(/^(?:Zz|ZZz)(?=[#A-ZÀ-Ý])/, '').replace(/^#/, '').trim();   // « Zz » : marqueur de tri
+  t = t.replace(/[\s_-]*(?:v\d+[-_]?)?\d{0,3}[a-z]?\.(?:jpe?g|png|webp|gif)$/i, '');   // nom de fichier image
   t = t.replace(/\.(cbz|cbr|epub|pdf|mobi|azw3?)$/i, '');
   t = t.replace(/\[T0*(\d{1,3})\]/g, (m, n) => / /.test(t) ? ' T' + n + ' ' : '.T' + n + '.');
   t = t.replace(/^manga\.fr\.-\./i, '');
@@ -996,7 +999,9 @@ function nettoyerTitre(t) {
   t = t.replace(/_/g, ' ');
   t = t.replace(/(?<=[A-Za-zÀ-ÿ]{2})\.(?=[A-Za-zÀ-ÿ]{2})/g, ' ');
   t = t.replace(/(?<=[A-Za-zÀ-ÿ]{3})\.(?=\s*T\d+$)/, '');
-  t = t.replace(/\s+/g, ' ').trim().replace(/(?:\s*[-–])+$/, '').trim();
+  t = t.replace(/\s+/g, ' ').trim().replace(/\s\.(?=\s)/g, '');
+  t = t.replace(/^(.*?)\s*\((Le|La|Les|Un|Une|L')\)(\s+T\d+)?$/, (m, a, art, tt) => (art + (art.endsWith("'") ? '' : ' ') + a + (tt || '')).trim());
+  t = t.replace(/(?:\s*[-–])+$/, '').trim();
   const p2 = n => String(parseInt(n, 10)).padStart(2, '0');
   if (/\S\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*\d/i.test(t)) t = t.replace(/\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*0*(\d{1,3})\b/i, (m, n) => ' T' + p2(n));
   if (scan) { t = t.replace(/\s*-\s*0*(\d{1,3})\s*-?\s*$/, (m, n) => ' T' + p2(n)); t = t.replace(/(?<=\S)\s+0*(\d{1,3})$/, (m, n) => ' T' + p2(n)); }
@@ -1008,9 +1013,11 @@ function nettoyerTitre(t) {
     t = t.split(' ').map((m, i) => {
       if (/\d/.test(m)) return m;
       const k = m.search(/['’]/);
+      if (NT_ACC[m.toLowerCase()]) m = NT_ACC[m.toLowerCase()];
       if (k > 0) { const a = m.slice(0, k), b = m.slice(k + 1); return (i ? a.toLowerCase() : cap(a)) + m[k] + (NT_PETITS.has(b.toLowerCase()) ? b.toLowerCase() : cap(b)); }
       return i && NT_PETITS.has(m.toLowerCase()) ? m.toLowerCase() : cap(m);
     }).join(' ');
+    t = t.replace(/^A (?=(?:la|le|les|l'|au|aux)\b)/, 'À ').replace(/ a (?=(?:la|le|les|l'|au|aux)\b)/g, ' à ');
   }
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 }
