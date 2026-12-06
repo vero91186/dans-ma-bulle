@@ -80,6 +80,38 @@ def fusionner_sorties(found, serie, tome, date, isbn='', titre=''):
     out.append({'tome': tome, 'title': titre or '%s T%d' % (serie, tome), 'date': date, 'isbn': isbn or '', 'manual': True, 'src': 'import'})
     return sorted(out, key=lambda f: f.get('tome') or 0)
 TYPES_NEWS = {'manga': 'manga', 'mangas': 'manga', 'bd': 'bd', 'bande dessinee': 'bd', 'comics': 'comics', 'comic': 'comics', 'roman': 'roman', 'romans': 'roman', 'autre': 'autre'}
+# ---------- Nettoyage des titres à l'import (règle permanente) ----------
+_NT_PETITS = {'le','la','les','l','de','du','des','d','un','une','et','en','au','aux','à','a','sur','dans','the','of','and','to','in','a','an','or'}
+_NT_SCENE = re.compile(r'(?i)(?<![A-Za-zÀ-ÿ])((?:19|20)\d{2}|FRENCH|TRUEFRENCH|VF|FR|HYBRID|HYBRiD|COMIC|COMiC|CBZ|CBR|EPUB|PDF|EBOOK|eBook|SCAN|DIGITAL|MANGA)(?![A-Za-zÀ-ÿ])')
+def nettoyer_titre(t):
+    """Titre propre à l'import : entités HTML, noms de fichiers « scène », étiquettes [..], tome en « T01 », points/underscores, MAJUSCULES, majuscule initiale."""
+    import html as _h
+    t = _h.unescape(str(t or '')).strip()
+    if not t: return t
+    t = re.sub(r'(?i)\.(cbz|cbr|epub|pdf|mobi|azw3?)$', '', t)
+    scan = bool(re.search(r'\s\[[^\]]*\]', t)) or bool(re.search(r'\.\[[^\]]*\]', t))
+    t = re.sub(r'[\s.]*\[[^\]]*\]', '', t) if scan else t            # [Digital-1598], [Manga FR], [CBZ] (pas « America[s] » : collé au mot)
+    if scan: t = re.sub(r'\s*\([^)]*\)', '', t)    # (Auteur) des noms de scan
+    t = re.sub(r'(?i)\s*\((?:VF|FR|French)\)', '', t)
+    if ' ' not in t and re.search(r'[A-Za-zÀ-ÿ0-9]\.[A-Za-zÀ-ÿ0-9]', t):
+        t = re.sub(r'-[A-Za-z0-9]+$', '', t) if _NT_SCENE.search(t) else t     # « …-TONER » : groupe de release
+        t = t.replace('.', ' ')
+        t = _NT_SCENE.sub(' ', t)
+    t = t.replace('_', ' ')
+    t = re.sub(r'(?<=[A-Za-zÀ-ÿ]{2})\.(?=[A-Za-zÀ-ÿ]{2})', ' ', t)             # « SOS.Love » -> « SOS Love »
+    t = re.sub(r'(?<=[A-Za-zÀ-ÿ]{3})\.(?=\s*T\d+$)', '', t)                      # « SOS Love. T02 »
+    t = re.sub(r'\s+', ' ', t).strip()
+    # tome : « Tome 5 », « Volume 09 », « Vol. 3 » -> « T05 » ; numéro nu en fin de nom de scan -> « T08 »
+    t = re.sub(r'(?i)\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*0*(\d{1,3})\b', lambda m: ' T%02d' % int(m.group(1)), t, count=1) if re.search(r'\S\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*\d', t, re.I) else t
+    if scan: t = re.sub(r'(?<=\S)\s+0*(\d{1,3})$', lambda m: ' T%02d' % int(m.group(1)), t)
+    t = re.sub(r'(?i)\b(T)0*(\d{1,3})\b', lambda m: 'T%02d' % int(m.group(2)), t)
+    t = re.sub(r'\s*[-–]\s*$', '', t).strip()
+    letters = re.sub(r'[^A-Za-zÀ-ÿ]', '', t)
+    if len(letters) >= 4 and letters == letters.upper():       # TOUT EN MAJUSCULES -> Casse de titre
+        mots = t.split(' ')
+        t = ' '.join(m if (re.search(r'\d', m)) else (m.lower() if (i and m.lower() in _NT_PETITS) else m[:1].upper() + m[1:].lower()) for i, m in enumerate(mots))
+    return t[:1].upper() + t[1:] if t else t
+
 def lignes_nouveautes(lignes, aujourdhui):
     """Lignes d'un fichier nouveautes_*.csv -> {jour: [ {k, s, t, n, e, i} ]} (type, série, tome, titre, éditeur, isbn). Un jour par date de la colonne « date »."""
     out = {}
@@ -90,7 +122,7 @@ def lignes_nouveautes(lignes, aujourdhui):
         if len(jour) != 10: continue
         tome = re.sub(r'\D', '', champ(lg, 'tome', 'numero'))
         out.setdefault(jour, []).append({'k': TYPES_NEWS.get(norm(champ(lg, 'type', 'genre')), 'autre'), 's': serie, 't': int(tome) if tome else None,
-                                         'n': titre or serie, 'e': champ(lg, 'editeur', 'publisher', 'maison d edition'), 'i': re.sub(r'[^0-9Xx]', '', champ(lg, 'isbn'))})
+                                         'n': nettoyer_titre(titre or serie), 'e': champ(lg, 'editeur', 'publisher', 'maison d edition'), 'i': re.sub(r'[^0-9Xx]', '', champ(lg, 'isbn'))})
     return out
 def champ(ligne, *noms):
     for k, v in ligne.items():

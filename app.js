@@ -976,11 +976,40 @@ function softKey(b) {
   if (m && norm(t.slice(0, m.index))) { n = parseInt(m[1] || m[2], 10); t = t.slice(0, m.index); }
   return norm(t) + '|' + (n || '');
 }
+/* Nettoyage des titres à l'import (règle permanente) : entités HTML, noms « scène », [étiquettes], tome en « T01 », points/underscores, MAJUSCULES, majuscule initiale */
+const NT_PETITS = new Set(['le','la','les','l','de','du','des','d','un','une','et','en','au','aux','à','a','sur','dans','the','of','and','to','in','an','or']);
+const NT_SCENE = /(?<![A-Za-zÀ-ÿ])((?:19|20)\d{2}|FRENCH|TRUEFRENCH|VF|FR|HYBRID|COMIC|CBZ|CBR|EPUB|PDF|EBOOK|SCAN|DIGITAL|MANGA)(?![A-Za-zÀ-ÿ])/gi;
+function nettoyerTitre(t) {
+  const ta = document.createElement('textarea'); ta.innerHTML = String(t || ''); t = ta.value.trim();
+  if (!t) return t;
+  t = t.replace(/\.(cbz|cbr|epub|pdf|mobi|azw3?)$/i, '');
+  const scan = /\s\[[^\]]*\]/.test(t) || /\.\[[^\]]*\]/.test(t);
+  if (scan) { t = t.replace(/[\s.]*\[[^\]]*\]/g, ''); t = t.replace(/\s*\([^)]*\)/g, ''); }
+  t = t.replace(/\s*\((?:VF|FR|French)\)/gi, '');
+  if (!/ /.test(t) && /[A-Za-zÀ-ÿ0-9]\.[A-Za-zÀ-ÿ0-9]/.test(t)) {
+    if (/(?<![A-Za-zÀ-ÿ])((?:19|20)\d{2}|FRENCH|TRUEFRENCH|VF|FR|HYBRID|COMIC|CBZ|CBR|EPUB|PDF|EBOOK|SCAN|DIGITAL|MANGA)(?![A-Za-zÀ-ÿ])/i.test(t)) t = t.replace(/-[A-Za-z0-9]+$/, '');
+    t = t.replace(/\./g, ' ').replace(NT_SCENE, ' ');
+  }
+  t = t.replace(/_/g, ' ');
+  t = t.replace(/(?<=[A-Za-zÀ-ÿ]{2})\.(?=[A-Za-zÀ-ÿ]{2})/g, ' ');
+  t = t.replace(/(?<=[A-Za-zÀ-ÿ]{3})\.(?=\s*T\d+$)/, '');
+  t = t.replace(/\s+/g, ' ').trim();
+  const p2 = n => String(parseInt(n, 10)).padStart(2, '0');
+  if (/\S\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*\d/i.test(t)) t = t.replace(/\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*0*(\d{1,3})\b/i, (m, n) => ' T' + p2(n));
+  if (scan) t = t.replace(/(?<=\S)\s+0*(\d{1,3})$/, (m, n) => ' T' + p2(n));
+  t = t.replace(/\bT0*(\d{1,3})\b/gi, (m, n) => 'T' + p2(n));
+  t = t.replace(/\s*[-–]\s*$/, '').trim();
+  const lettres = t.replace(/[^A-Za-zÀ-ÿ]/g, '');
+  if (lettres.length >= 4 && lettres === lettres.toUpperCase())
+    t = t.split(' ').map((m, i) => /\d/.test(m) ? m : (i && NT_PETITS.has(m.toLowerCase()) ? m.toLowerCase() : m.charAt(0).toUpperCase() + m.slice(1).toLowerCase())).join(' ');
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+}
 function rowToBook(h, r, maxRating) {
   const g = k => { for (const a of NCOLS[k]) { const i = h.indexOf(a); if (i >= 0 && r[i] != null && String(r[i]).trim() !== '') return String(r[i]).trim(); } return ''; };
   let title = g('title'), series = g('series'), tome = parseFloat(g('tome').replace(',', '.'));
   const m = /^(.*\S)\s*\((.+?),?\s*#(\d+(?:\.\d+)?)\)\s*$/.exec(title); // Goodreads : « Titre (Série, #3) »
   if (m) { title = m[1]; if (!series) series = m[2]; if (!tome) tome = parseFloat(m[3]); }
+  title = nettoyerTitre(title); if (series) series = nettoyerTitre(series);
   let isbn = g('isbn').replace(/[^0-9Xx]/g, '');
   if (!isbn) { const mi = /isbn:([0-9Xx-]+)/i.exec(g('identifiers')); if (mi) isbn = mi[1].replace(/-/g, ''); }
   if (isbn.length !== 10 && isbn.length !== 13) isbn = '';
