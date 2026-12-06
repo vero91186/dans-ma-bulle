@@ -47,6 +47,9 @@ def slugs(nom):
         out.insert(0, '-'.join(m for s in segs for m in _seg(s, False)))
         out.insert(1, '-'.join(m for s in segs for m in _seg(s, True)))
     out += [cap + '-' + suf for suf in ('Deluxe', 'Perfect-Edition', 'Edition-Deluxe', 'Ultimate', 'Integrale', '2Ed', '3Ed', '2', 'Nouvelle-Edition')]   # éditions spéciales : Manga-News les nomme à part (ex. Master-Keaton-Deluxe)
+    b2 = re.sub(r"[^A-Za-z0-9 ]+", ' ', re.sub(r"(\d)\s*°\s*([A-Za-z])", r'\1\2', re.sub(r"['’]", '', a))).split()
+    out.insert(2, '-'.join(w.upper() if (re.search(r'\d', w) or len(w) <= 2) else w.capitalize() for w in b2))   # « 80°c » → 80C (chiffres/sigles en majuscules)
+    out.insert(3, '-'.join(w.upper() for w in b2))
     return list(dict.fromkeys(out))
 def auteurs_mn(a):
     """« Naoki URASAWA et NAGASAKI Takashi » (nom en majuscules) → « Naoki Urasawa, Takashi Nagasaki » (format Prénom Nom, séparés par des virgules)."""
@@ -63,7 +66,7 @@ MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 
 def lire_fiche(serie, tome):
     global essais; essais = []
     parts = [p.strip() for p in re.split(r'\s+[-–—:~]\s+', serie) if len(p.strip()) >= 3]   # « 2nd Love - Once Upon a Lie » : Manga-News n'en garde parfois qu'une partie
-    noms = list(dict.fromkeys([serie] + parts + [re.sub(r'\s+[-–—:~]\s+', ' ', serie), re.sub(r'\b2nd\b', 'Second', serie, flags=re.I), re.sub(r'\b3rd\b', 'Third', serie, flags=re.I), re.sub(r'\b(\d+)(?:st|nd|rd)\b', r'\1th', serie, flags=re.I), re.sub(r"^(a|an|the|le|la|les|l['’]|un|une)\s+", '', serie, flags=re.I), re.sub(r'\s+of\s+(?!the\b)', ' of the ', serie, count=1, flags=re.I)] + [re.sub(r"^(les|le|la|l['’]|un|une)\s*(.+)$", r'\2 (\1)', n, flags=re.I) for n in (serie, re.sub(r'\s+[-–—:~]\s+.*$', '', serie)) if re.match(r"^(les|le|la|l['’]|un|une)\s*\S", n, re.I)]))   # « Les gouttes de Dieu » → « Gouttes de Dieu (les) » : article rejeté en fin de titre sur Manga-News   # sans article de tête (A Journey… → Journey…)
+    noms = list(dict.fromkeys([serie, re.sub(r'(\d)\s*°\s*([A-Za-z])', r'\1\2', serie)] + parts + [re.sub(r'\s+[-–—:~]\s+', ' ', serie), re.sub(r'\b2nd\b', 'Second', serie, flags=re.I), re.sub(r'\b3rd\b', 'Third', serie, flags=re.I), re.sub(r'\b(\d+)(?:st|nd|rd)\b', r'\1th', serie, flags=re.I), re.sub(r"^(a|an|the|le|la|les|l['’]|un|une)\s+", '', serie, flags=re.I), re.sub(r'\s+of\s+(?!the\b)', ' of the ', serie, count=1, flags=re.I)] + [re.sub(r"^(les|le|la|l['’]|un|une)\s*(.+)$", r'\2 (\1)', n, flags=re.I) for n in (serie, re.sub(r'\s+[-–—:~]\s+.*$', '', serie)) if re.match(r"^(les|le|la|l['’]|un|une)\s*\S", n, re.I)]))   # « Les gouttes de Dieu » → « Gouttes de Dieu (les) » : article rejeté en fin de titre sur Manga-News   # sans article de tête (A Journey… → Journey…)
     noms = [n for n in noms if len(n) >= 3]
 
     for n in list(noms):   # variantes de recherche communes : sans n° de tome collé au nom, sans parenthèses/édition, « & » → « et », sans ponctuation
