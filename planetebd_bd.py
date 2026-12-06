@@ -11,7 +11,14 @@ def call(method, path, body=None, token=None, extra=None):
     req = urllib.request.Request(URL + path, method=method, headers=h, data=json.dumps(body).encode() if body is not None else None)
     try:
         with urllib.request.urlopen(req, timeout=60) as r: t = r.read().decode(); return json.loads(t) if t else None
-    except urllib.error.HTTPError as e: sys.exit('Erreur Supabase %s %s : %s' % (e.code, path, e.read().decode('utf-8', 'replace')[:300]))
+    except urllib.error.HTTPError as e:
+        if e.code == 401 and token and not getattr(call, 'relogin', False):   # session expirée (~1 h) : reconnexion automatique
+            call.relogin = True
+            try:
+                global tok; tok = call('POST', '/auth/v1/token?grant_type=password', {'email': os.environ['BULLE_EMAIL'], 'password': os.environ['BULLE_PASSWORD']})['access_token']
+                return call(method, path, body, token=tok, extra=extra)
+            finally: call.relogin = False
+        sys.exit('Erreur Supabase %s %s : %s' % (e.code, path, e.read().decode('utf-8', 'replace')[:300]))
 tok = call('POST', '/auth/v1/token?grant_type=password', {'email': os.environ['BULLE_EMAIL'], 'password': os.environ['BULLE_PASSWORD']})['access_token']
 def lire(table, cols, filtre=''):
     out, start = [], 0
@@ -66,7 +73,7 @@ def lire_fiche(serie, tome):
     for nm in noms:
         k = cle(nm); cand = []; liens_tot = []
         for typ in ('', 'mangas', 'comics'):   # la recherche par défaut ne couvre que les BD : on essaie ensuite les rubriques mangas et comics
-            c, h = get('https://www.planetebd.com/recherche.html?mot-clef=' + urllib.parse.quote_plus(nm) + ('&type=' + typ if typ else '')); time.sleep(1.5)
+            c, h = get('https://www.planetebd.com/recherche.html?mot-clef=' + urllib.parse.quote_plus(nm) + ('&type=' + typ if typ else '')); time.sleep(0.8)
             if c != 200: essais.append('recherche « %s » %s→%s' % (nm, typ or 'bd', c)); continue
             liens = list(dict.fromkeys(re.findall(r'href="(/(?:bd|manga|comics)/[^"/]+/([^"/]+)/([^"/]+)/(\d+)\.html)"', h))); liens_tot += liens
             for url, ser, alb, i_ in liens:
@@ -76,7 +83,7 @@ def lire_fiche(serie, tome):
             if cand: break
         if not cand: essais.append('recherche « %s » : %d résultat(s) (bd, mangas, comics), aucun pour la série et le tome %s (%s)' % (nm, len(liens_tot), tome, ', '.join(sorted({l[1] for l in liens_tot}))[:90])); continue
         for url in cand[:2]:
-            c, h = get('https://www.planetebd.com' + url); time.sleep(1.5)
+            c, h = get('https://www.planetebd.com' + url); time.sleep(0.8)
             if c != 200: essais.append('fiche %s→%s' % (url, c)); continue
             j = None
             for x in re.findall(r'(?is)<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', h):
