@@ -110,7 +110,7 @@ document.addEventListener('change', e => {
     return { ok, reste, essai, total: ok + reste };
   };
   const fr = n => n.toLocaleString('fr-FR');
-  const majLabels = () => { const s = mnStats(); FLT.mnok = '✓ Mangas traités Manga-News (' + fr(s.ok) + ')'; FLT.mnko = '⏳ Mangas à traiter Manga-News (' + fr(s.reste) + ')'; return s; };
+  const majLabels = () => { const s = mnStats(); FLT.mnok = '✓ Mangas traités Manga-News (' + fr(s.ok) + ')'; FLT.mnko = '⏳ Mangas à traiter Manga-News (' + fr(s.reste) + ')'; FLT.mnno = '✗ Mangas sans résultat Manga-News (' + fr(s.essai) + ')'; try { FLT.pbno = '✗ BD et comics sans résultat Planète BD (' + fr((state.books || []).filter(b => (b.kind === "bd" || b.kind === "comics") && b.extra && b.extra.planetebd_essai && !b.extra.planetebd).length) + ')'; } catch (e) {} return s; };
 
   if (typeof vLibrary === 'function') {
     const _vl12 = vLibrary;
