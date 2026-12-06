@@ -394,6 +394,7 @@ def nettoyer_titre(t):
     t = _h.unescape(str(t or '')).strip()
     if not t: return t
     t = re.sub(r'^(?:Zz|ZZz|ZZ(?=[A-ZÀ-Ý][a-zà-ÿœ]))(?=[#A-ZÀ-Ý])', '', t).lstrip('#').strip()                # « Zz » : marqueur de tri, pas du titre
+    if ' ' not in t and re.fullmatch(r'[A-Za-zÀ-ÿ0-9\'’-]+\.+', t): t = t.rstrip('.')
     t = re.sub(r'(?i)[\s_-]*(?:v\d+[-_]?)?\d{0,3}[a-z]?\.(?:jpe?g|png|webp|gif)$', '', t)   # nom de fichier image (« 00a.jpg », « v2-000.jpg »)
     t = re.sub(r'(?i)\.(cbz|cbr|epub|pdf|mobi|azw3?)$', '', t)
     t = re.sub(r'\[T0*(\d{1,3})\]', (lambda m: '.T%s.' % m.group(1)) if ' ' not in t else (lambda m: ' T%s ' % m.group(1)), t)                                   # « [T09] » : le tome est gardé

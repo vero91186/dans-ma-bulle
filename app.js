@@ -984,6 +984,7 @@ function nettoyerTitre(t) {
   const ta = document.createElement('textarea'); ta.innerHTML = String(t || ''); t = ta.value.trim();
   if (!t) return t;
   t = t.replace(/^(?:Zz|ZZz|ZZ(?=[A-ZÀ-Ý][a-zà-ÿœ]))(?=[#A-ZÀ-Ý])/, '').replace(/^#/, '').trim();   // « Zz » : marqueur de tri
+  if (!/ /.test(t) && /^[A-Za-zÀ-ÿ0-9'’-]+\.+$/.test(t)) t = t.replace(/\.+$/, '');   // « Abymes. »
   t = t.replace(/[\s_-]*(?:v\d+[-_]?)?\d{0,3}[a-z]?\.(?:jpe?g|png|webp|gif)$/i, '');   // nom de fichier image
   t = t.replace(/\.(cbz|cbr|epub|pdf|mobi|azw3?)$/i, '');
   t = t.replace(/\[T0*(\d{1,3})\]/g, (m, n) => / /.test(t) ? ' T' + n + ' ' : '.T' + n + '.');
