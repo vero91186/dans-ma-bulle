@@ -89,11 +89,12 @@ def nettoyer_titre(t):
     import html as _h
     t = _h.unescape(str(t or '')).strip()
     if not t: return t
-    t = re.sub(r'^(?:Zz|ZZz)(?=[#A-ZÀ-Ý])', '', t).lstrip('#').strip()                # « Zz » : marqueur de tri, pas du titre
+    t = re.sub(r'^(?:Zz|ZZz|ZZ(?=[A-ZÀ-Ý][a-zà-ÿœ]))(?=[#A-ZÀ-Ý])', '', t).lstrip('#').strip()                # « Zz » : marqueur de tri, pas du titre
     t = re.sub(r'(?i)[\s_-]*(?:v\d+[-_]?)?\d{0,3}[a-z]?\.(?:jpe?g|png|webp|gif)$', '', t)   # nom de fichier image (« 00a.jpg », « v2-000.jpg »)
     t = re.sub(r'(?i)\.(cbz|cbr|epub|pdf|mobi|azw3?)$', '', t)
     t = re.sub(r'\[T0*(\d{1,3})\]', (lambda m: '.T%s.' % m.group(1)) if ' ' not in t else (lambda m: ' T%s ' % m.group(1)), t)                                   # « [T09] » : le tome est gardé
     t = re.sub(r'(?i)^manga\.fr\.-\.', '', t)
+    t = re.sub(r'\s*\[\s*(?=T\d+$)', ' ', t)                                           # « Part 09 [ T01 »
     scan = bool(re.search(r'\s\[[^\]]*\]', t)) or bool(re.search(r'\.\[[^\]]*\]', t))
     t = re.sub(r'[\s.]*\[[^\]]*\]', '', t) if scan else t            # [Digital-1598], [Manga FR], [CBZ] (pas « America[s] » : collé au mot)
     if scan: t = re.sub(r'\s*\([^)]*\)', '', t)    # (Auteur) des noms de scan
@@ -105,7 +106,7 @@ def nettoyer_titre(t):
         t = _NT_SCENE.sub(' ', t)
     t = t.replace('_', ' ')
     t = re.sub(r'(?<=[A-Za-zÀ-ÿ]{2})\.(?=[A-Za-zÀ-ÿ]{2})', ' ', t)             # « SOS.Love » -> « SOS Love »
-    t = re.sub(r'(?<=[A-Za-zÀ-ÿ]{3})\.(?=\s*T\d+$)', '', t)                      # « SOS Love. T02 »
+    t = re.sub(r'([A-Za-zÀ-ÿ]{3,})\.(?=\s*T\d+$)', lambda m: m.group(0) if m.group(1).lower() in ('ltd','inc','vs','jr','sr','mme','mlle','bros','cie','co') else m.group(1), t)                      # « SOS Love. T02 »
     t = re.sub(r'\s+', ' ', t).strip()
     t = re.sub(r'\s\.(?=\s)', '', t)                                             # « Mon destin . entre » -> « Mon destin entre »
     t = re.sub(r"^(.*?)\s*\((Le|La|Les|Un|Une|L')\)(\s+T\d+)?$", lambda m: (m.group(2) + ('' if m.group(2).endswith("'") else ' ') + m.group(1) + (m.group(3) or '')).strip(), t)   # « Fin du système (La) T03 » -> « La Fin du système T03 »
@@ -116,8 +117,10 @@ def nettoyer_titre(t):
     if scan: t = re.sub(r'(?<=\S)\s+0*(\d{1,3})$', lambda m: ' T%02d' % int(m.group(1)), t)
     t = re.sub(r'(?i)\b(T)0*(\d{1,3})\b', lambda m: 'T%02d' % int(m.group(2)), t)
     t = re.sub(r'\s*[-–]\s*$', '', t).strip()
-    letters = re.sub(r'[^A-Za-zÀ-ÿ]', '', t)
-    if len(letters) >= 4 and letters == letters.upper():       # TOUT EN MAJUSCULES -> Casse de titre
+    base = re.sub(r'\s*T\d+$', '', t)
+    letters = re.sub(r'[^A-Za-zÀ-ÿ]', '', base)
+    sigle = ' ' not in base and (len(letters) <= 4 or not re.search(r'[AEIOUYÀ-ÿaeiouy]', letters))   # GTO, BUG, RIP, PPPPPP : on ne touche pas
+    if len(letters) >= 4 and letters == letters.upper() and not sigle:       # TOUT EN MAJUSCULES -> Casse de titre
         mots = t.split(' ')
         def _mot(m, i):
             if re.search(r'\d', m): return m

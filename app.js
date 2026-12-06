@@ -983,11 +983,12 @@ const NT_SCENE = /(?<![A-Za-zÀ-ÿ])((?:19|20)\d{2}|FRENCH|TRUEFRENCH|VF|FR|HYBR
 function nettoyerTitre(t) {
   const ta = document.createElement('textarea'); ta.innerHTML = String(t || ''); t = ta.value.trim();
   if (!t) return t;
-  t = t.replace(/^(?:Zz|ZZz)(?=[#A-ZÀ-Ý])/, '').replace(/^#/, '').trim();   // « Zz » : marqueur de tri
+  t = t.replace(/^(?:Zz|ZZz|ZZ(?=[A-ZÀ-Ý][a-zà-ÿœ]))(?=[#A-ZÀ-Ý])/, '').replace(/^#/, '').trim();   // « Zz » : marqueur de tri
   t = t.replace(/[\s_-]*(?:v\d+[-_]?)?\d{0,3}[a-z]?\.(?:jpe?g|png|webp|gif)$/i, '');   // nom de fichier image
   t = t.replace(/\.(cbz|cbr|epub|pdf|mobi|azw3?)$/i, '');
   t = t.replace(/\[T0*(\d{1,3})\]/g, (m, n) => / /.test(t) ? ' T' + n + ' ' : '.T' + n + '.');
   t = t.replace(/^manga\.fr\.-\./i, '');
+  t = t.replace(/\s*\[\s*(?=T\d+$)/, ' ');
   const scan = /\s\[[^\]]*\]/.test(t) || /\.\[[^\]]*\]/.test(t);
   if (scan) { t = t.replace(/[\s.]*\[[^\]]*\]/g, ''); t = t.replace(/\s*\([^)]*\)/g, ''); }
   t = t.replace(/\s*\((?:VF|FR|French)\)/gi, '');
@@ -998,7 +999,7 @@ function nettoyerTitre(t) {
   }
   t = t.replace(/_/g, ' ');
   t = t.replace(/(?<=[A-Za-zÀ-ÿ]{2})\.(?=[A-Za-zÀ-ÿ]{2})/g, ' ');
-  t = t.replace(/(?<=[A-Za-zÀ-ÿ]{3})\.(?=\s*T\d+$)/, '');
+  t = t.replace(/([A-Za-zÀ-ÿ]{3,})\.(?=\s*T\d+$)/, (m, w) => ['ltd','inc','vs','jr','sr','mme','mlle','bros','cie','co'].includes(w.toLowerCase()) ? m : w);
   t = t.replace(/\s+/g, ' ').trim().replace(/\s\.(?=\s)/g, '');
   t = t.replace(/^(.*?)\s*\((Le|La|Les|Un|Une|L')\)(\s+T\d+)?$/, (m, a, art, tt) => (art + (art.endsWith("'") ? '' : ' ') + a + (tt || '')).trim());
   t = t.replace(/(?:\s*[-–])+$/, '').trim();
@@ -1007,8 +1008,9 @@ function nettoyerTitre(t) {
   if (scan) { t = t.replace(/\s*-\s*0*(\d{1,3})\s*-?\s*$/, (m, n) => ' T' + p2(n)); t = t.replace(/(?<=\S)\s+0*(\d{1,3})$/, (m, n) => ' T' + p2(n)); }
   t = t.replace(/\bT0*(\d{1,3})\b/gi, (m, n) => 'T' + p2(n));
   t = t.replace(/\s*[-–]\s*$/, '').trim();
-  const lettres = t.replace(/[^A-Za-zÀ-ÿ]/g, '');
-  if (lettres.length >= 4 && lettres === lettres.toUpperCase()) {
+  const base = t.replace(/\s*T\d+$/, ''), lettres = base.replace(/[^A-Za-zÀ-ÿ]/g, '');
+  const sigle = !/ /.test(base) && (lettres.length <= 4 || !/[AEIOUYÀ-ÿaeiouy]/.test(lettres));   // GTO, BUG, RIP, PPPPPP : on ne touche pas
+  if (lettres.length >= 4 && lettres === lettres.toUpperCase() && !sigle) {
     const cap = x => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase();
     t = t.split(' ').map((m, i) => {
       if (/\d/.test(m)) return m;
