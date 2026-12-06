@@ -65,6 +65,13 @@ def lire_fiche(serie, tome):
     parts = [p.strip() for p in re.split(r'\s+[-–—:~]\s+', serie) if len(p.strip()) >= 3]   # « 2nd Love - Once Upon a Lie » : Manga-News n'en garde parfois qu'une partie
     noms = list(dict.fromkeys([serie] + parts + [re.sub(r'\s+[-–—:~]\s+', ' ', serie), re.sub(r'\b2nd\b', 'Second', serie, flags=re.I), re.sub(r'\b3rd\b', 'Third', serie, flags=re.I), re.sub(r'\b(\d+)(?:st|nd|rd)\b', r'\1th', serie, flags=re.I), re.sub(r"^(a|an|the|le|la|les|l['’]|un|une)\s+", '', serie, flags=re.I), re.sub(r'\s+of\s+(?!the\b)', ' of the ', serie, count=1, flags=re.I)] + [re.sub(r"^(les|le|la|l['’]|un|une)\s*(.+)$", r'\2 (\1)', n, flags=re.I) for n in (serie, re.sub(r'\s+[-–—:~]\s+.*$', '', serie)) if re.match(r"^(les|le|la|l['’]|un|une)\s*\S", n, re.I)]))   # « Les gouttes de Dieu » → « Gouttes de Dieu (les) » : article rejeté en fin de titre sur Manga-News   # sans article de tête (A Journey… → Journey…)
     noms = [n for n in noms if len(n) >= 3]
+
+    for n in list(noms):   # variantes de recherche communes : sans n° de tome collé au nom, sans parenthèses/édition, « & » → « et », sans ponctuation
+        v = re.sub(r'\s*[\[(][^\])]*[\])]', '', n); v = re.sub(r'\s+(?:T|Tome|Vol\.?|Volume)\s*\d+\s*$', '', v, flags=re.I)
+        v2 = re.sub(r'\s*[-–—:]?\s*(?:edition|édition)\s+\w+\s*$', '', v, flags=re.I)
+        for x in (v, v2, v.replace('&', ' et '), v.replace('&', ' '), re.sub(r'[°!?:;,]+', ' ', v), re.sub(r'\s+', ' ', re.sub(r"['’]", ' ', v))):
+            x = re.sub(r'\s+', ' ', x).strip()
+            if len(x) >= 3 and x not in noms: noms.append(x)
     cle = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower()).replace('eme', 'e')
     ok_serie = lambda slug: any(cle(slug).startswith(cle(n)) for n in noms)
     urls = [(sl, 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)) for sl in slugs(serie)]

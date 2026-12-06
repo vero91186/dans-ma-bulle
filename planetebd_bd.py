@@ -53,6 +53,12 @@ def lire_fiche(serie, tome):
         sa = re.sub(r"^(le|la|les|l'|l’|un|une|the)\s+", '', n, flags=re.I).strip()
         for v in (sa, ascii_(sa).replace('-', ' ')):
             if len(v) >= 3 and v not in noms: noms.append(v)
+    for n in list(noms):   # variantes de recherche communes : sans n° de tome collé au nom, sans parenthèses/édition, « & » → « et », sans ponctuation
+        v = re.sub(r'\s*[\[(][^\])]*[\])]', '', n); v = re.sub(r'\s+(?:T|Tome|Vol\.?|Volume)\s*\d+\s*$', '', v, flags=re.I)
+        v2 = re.sub(r'\s*[-–—:]?\s*(?:edition|édition)\s+\w+\s*$', '', v, flags=re.I)
+        for x in (v, v2, v.replace('&', ' et '), v.replace('&', ' '), re.sub(r'[°!?:;,]+', ' ', v), re.sub(r'\s+', ' ', re.sub(r"['’]", ' ', v))):
+            x = re.sub(r'\s+', ' ', x).strip()
+            if len(x) >= 3 and x not in noms: noms.append(x)
     n0 = noms[0] if noms else ''
     if n0 and not re.match(r"^(le|la|les|l'|l’|un|une|the)\s", n0, re.I) and len(n0.split()) <= 3:   # fiche sans article (« tour sombre ») : le site indexe « La tour sombre »
         for art in ('La ', 'Le ', 'Les '):
