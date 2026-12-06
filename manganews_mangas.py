@@ -70,8 +70,11 @@ def auteurs_mn(a):
         out.append(' '.join(pre + [cap(x) for x in nom]) if nom else seg.strip())
     return ', '.join(dict.fromkeys(out))
 MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'aout': 8, 'septembre': 9, 'octobre': 10, 'novembre': 11, 'decembre': 12}
+BON_SLUG = {}; MORTES = set()   # mémoire entre les tomes d'une même série : adresse qui a marché / série introuvable (on ne refait pas 40 essais par tome)
 def lire_fiche(serie, tome):
     global essais; essais = []
+    if serie in MORTES: essais.append('série déjà introuvable à un tome précédent'); return None
+    vu200 = False
     parts = [p.strip() for p in re.split(r'\s+[-–—:~]\s+', serie) if len(p.strip()) >= 3]   # « 2nd Love - Once Upon a Lie » : Manga-News n'en garde parfois qu'une partie
     noms = list(dict.fromkeys([serie, re.sub(r'(\d)\s*°\s*([A-Za-z])', r'\1\2', serie)] + parts + [re.sub(r'\s+[-–—:~]\s+', ' ', serie), re.sub(r'\b2nd\b', 'Second', serie, flags=re.I), re.sub(r'\b3rd\b', 'Third', serie, flags=re.I), re.sub(r'\b(\d+)(?:st|nd|rd)\b', r'\1th', serie, flags=re.I), re.sub(r"^(a|an|the|le|la|les|l['’]|un|une)\s+", '', serie, flags=re.I), re.sub(r'\s+of\s+(?!the\b)', ' of the ', serie, count=1, flags=re.I)] + [re.sub(r"^(les|le|la|l['’]|un|une)\s*(.+)$", r'\2 (\1)', n, flags=re.I) for n in (serie, re.sub(r'\s+[-–—:~]\s+.*$', '', serie)) if re.match(r"^(les|le|la|l['’]|un|une)\s*\S", n, re.I)]))   # « Les gouttes de Dieu » → « Gouttes de Dieu (les) » : article rejeté en fin de titre sur Manga-News   # sans article de tête (A Journey… → Journey…)
     noms = [n for n in noms if len(n) >= 3]
@@ -87,6 +90,7 @@ def lire_fiche(serie, tome):
     urls = [(sl, 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)) for sl in slugs(serie)]
     for nm in noms[1:]: urls += [(sl, 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)) for sl in slugs(nm)[:3]]
     if tome == 1: urls += [(sl, 'https://www.manga-news.com/index.php/manga/%s' % sl) for nm in noms for sl in slugs(nm)[:3]]   # one-shot : page sans numéro de volume
+    if serie in BON_SLUG: urls.insert(0, (BON_SLUG[serie], 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (BON_SLUG[serie], tome)))
     i_u = 0; repli = False
     while True:
         if i_u >= len(urls):
@@ -94,7 +98,8 @@ def lire_fiche(serie, tome):
             repli = True   # dernier recours : la page « série » de Manga-News donne l'adresse exacte des volumes (ex. 103e → 103eme)
             bases = [re.sub(r'[^a-z0-9]+', '-', ascii_(n).lower()).strip('-') for n in noms]
             for sp in dict.fromkeys([v for base in bases for v in (base, re.sub(r'(?<=\d)e(?=-|$)', 'eme', base), re.sub(r'-(le|la|les|l|the)-', '-', base))]):
-                c, h = get('https://www.manga-news.com/index.php/serie/%s' % sp); time.sleep(1.5)
+                c, h = get('https://www.manga-news.com/index.php/serie/%s' % sp); time.sleep(0.8)
+                if c == 200: vu200 = True
                 if c != 200: essais.append('serie/%s→%s' % (sp, c)); continue
                 liens = re.findall(r'/index\.php/manga/([^/"?#\s]+)/vol-(\d+)', h)
                 liens = [l for l in liens if ok_serie(l[0])]   # uniquement les volumes de CETTE série (la page cite aussi d'autres séries)
@@ -109,7 +114,8 @@ def lire_fiche(serie, tome):
                 urls.append((sl_, 'https://www.manga-news.com/index.php/manga/%s/vol-%s' % (sl_, n_))); break
             if i_u >= len(urls): break
         sl, url = urls[i_u]; i_u += 1
-        c, h = get(url); time.sleep(1.5)
+        c, h = get(url); time.sleep(0.8)
+        if c == 200: vu200 = True
         if c != 200 or 'Erreur - Manga News' in h[:3000]: essais.append('%s→%s' % (sl, c)); continue
         d = {'url': url}
         m = re.search(r'<meta name="description" content="(.*?)"\s*/?>', h, re.S)
@@ -128,7 +134,8 @@ def lire_fiche(serie, tome):
         if r: d['resume'] = r.group(1).strip()[:3000]
         i = re.findall(r'97[89]\d{10}', h); d['isbn'] = i[0] if i else ''
         p = re.search(r'(\d{2,4})\s*pages', t); d['pages'] = int(p.group(1)) if p else None
-        return d
+        BON_SLUG[serie] = sl; return d
+    if not vu200: MORTES.add(serie)   # aucune page n'existe pour cette série : inutile d'insister sur les tomes suivants
     return None
 SOUS = ['Aventure','Fantastique','Fantasy','Historique','Horreur','Humour','Josei','Polar','Romance','Science-Fiction','Seinen','Shojo','Shonen','Slice of life','Sport','Super-héros','Thriller','Western']
 def sousgenre(g):
