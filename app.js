@@ -1002,10 +1002,11 @@ function nettoyerTitre(t) {
   t = t.replace(/(?<=[A-Za-zÀ-ÿ]{2})\.(?=[A-Za-zÀ-ÿ]{2})/g, ' ');
   t = t.replace(/([A-Za-zÀ-ÿ]{3,})\.(?=\s*T\d+$)/, (m, w) => ['ltd','inc','vs','jr','sr','mme','mlle','bros','cie','co'].includes(w.toLowerCase()) ? m : w);
   t = t.replace(/\s+/g, ' ').trim().replace(/\s\.(?=\s)/g, '');
-  t = t.replace(/^(.*?)\s*\((Le|La|Les|Un|Une|L')\)(\s+T\d+)?$/, (m, a, art, tt) => (art + (art.endsWith("'") ? '' : ' ') + a + (tt || '')).trim());
+  t = t.replace(/^(.*?)\s*\((Le|La|Les|Un|Une|L'|L)\)(\s+T\d+)?$/, (m, a, art, tt) => { const A = art === 'L' ? "L'" : art; return (A + (A.endsWith("'") ? '' : ' ') + a + (tt || '')).trim(); });
   t = t.replace(/(?:\s*[-–])+$/, '').trim();
   const p2 = n => String(parseInt(n, 10)).padStart(2, '0');
   if (/\S\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*\d/i.test(t)) t = t.replace(/\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*0*(\d{1,3})\b/i, (m, n) => ' T' + p2(n));
+  t = t.replace(/(?<=\S)\s+-\s+0*(\d{1,3})$/, (m, n) => ' T' + p2(n));   // « Great Pacific - 01 »
   if (scan) { t = t.replace(/\s*-\s*0*(\d{1,3})\s*-?\s*$/, (m, n) => ' T' + p2(n)); t = t.replace(/(?<=\S)\s+0*(\d{1,3})$/, (m, n) => ' T' + p2(n)); }
   t = t.replace(/\bT0*(\d{1,3})\b/gi, (m, n) => 'T' + p2(n));
   t = t.replace(/\s*[-–]\s*$/, '').trim();

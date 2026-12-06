@@ -110,10 +110,11 @@ def nettoyer_titre(t):
     t = re.sub(r'([A-Za-zÀ-ÿ]{3,})\.(?=\s*T\d+$)', lambda m: m.group(0) if m.group(1).lower() in ('ltd','inc','vs','jr','sr','mme','mlle','bros','cie','co') else m.group(1), t)                      # « SOS Love. T02 »
     t = re.sub(r'\s+', ' ', t).strip()
     t = re.sub(r'\s\.(?=\s)', '', t)                                             # « Mon destin . entre » -> « Mon destin entre »
-    t = re.sub(r"^(.*?)\s*\((Le|La|Les|Un|Une|L')\)(\s+T\d+)?$", lambda m: (m.group(2) + ('' if m.group(2).endswith("'") else ' ') + m.group(1) + (m.group(3) or '')).strip(), t)   # « Fin du système (La) T03 » -> « La Fin du système T03 »
+    t = re.sub(r"^(.*?)\s*\((Le|La|Les|Un|Une|L'|L)\)(\s+T\d+)?$", lambda m: ((m.group(2) if m.group(2) != 'L' else "L'") + ('' if m.group(2) in ("L'", 'L') else ' ') + m.group(1) + (m.group(3) or '')).strip(), t)   # « Fin du système (La) T03 » -> « La Fin du système T03 »
     t = re.sub(r'(?:\s*[-–])+$', '', t).strip()
     # tome : « Tome 5 », « Volume 09 », « Vol. 3 » -> « T05 » ; numéro nu en fin de nom de scan -> « T08 »
     t = re.sub(r'(?i)\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*0*(\d{1,3})\b', lambda m: ' T%02d' % int(m.group(1)), t, count=1) if re.search(r'\S\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*\d', t, re.I) else t
+    t = re.sub(r'(?<=\S)\s+-\s+0*(\d{1,3})$', lambda m: ' T%02d' % int(m.group(1)), t)                  # « Great Pacific - 01 » -> « Great Pacific T01 »
     if scan: t = re.sub(r'\s*-\s*0*(\d{1,3})\s*-?\s*$', lambda m: ' T%02d' % int(m.group(1)), t)
     if scan: t = re.sub(r'(?<=\S)\s+0*(\d{1,3})$', lambda m: ' T%02d' % int(m.group(1)), t)
     t = re.sub(r'(?i)\b(T)0*(\d{1,3})\b', lambda m: 'T%02d' % int(m.group(2)), t)
