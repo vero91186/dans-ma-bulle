@@ -135,6 +135,7 @@ if LIVRE_ID: cibles = [b for b in livres if b['id'] == LIVRE_ID]
 elif SERIE_ID: cibles = [b for b in livres if str(b.get('series_id')) == SERIE_ID]
 elif TITRE: cibles = [b for b in livres if TITRE in ((b.get('title') or '') + ' ' + (b.get('_nom') or series.get(b.get('series_id'), ''))).lower()]
 else: cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and not (b.get('extra') or {}).get('manganews_essai')]
+cibles.sort(key=lambda b: ((b.get('_nom') or series.get(b.get('series_id'), '') or b.get('title') or '').lower(), int(b.get('tome') or 0)))   # ordre : série (A→Z) puis tome 1, 2, 3…
 print('%d tome(s) de manga ; %d pas encore passés par Manga-News ; on en traite %d.' % (len(livres), len(cibles), min(MAX, len(cibles))), flush=True)
 sur = douteux = introuvable = 0; plan = []; renames = {}
 for b in cibles[:MAX]:
