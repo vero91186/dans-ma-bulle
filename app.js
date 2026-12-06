@@ -978,30 +978,40 @@ function softKey(b) {
 }
 /* Nettoyage des titres à l'import (règle permanente) : entités HTML, noms « scène », [étiquettes], tome en « T01 », points/underscores, MAJUSCULES, majuscule initiale */
 const NT_PETITS = new Set(['le','la','les','l','de','du','des','d','un','une','et','en','au','aux','à','a','sur','dans','the','of','and','to','in','an','or']);
-const NT_SCENE = /(?<![A-Za-zÀ-ÿ])((?:19|20)\d{2}|FRENCH|TRUEFRENCH|VF|FR|HYBRID|COMIC|CBZ|CBR|EPUB|PDF|EBOOK|SCAN|DIGITAL|MANGA)(?![A-Za-zÀ-ÿ])/gi;
+const NT_SCENE = /(?<![A-Za-zÀ-ÿ])((?:19|20)\d{2}|FRENCH|TRUEFRENCH|VF|FR|HYBRID|COMIC|CBZ|CBR|EPUB|PDF|EBOOK|SCAN|DIGITAL|MANGA|INTERNAL)(?![A-Za-zÀ-ÿ])/gi;
 function nettoyerTitre(t) {
   const ta = document.createElement('textarea'); ta.innerHTML = String(t || ''); t = ta.value.trim();
   if (!t) return t;
   t = t.replace(/\.(cbz|cbr|epub|pdf|mobi|azw3?)$/i, '');
+  t = t.replace(/\[T0*(\d{1,3})\]/g, (m, n) => / /.test(t) ? ' T' + n + ' ' : '.T' + n + '.');
+  t = t.replace(/^manga\.fr\.-\./i, '');
   const scan = /\s\[[^\]]*\]/.test(t) || /\.\[[^\]]*\]/.test(t);
   if (scan) { t = t.replace(/[\s.]*\[[^\]]*\]/g, ''); t = t.replace(/\s*\([^)]*\)/g, ''); }
   t = t.replace(/\s*\((?:VF|FR|French)\)/gi, '');
   if (!/ /.test(t) && /[A-Za-zÀ-ÿ0-9]\.[A-Za-zÀ-ÿ0-9]/.test(t)) {
-    if (/(?<![A-Za-zÀ-ÿ])((?:19|20)\d{2}|FRENCH|TRUEFRENCH|VF|FR|HYBRID|COMIC|CBZ|CBR|EPUB|PDF|EBOOK|SCAN|DIGITAL|MANGA)(?![A-Za-zÀ-ÿ])/i.test(t)) t = t.replace(/-[A-Za-z0-9]+$/, '');
+    const mk = /\.(?:FRENCH|TRUEFRENCH|FR|HYBRID|COMIC|CBZ|CBR|PDF|EPUB|EBOOK|INTERNAL)\b/i.exec(t);
+    if (mk) t = t.slice(0, mk.index).replace(/\.(?:19|20)\d{2}$/, '');
     t = t.replace(/\./g, ' ').replace(NT_SCENE, ' ');
   }
   t = t.replace(/_/g, ' ');
   t = t.replace(/(?<=[A-Za-zÀ-ÿ]{2})\.(?=[A-Za-zÀ-ÿ]{2})/g, ' ');
   t = t.replace(/(?<=[A-Za-zÀ-ÿ]{3})\.(?=\s*T\d+$)/, '');
-  t = t.replace(/\s+/g, ' ').trim();
+  t = t.replace(/\s+/g, ' ').trim().replace(/(?:\s*[-–])+$/, '').trim();
   const p2 = n => String(parseInt(n, 10)).padStart(2, '0');
   if (/\S\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*\d/i.test(t)) t = t.replace(/\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*0*(\d{1,3})\b/i, (m, n) => ' T' + p2(n));
-  if (scan) t = t.replace(/(?<=\S)\s+0*(\d{1,3})$/, (m, n) => ' T' + p2(n));
+  if (scan) { t = t.replace(/\s*-\s*0*(\d{1,3})\s*-?\s*$/, (m, n) => ' T' + p2(n)); t = t.replace(/(?<=\S)\s+0*(\d{1,3})$/, (m, n) => ' T' + p2(n)); }
   t = t.replace(/\bT0*(\d{1,3})\b/gi, (m, n) => 'T' + p2(n));
   t = t.replace(/\s*[-–]\s*$/, '').trim();
   const lettres = t.replace(/[^A-Za-zÀ-ÿ]/g, '');
-  if (lettres.length >= 4 && lettres === lettres.toUpperCase())
-    t = t.split(' ').map((m, i) => /\d/.test(m) ? m : (i && NT_PETITS.has(m.toLowerCase()) ? m.toLowerCase() : m.charAt(0).toUpperCase() + m.slice(1).toLowerCase())).join(' ');
+  if (lettres.length >= 4 && lettres === lettres.toUpperCase()) {
+    const cap = x => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase();
+    t = t.split(' ').map((m, i) => {
+      if (/\d/.test(m)) return m;
+      const k = m.search(/['’]/);
+      if (k > 0) { const a = m.slice(0, k), b = m.slice(k + 1); return (i ? a.toLowerCase() : cap(a)) + m[k] + (NT_PETITS.has(b.toLowerCase()) ? b.toLowerCase() : cap(b)); }
+      return i && NT_PETITS.has(m.toLowerCase()) ? m.toLowerCase() : cap(m);
+    }).join(' ');
+  }
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 }
 function rowToBook(h, r, maxRating) {

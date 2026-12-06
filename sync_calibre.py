@@ -386,34 +386,45 @@ def serie_id(nom):
 
 # ---------- Nettoyage des titres à l'import (règle permanente) ----------
 _NT_PETITS = {'le','la','les','l','de','du','des','d','un','une','et','en','au','aux','à','a','sur','dans','the','of','and','to','in','a','an','or'}
-_NT_SCENE = re.compile(r'(?i)(?<![A-Za-zÀ-ÿ])((?:19|20)\d{2}|FRENCH|TRUEFRENCH|VF|FR|HYBRID|HYBRiD|COMIC|COMiC|CBZ|CBR|EPUB|PDF|EBOOK|eBook|SCAN|DIGITAL|MANGA)(?![A-Za-zÀ-ÿ])')
+_NT_SCENE = re.compile(r'(?i)(?<![A-Za-zÀ-ÿ])((?:19|20)\d{2}|FRENCH|TRUEFRENCH|VF|FR|HYBRID|HYBRiD|COMIC|COMiC|CBZ|CBR|EPUB|PDF|EBOOK|eBook|SCAN|DIGITAL|MANGA|INTERNAL)(?![A-Za-zÀ-ÿ])')
 def nettoyer_titre(t):
     """Titre propre à l'import : entités HTML, noms de fichiers « scène », étiquettes [..], tome en « T01 », points/underscores, MAJUSCULES, majuscule initiale."""
     import html as _h
     t = _h.unescape(str(t or '')).strip()
     if not t: return t
     t = re.sub(r'(?i)\.(cbz|cbr|epub|pdf|mobi|azw3?)$', '', t)
+    t = re.sub(r'\[T0*(\d{1,3})\]', (lambda m: '.T%s.' % m.group(1)) if ' ' not in t else (lambda m: ' T%s ' % m.group(1)), t)                                   # « [T09] » : le tome est gardé
+    t = re.sub(r'(?i)^manga\.fr\.-\.', '', t)
     scan = bool(re.search(r'\s\[[^\]]*\]', t)) or bool(re.search(r'\.\[[^\]]*\]', t))
     t = re.sub(r'[\s.]*\[[^\]]*\]', '', t) if scan else t            # [Digital-1598], [Manga FR], [CBZ] (pas « America[s] » : collé au mot)
     if scan: t = re.sub(r'\s*\([^)]*\)', '', t)    # (Auteur) des noms de scan
     t = re.sub(r'(?i)\s*\((?:VF|FR|French)\)', '', t)
     if ' ' not in t and re.search(r'[A-Za-zÀ-ÿ0-9]\.[A-Za-zÀ-ÿ0-9]', t):
-        t = re.sub(r'-[A-Za-z0-9]+$', '', t) if _NT_SCENE.search(t) else t     # « …-TONER » : groupe de release
+        mk = re.search(r'(?i)\.(?:FRENCH|TRUEFRENCH|FR|HYBRID|COMIC|CBZ|CBR|PDF|EPUB|EBOOK|INTERNAL)\b', t)
+        if mk: t = re.sub(r'\.(?:19|20)\d{2}$', '', t[:mk.start()])        # tout ce qui suit est du bruit de release (année, groupe…)
         t = t.replace('.', ' ')
         t = _NT_SCENE.sub(' ', t)
     t = t.replace('_', ' ')
     t = re.sub(r'(?<=[A-Za-zÀ-ÿ]{2})\.(?=[A-Za-zÀ-ÿ]{2})', ' ', t)             # « SOS.Love » -> « SOS Love »
     t = re.sub(r'(?<=[A-Za-zÀ-ÿ]{3})\.(?=\s*T\d+$)', '', t)                      # « SOS Love. T02 »
     t = re.sub(r'\s+', ' ', t).strip()
+    t = re.sub(r'(?:\s*[-–])+$', '', t).strip()
     # tome : « Tome 5 », « Volume 09 », « Vol. 3 » -> « T05 » ; numéro nu en fin de nom de scan -> « T08 »
     t = re.sub(r'(?i)\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*0*(\d{1,3})\b', lambda m: ' T%02d' % int(m.group(1)), t, count=1) if re.search(r'\S\s*[-–]?\s*\b(?:tome|volume|vol)\.?\s*\d', t, re.I) else t
+    if scan: t = re.sub(r'\s*-\s*0*(\d{1,3})\s*-?\s*$', lambda m: ' T%02d' % int(m.group(1)), t)
     if scan: t = re.sub(r'(?<=\S)\s+0*(\d{1,3})$', lambda m: ' T%02d' % int(m.group(1)), t)
     t = re.sub(r'(?i)\b(T)0*(\d{1,3})\b', lambda m: 'T%02d' % int(m.group(2)), t)
     t = re.sub(r'\s*[-–]\s*$', '', t).strip()
     letters = re.sub(r'[^A-Za-zÀ-ÿ]', '', t)
     if len(letters) >= 4 and letters == letters.upper():       # TOUT EN MAJUSCULES -> Casse de titre
         mots = t.split(' ')
-        t = ' '.join(m if (re.search(r'\d', m)) else (m.lower() if (i and m.lower() in _NT_PETITS) else m[:1].upper() + m[1:].lower()) for i, m in enumerate(mots))
+        def _mot(m, i):
+            if re.search(r'\d', m): return m
+            if "'" in m or '’' in m:
+                a, b = re.split(r"['’]", m, maxsplit=1); sep = m[len(a)]
+                return (a.lower() if i else a[:1].upper() + a[1:].lower()) + sep + (b.lower() if b.lower() in _NT_PETITS else b[:1].upper() + b[1:].lower())
+            return m.lower() if (i and m.lower() in _NT_PETITS) else m[:1].upper() + m[1:].lower()
+        t = ' '.join(_mot(m, i) for i, m in enumerate(mots))
     return t[:1].upper() + t[1:] if t else t
 
 nouvelles_series, nouveaux, maj = [], [], []
