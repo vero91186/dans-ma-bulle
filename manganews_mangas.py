@@ -1,6 +1,6 @@
 # Compléter les TOMES de mangas avec Manga-News (résumé français, éditeur, date de parution, ISBN) — adresse déduite du titre de la série et du numéro de tome.
 # Sécurité : on n'écrit QUE si l'auteur de la fiche correspond à celui de Manga-News, et en REMPLAÇANT les valeurs de la fiche par celles de Manga-News (jamais de champ vidé). Essai à blanc par défaut (DRY_RUN=1).
-import html, json, os, re, sys, time, unicodedata, urllib.request, urllib.error
+import html, json, os, re, sys, time, unicodedata, urllib.parse, urllib.request, urllib.error
 URL = os.environ['SUPABASE_URL'].rstrip('/'); KEY = os.environ['SUPABASE_ANON_KEY']
 DRY = os.environ.get('DRY_RUN', '1') != '0'; MAX = int(os.environ.get('MAX_TOMES', '10') or 10)
 UA = {'User-Agent': 'Mozilla/5.0 (compatible; DansMaBulle/1.0; usage personnel)', 'Accept-Language': 'fr-FR,fr;q=0.9'}
@@ -75,7 +75,25 @@ EXCEPTIONS = {'4life': '4LIFE', 'à tes côtés': 'A-tes-cotes-MMorino', 'A.B.C.
 def _k(x): return re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
 EXC = {_k(k): v for k, v in EXCEPTIONS.items()}
 BON_SLUG = {}; MORTES = set()   # mémoire entre les tomes d'une même série : adresse qui a marché / série introuvable (on ne refait pas 40 essais par tome)
-def lire_fiche(serie, tome):
+def urls_recherche(serie, tome, isbn=None):
+    """Recherche Manga-News (au lieu de deviner l'adresse) : par ISBN d'abord, puis par nom. On ne garde que les séries dont l'adresse contient tous les mots du nom."""
+    out = []; mots_s = [w for w in re.sub(r'[^a-z0-9 ]', ' ', ascii_(serie).lower()).split() if len(w) > 1 and w not in PETITS]
+    termes = ([('isbn', str(isbn))] if isbn else []) + [('nom', serie)]
+    for kind, terme in termes:
+        for fmt in ('/index.php/search?q=%s', '/index.php/recherche?q=%s', '/index.php/search/?q=%s'):
+            c, h = get('https://www.manga-news.com' + fmt % urllib.parse.quote(terme)); time.sleep(0.8)
+            liens = list(dict.fromkeys(re.findall(r'/index\.php/manga/([^/"?#\s]+)(?:/vol-(\d+))?', h)))
+            essais.append('recherche %s « %s » %s→%s (%d lien(s))' % (kind, terme[:30], fmt.split('?')[0], c, len(liens)))
+            if c != 200 or not liens: continue
+            for sl, v in liens:
+                mw = set(re.sub(r'[^a-z0-9 ]', ' ', ascii_(sl).lower().replace('-', ' ')).split())
+                if kind == 'isbn' or (mots_s and all(w in mw for w in mots_s)):
+                    out.append((sl, 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)))
+                    if kind == 'isbn': out.append((sl, 'https://www.manga-news.com/index.php/manga/%s' % sl))
+            break   # ce format de recherche répond : inutile d'essayer les autres
+        if out: break
+    return list(dict.fromkeys(out))[:6]
+def lire_fiche(serie, tome, isbn=None):
     global essais; essais = []
     if _k(serie) in EXC: BON_SLUG[serie] = EXC[_k(serie)]; MORTES.discard(serie)   # adresse donnée à la main
     if serie in MORTES: essais.append('série déjà introuvable à un tome précédent'); return None
@@ -101,8 +119,9 @@ def lire_fiche(serie, tome):
         r = get(u); time.sleep(0.4); return u, r
     with ThreadPoolExecutor(max_workers=6) as ex_:   # les adresses devinées sont testées 6 à la fois (au lieu d'une par une)
         PRE = dict(ex_.map(_un, [u for _, u in urls]))
-    i_u = 0; repli = False
+    i_u = 0; repli = False; rech = False
     while True:
+        if i_u >= len(urls) and not rech: rech = True; urls += urls_recherche(serie, tome, isbn)   # dernier recours avant la page « série » : la recherche de Manga-News
         if i_u >= len(urls):
             if repli: break
             repli = True   # dernier recours : la page « série » de Manga-News donne l'adresse exacte des volumes (ex. 103e → 103eme)
@@ -191,7 +210,7 @@ def ecrire(lot):   # écrit au fur et à mesure (tous les 50 livres) : un arrêt
         call('PATCH', '/rest/v1/ml_books?id=eq.%s' % bid, maj, token=tok, extra={'Prefer': 'return=minimal'}); ecrits += 1
 for b in cibles[:MAX]:
     if not DRY and len(plan) >= 50: ecrire(plan); plan = []
-    nom = b.get('_nom') or series[b['series_id']]; d = lire_fiche(nom, int(b['tome']))
+    nom = b.get('_nom') or series[b['series_id']]; d = lire_fiche(nom, int(b['tome']), b.get('isbn'))
     if not d: introuvable += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, manganews_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'introuvable'})})); print('  ? %-32s T%s : fiche introuvable sur Manga-News ; essais : %s' % (nom[:32], b['tome'], ' | '.join(essais) or 'aucun'), flush=True); continue
     if not (mots(d['auteur']) & mots(b.get('authors'))):
         douteux += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, manganews_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'auteur différent'})})); print('  ! %-32s T%s : AUTEUR DIFFÉRENT (Manga-News « %s » ≠ fiche « %s ») → rien écrit' % (nom[:32], b['tome'], d['auteur'], (b.get('authors') or '')[:30]), flush=True); continue
