@@ -71,10 +71,10 @@ def auteurs_mn(a):
     return ', '.join(dict.fromkeys(out))
 MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'aout': 8, 'septembre': 9, 'octobre': 10, 'novembre': 11, 'decembre': 12}
 # Exceptions : série (nom en minuscules, sans accents ni ponctuation) → adresse exacte sur Manga-News (…/manga/<ADRESSE>/vol-N), trouvée à la main.
-EXCEPTIONS = {'4life': '4LIFE', 'à tes côtés': 'A-tes-cotes-MMorino', 'A.B.C. contre Poirot': 'Agatha-Christie-ABC-contre-Hercule-Poirot', '4 Pure Loves': 'Pure-Love', '5 Centimetres par seconde': '5cm-per-Second', "Adam - l'Ultime Robot": 'Adam-Lultime-robot', 'ARMS': 'Arms-edition-grand-format-double', 'Bakemonogatari': 'Bakemonogatari', 'Bakuon Rettô': 'Bakuon-Retto', 'BB Hell': 'BBHell', 'Basilisk': 'Basilisk-The-oka-ninja-scrolls', 'Awaken': 'Awaken', "Au fil de l'eau": 'Au-fil-de-leau'}
+EXCEPTIONS = {'4life': '4LIFE', 'à tes côtés': 'A-tes-cotes-MMorino', 'A.B.C. contre Poirot': 'Agatha-Christie-ABC-contre-Hercule-Poirot', '4 Pure Loves': 'Pure-Love', '5 Centimetres par seconde': '5cm-per-Second', "Adam - l'Ultime Robot": 'Adam-Lultime-robot', 'ARMS': 'Arms-edition-grand-format-double', 'Bakemonogatari': 'Bakemonogatari', 'Bakuon Rettô': 'Bakuon-Retto', 'BB Hell': 'BBHell', 'Awaken': 'Awaken', "Au fil de l'eau": 'Au-fil-de-leau'}
 def _k(x): return re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
 EXC = {_k(k): v for k, v in EXCEPTIONS.items()}
-FORCE_AUTEUR = {'arms'}   # séries dont l'auteur de la fiche est faux (traducteur…) : le contrôle d'auteur est ignoré, l'auteur de Manga-News le remplace
+FORCE_AUTEUR = {'arms', 'bakemonogatari'}   # séries dont l'auteur de la fiche est faux (traducteur…) : le contrôle d'auteur est ignoré, l'auteur de Manga-News le remplace
 BON_SLUG = {}; MORTES = set()   # mémoire entre les tomes d'une même série : adresse qui a marché / série introuvable (on ne refait pas 40 essais par tome)
 def urls_recherche(serie, tome, isbn=None):
     """Recherche Manga-News (au lieu de deviner l'adresse) : par ISBN d'abord, puis par nom. On ne garde que les séries dont l'adresse contient tous les mots du nom."""
@@ -152,7 +152,7 @@ def lire_fiche(serie, tome, isbn=None):
         d = {'url': url}
         m = re.search(r'<meta name="description" content="(.*?)"\s*/?>', h, re.S)
         meta = html.unescape(m.group(1)) if m else ''
-        mm = re.search(r'est une? (?:bd |bande dessinée )?(?:global-manga|manga|webtoon|manhwa|manhua|manfra|comics?)\s*(.*?)\s*de\s+(.+?)\s+publi[ée] le(?:\s+(\d{1,2})\s+(\w+)\s+(\d{4}))?(?:\s+par\s+(.+?))?\s*(?:-|$)', meta, re.I)   # date et éditeur parfois absents de la page (ex. 4LIFE)
+        mm = re.search(r'est une? (?:bd |bande dessinée )?(?:(?:global-manga|manga|webtoon|manhwa|manhua|manfra|comics?)\s*)?(.*?)\s*de\s+(.+?)\s+publi[ée] le(?:\s+(\d{1,2})\s+(\w+)\s+(\d{4}))?(?:\s+par\s+(.+?))?(?:\s+-\s|\s*$)', meta, re.I)   # date et éditeur parfois absents de la page (ex. 4LIFE)
         if not mm: essais.append('%s→page sans description reconnue (« %s »)' % (sl, meta[:90])); continue
         d['genre'], d['auteur'], d['editeur'] = mm.group(1), mm.group(2), (mm.group(6) or '').strip()
         mo = MOIS.get(ascii_(mm.group(4) or '').lower())
