@@ -156,7 +156,10 @@ def sousgenre(g):
     return None
 series = {s['id']: s['name'] for s in lire('ml_series', 'id,name')}
 TT = re.compile(r'\s*[-–—,:(]?\s*(?:tome|vol\.?|volume|t\.?)\s*\d+.*$', re.I)
-tous = lire('ml_books', 'id,title,series_id,tome,authors,isbn,summary,publisher,pubdate,pages,cover,extra', '&kind=eq.manga')
+COLS_PLEINES = 'id,title,series_id,tome,authors,isbn,summary,publisher,pubdate,pages,cover,extra'
+# Économie de données Supabase : on ne lit d'abord que le strict nécessaire (id, titre, série, tome, 2 marques de extra) ; les fiches complètes ne sont lues que pour les tomes réellement traités.
+tous = lire('ml_books', 'id,title,series_id,tome,mn:extra->manganews,es:extra->manganews_essai', '&kind=eq.manga')
+for _b in tous: _b['extra'] = {k: v for k, v in (('manganews', _b.pop('mn', None)), ('manganews_essai', _b.pop('es', None))) if v}
 livres = [b for b in tous if b.get('series_id') in series and b.get('tome')]
 sans = []
 for b in tous:   # mangas sans série : on cherche avec leur titre (tome 1 si le titre n'en porte pas)
@@ -173,6 +176,12 @@ elif os.environ.get('RETENTER', '0') == '1': cibles = [b for b in livres if not 
 else: cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and not (b.get('extra') or {}).get('manganews_essai')]
 cibles.sort(key=lambda b: ((b.get('_nom') or series.get(b.get('series_id'), '') or b.get('title') or '').lower(), int(b.get('tome') or 0)))   # ordre : série (A→Z) puis tome 1, 2, 3…
 print('%d tome(s) de manga ; %d pas encore passés par Manga-News ; on en traite %d.' % (len(livres), len(cibles), min(MAX, len(cibles))), flush=True)
+_lot = cibles[:MAX]
+for _i in range(0, len(_lot), 50):   # fiches complètes des seuls tomes à traiter
+    _ids = ','.join('"%s"' % x['id'] for x in _lot[_i:_i + 50])
+    _pleins = {r['id']: r for r in call('GET', '/rest/v1/ml_books?select=%s&id=in.(%s)' % (COLS_PLEINES, _ids), token=tok)}
+    for x in _lot[_i:_i + 50]:
+        if x['id'] in _pleins: _t = x.get('tome'); x.update(_pleins[x['id']]); x['tome'] = x.get('tome') or _t   # tome déduit du titre pour les mangas sans série
 sur = douteux = introuvable = 0; plan = []; renames = {}
 ecrits = 0
 def ecrire(lot):   # écrit au fur et à mesure (tous les 50 livres) : un arrêt en cours de route ne perd plus tout le travail déjà fait
