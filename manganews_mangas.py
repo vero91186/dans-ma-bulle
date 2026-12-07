@@ -70,9 +70,14 @@ def auteurs_mn(a):
         out.append(' '.join(pre + [cap(x) for x in nom]) if nom else seg.strip())
     return ', '.join(dict.fromkeys(out))
 MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'aout': 8, 'septembre': 9, 'octobre': 10, 'novembre': 11, 'decembre': 12}
+# Exceptions : série (nom en minuscules, sans accents ni ponctuation) → adresse exacte sur Manga-News (…/manga/<ADRESSE>/vol-N), trouvée à la main.
+EXCEPTIONS = {'4life': '4LIFE'}
+def _k(x): return re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
+EXC = {_k(k): v for k, v in EXCEPTIONS.items()}
 BON_SLUG = {}; MORTES = set()   # mémoire entre les tomes d'une même série : adresse qui a marché / série introuvable (on ne refait pas 40 essais par tome)
 def lire_fiche(serie, tome):
     global essais; essais = []
+    if _k(serie) in EXC: BON_SLUG[serie] = EXC[_k(serie)]; MORTES.discard(serie)   # adresse donnée à la main
     if serie in MORTES: essais.append('série déjà introuvable à un tome précédent'); return None
     vu200 = False
     parts = [p.strip() for p in re.split(r'\s+[-–—:~]\s+', serie) if len(p.strip()) >= 3]   # « 2nd Love - Once Upon a Lie » : Manga-News n'en garde parfois qu'une partie
