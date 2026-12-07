@@ -87,7 +87,7 @@ def urls_recherche(serie, tome, isbn=None):
             if c != 200 or not liens: continue
             for sl, v in liens:
                 mw = set(re.sub(r'[^a-z0-9 ]', ' ', ascii_(sl).lower().replace('-', ' ')).split())
-                if kind == 'isbn' or (mots_s and all(w in mw for w in mots_s)):
+                if mots_s and ((kind == 'isbn' and any(w in mw for w in mots_s)) or all(w in mw for w in mots_s)):   # la page de résultats contient aussi des liens sans rapport : l'adresse doit ressembler au nom cherché
                     out.append((sl, 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)))
                     if kind == 'isbn': out.append((sl, 'https://www.manga-news.com/index.php/manga/%s' % sl))
             break   # ce format de recherche répond : inutile d'essayer les autres
