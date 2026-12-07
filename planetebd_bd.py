@@ -111,7 +111,10 @@ def lire_fiche(serie, tome):
     return None
 series = {s['id']: s['name'] for s in lire('ml_series', 'id,name')}
 TT = re.compile(r'\s*[-–—,:(]?\s*(?:tome|vol\.?|volume|t\.?)\s*\d+.*$', re.I)
-tous = lire('ml_books', 'id,title,series_id,tome,authors,isbn,summary,publisher,pubdate,pages,cover,extra', '&kind=in.(%s)' % KIND)
+COLS_PLEINES = 'id,title,series_id,tome,authors,isbn,summary,publisher,pubdate,pages,cover,extra'
+# Économie de données Supabase : lecture allégée (id, titre, série, tome + 3 marques de extra) ; les fiches complètes ne sont lues que pour les tomes réellement traités.
+tous = lire('ml_books', 'id,title,series_id,tome,pb:extra->planetebd,pe:extra->planetebd_essai,sg:extra->subgenre', '&kind=in.(%s)' % KIND)
+for _b in tous: _b['extra'] = {k: v for k, v in (('planetebd', _b.pop('pb', None)), ('planetebd_essai', _b.pop('pe', None)), ('subgenre', _b.pop('sg', None))) if v}
 livres = [b for b in tous if b.get('series_id') in series and b.get('tome')]
 sans = []
 for b in tous:   # BD sans série : on cherche avec leur titre (tome 1 si le titre n'en porte pas)
@@ -127,6 +130,12 @@ elif TITRE: cibles = [b for b in livres if TITRE in ((b.get('title') or '') + ' 
 else: cibles = [b for b in livres if not (b.get('extra') or {}).get('planetebd') and not (b.get('extra') or {}).get('planetebd_essai')]
 cibles.sort(key=lambda b: ((b.get('_nom') or series.get(b.get('series_id'), '') or b.get('title') or '').lower(), int(b.get('tome') or 0)))   # ordre : série (A→Z) puis tome 1, 2, 3…
 print('%d tome(s) de %s ; %d pas encore passés par Planète BD ; on en traite %d.' % (len(livres), KIND, len(cibles), min(MAX, len(cibles))), flush=True)
+_lot = cibles[:MAX]
+for _i in range(0, len(_lot), 50):   # fiches complètes des seuls tomes à traiter
+    _ids = ','.join('"%s"' % x['id'] for x in _lot[_i:_i + 50])
+    _pleins = {r['id']: r for r in call('GET', '/rest/v1/ml_books?select=%s&id=in.(%s)' % (COLS_PLEINES, _ids), token=tok)}
+    for x in _lot[_i:_i + 50]:
+        if x['id'] in _pleins: _t = x.get('tome'); x.update(_pleins[x['id']]); x['tome'] = x.get('tome') or _t; x['_plein'] = True   # tome déduit du titre pour les BD sans série
 sur = douteux = introuvable = 0; plan = []; renames = {}
 for b in cibles[:MAX]:
     nom = b.get('_nom') or series[b['series_id']]; d = lire_fiche(nom, int(b['tome']))
@@ -163,6 +172,8 @@ for sid in {b_.get('series_id') for b_ in cibles[:MAX] if b_.get('series_id') in
     if not sg: continue
     for x in tomes:
         if str(exi(x).get('subgenre') or '').strip() != sg:
+            if x['id'] not in par_id and not x.get('_plein'):   # extra complet de ce tome (sinon on écraserait ses autres données)
+                _r = call('GET', '/rest/v1/ml_books?select=extra&id=eq.%s' % x['id'], token=tok); x['extra'] = (_r[0].get('extra') if _r else None) or {}; x['_plein'] = True
             ex2 = dict(exi(x)); ex2['subgenre'] = sg; par_id.setdefault(x['id'], {})['extra'] = ex2; nb_sg += 1
 plan = list(par_id.items())
 if nb_sg: print('Sous-genre du tome 1 appliqué à %d autre(s) tome(s) de la série.' % nb_sg, flush=True)
