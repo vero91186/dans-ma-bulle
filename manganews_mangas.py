@@ -109,7 +109,8 @@ def lire_fiche(serie, tome, isbn=None):
             x = re.sub(r'\s+', ' ', x).strip()
             if len(x) >= 3 and x not in noms: noms.append(x)
     cle = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower()).replace('eme', 'e')
-    ok_serie = lambda slug: any(cle(slug).startswith(cle(n)) for n in noms)
+    exc_ = EXC.get(_k(serie))
+    ok_serie = lambda slug: any(cle(slug).startswith(cle(n)) for n in noms) or bool(exc_ and cle(slug).startswith(cle(exc_)))
     urls = [(sl, 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)) for sl in slugs(serie)]
     for nm in noms[1:]: urls += [(sl, 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)) for sl in slugs(nm)[:3]]
     if tome == 1: urls += [(sl, 'https://www.manga-news.com/index.php/manga/%s' % sl) for nm in noms for sl in slugs(nm)[:3]]   # one-shot : page sans numéro de volume
@@ -126,7 +127,7 @@ def lire_fiche(serie, tome, isbn=None):
             if repli: break
             repli = True   # dernier recours : la page « série » de Manga-News donne l'adresse exacte des volumes (ex. 103e → 103eme)
             bases = [re.sub(r'[^a-z0-9]+', '-', ascii_(n).lower()).strip('-') for n in noms]
-            for sp in dict.fromkeys([v for base in bases for v in (base, re.sub(r'(?<=\d)e(?=-|$)', 'eme', base), re.sub(r'-(le|la|les|l|the)-', '-', base))]):
+            for sp in dict.fromkeys(([exc_] if exc_ else []) + [v for base in bases for v in (base, re.sub(r'(?<=\d)e(?=-|$)', 'eme', base), re.sub(r'-(le|la|les|l|the)-', '-', base))]):
                 c, h = get('https://www.manga-news.com/index.php/serie/%s' % sp); time.sleep(0.8)
                 if c == 200: vu200 = True
                 if c != 200: essais.append('serie/%s→%s' % (sp, c)); continue
