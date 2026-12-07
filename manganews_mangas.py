@@ -131,10 +131,10 @@ def lire_fiche(serie, tome):
         d = {'url': url}
         m = re.search(r'<meta name="description" content="(.*?)"\s*/?>', h, re.S)
         meta = html.unescape(m.group(1)) if m else ''
-        mm = re.search(r'est une? (?:bd |bande dessinée )?(?:global-manga|manga|webtoon|manhwa|manhua|manfra|comics?)\s*(.*?)\s*de\s+(.+?)\s+publi[ée] le\s+(\d{1,2})\s+(\w+)\s+(\d{4})\s+par\s+(.+?)\s+-', meta)
+        mm = re.search(r'est une? (?:bd |bande dessinée )?(?:global-manga|manga|webtoon|manhwa|manhua|manfra|comics?)\s*(.*?)\s*de\s+(.+?)\s+publi[ée] le(?:\s+(\d{1,2})\s+(\w+)\s+(\d{4}))?(?:\s+par\s+(.+?))?\s*(?:-|$)', meta, re.I)   # date et éditeur parfois absents de la page (ex. 4LIFE)
         if not mm: essais.append('%s→page sans description reconnue (« %s »)' % (sl, meta[:90])); continue
-        d['genre'], d['auteur'], d['editeur'] = mm.group(1), mm.group(2), mm.group(6).strip()
-        mo = MOIS.get(ascii_(mm.group(4)).lower())
+        d['genre'], d['auteur'], d['editeur'] = mm.group(1), mm.group(2), (mm.group(6) or '').strip()
+        mo = MOIS.get(ascii_(mm.group(4) or '').lower())
         if mo: d['date'] = '%s-%02d-%02d' % (mm.group(5), mo, int(mm.group(3)))
         h1 = re.search(r'<h1[^>]*>(.*?)</h1>', h, re.S)
         d['titre'] = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', h1.group(1)))).strip() if h1 else ''
