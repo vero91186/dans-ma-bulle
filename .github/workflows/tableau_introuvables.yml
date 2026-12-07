@@ -1,0 +1,25 @@
+name: Tableau des mangas à traiter Manga-News
+
+on:
+  workflow_dispatch:
+
+jobs:
+  tableau:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Générer le tableau (lecture seule)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          BULLE_EMAIL: ${{ secrets.BULLE_EMAIL }}
+          BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
+        run: python tableau_introuvables.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: introuvables_manganews
+          path: introuvables_manganews.csv
