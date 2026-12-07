@@ -15,6 +15,9 @@ on:
       serie_id:
         description: "Réservé au site : identifiant d'une série entière"
         default: ''
+      retenter:
+        description: "1 = retenter les tomes déjà essayés sans résultat (introuvables) ; 0 = normal"
+        default: '0'
       essai_a_blanc:
         description: "1 = essai à blanc (rien n'est écrit) ; 0 = écrire dans la base"
         default: '1'
@@ -38,5 +41,6 @@ jobs:
           SERIE_ID: ${{ inputs.serie_id }}
           LIVRE_ID: ${{ inputs.livre_id }}
           TITRE: ${{ inputs.titre }}
+          RETENTER: ${{ inputs.retenter || '0' }}
           DRY_RUN: ${{ inputs.essai_a_blanc || '1' }}
         run: python manganews_mangas.py
