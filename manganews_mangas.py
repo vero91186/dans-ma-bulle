@@ -80,9 +80,9 @@ def urls_recherche(serie, tome, isbn=None):
     out = []; mots_s = [w for w in re.sub(r'[^a-z0-9 ]', ' ', ascii_(serie).lower()).split() if len(w) > 1 and w not in PETITS]
     termes = ([('isbn', str(isbn))] if isbn else []) + [('nom', serie)]
     for kind, terme in termes:
-        for fmt in ('/index.php/search?q=%s', '/index.php/recherche?q=%s', '/index.php/search/?q=%s'):
+        for fmt in ('/index.php/recherche/?q=%s',):   # adresse de recherche réelle de Manga-News
             c, h = get('https://www.manga-news.com' + fmt % urllib.parse.quote(terme)); time.sleep(0.8)
-            liens = list(dict.fromkeys(re.findall(r'/index\.php/manga/([^/"?#\s]+)(?:/vol-(\d+))?', h)))
+            liens = list(dict.fromkeys(re.findall(r'/index\.php/(?:manga|serie)/([^/"?#\s]+)(?:/vol-(\d+))?', h)))
             essais.append('recherche %s « %s » %s→%s (%d lien(s))' % (kind, terme[:30], fmt.split('?')[0], c, len(liens)))
             if c != 200 or not liens: continue
             for sl, v in liens:
