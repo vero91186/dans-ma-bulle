@@ -221,17 +221,15 @@ for b in cibles[:MAX]:
     if d.get('resume'):
         if d['resume'][:1].islower(): print('    (résumé de %s T%s ignoré : il commence par une minuscule, première lettre probablement manquante)' % (nom[:30], b['tome']), flush=True)
         else: remplacer('summary', d['resume'])
-    remplacer('publisher', d.get('editeur')); remplacer('pubdate', d.get('date')); remplacer('isbn', d.get('isbn')); remplacer('pages', d.get('pages'))
+    remplacer('publisher', d.get('editeur')); remplacer('pubdate', d.get('date')); remplacer('isbn', d.get('isbn'))   # les pages ne sont plus reprises : Manga-News affiche souvent 192 par défaut
     # Titre et série : ils prennent le nom de Manga-News. Le suffixe de tome garde le format de la fiche (T01). Le nom de la SÉRIE n'est changé que
     # si Manga-News n'ajoute pas de mention d'édition (Deluxe, Perfect Edition, Intégrale…) : ces éditions ne renomment que le titre du tome.
     nm = TT.sub('', d.get('titre') or '').strip()
     if nm and len(nm) > 1:
         edition = re.search(r'\b(deluxe|perfect|ultimate|int[eé]grale|[eé]dition|collector|coffret|prestige)\b', nm, re.I)
         sid = b.get('series_id')
-        if sid in series:
-            nouveau = '%s T%s' % (nm, str(b['tome']).zfill(2))
-            if not edition and nm != series[sid]:
-                renames[sid] = nm; ancien['série'] = series[sid]; maj['série'] = nm; series[sid] = nm
+        if sid in series:   # le nom de la SÉRIE n'est plus jamais changé (sinon la série se scinde en deux) ; le titre du tome n'est changé que si Manga-News écrit le même nom de série
+            nouveau = '%s T%s' % (nm, str(b['tome']).zfill(2)) if re.sub(r'[^a-z0-9]', '', ascii_(nm).lower()) == re.sub(r'[^a-z0-9]', '', ascii_(series[sid]).lower()) else b.get('title')
         else:
             ot = b.get('title') or ''; mt = TT.search(ot); nouveau = nm + (ot[mt.start():] if mt else '')
         if nouveau != b.get('title'): ancien['title'] = b.get('title'); maj['title'] = nouveau
