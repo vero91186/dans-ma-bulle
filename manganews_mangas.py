@@ -74,6 +74,7 @@ MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 
 EXCEPTIONS = {'4life': '4LIFE', 'à tes côtés': 'A-tes-cotes-MMorino', 'A.B.C. contre Poirot': 'Agatha-Christie-ABC-contre-Hercule-Poirot', '4 Pure Loves': 'Pure-Love', '5 Centimetres par seconde': '5cm-per-Second', "Adam - l'Ultime Robot": 'Adam-Lultime-robot', 'ARMS': 'Arms-edition-grand-format-double'}
 def _k(x): return re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
 EXC = {_k(k): v for k, v in EXCEPTIONS.items()}
+FORCE_AUTEUR = {'arms'}   # séries dont l'auteur de la fiche est faux (traducteur…) : le contrôle d'auteur est ignoré, l'auteur de Manga-News le remplace
 BON_SLUG = {}; MORTES = set()   # mémoire entre les tomes d'une même série : adresse qui a marché / série introuvable (on ne refait pas 40 essais par tome)
 def urls_recherche(serie, tome, isbn=None):
     """Recherche Manga-News (au lieu de deviner l'adresse) : par ISBN d'abord, puis par nom. On ne garde que les séries dont l'adresse contient tous les mots du nom."""
@@ -213,7 +214,7 @@ for b in cibles[:MAX]:
     if not DRY and len(plan) >= 50: ecrire(plan); plan = []
     nom = b.get('_nom') or series[b['series_id']]; d = lire_fiche(nom, int(b['tome']), b.get('isbn'))
     if not d: introuvable += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, manganews_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'introuvable'})})); print('  ? %-32s T%s : fiche introuvable sur Manga-News ; essais : %s' % (nom[:32], b['tome'], ' | '.join(essais) or 'aucun'), flush=True); continue
-    if not (mots(d['auteur']) & mots(b.get('authors'))) and not (_k(nom) in EXC and not mots(b.get('authors'))):   # exception manuelle + fiche sans auteur : on fait confiance à l'adresse donnée
+    if not (mots(d['auteur']) & mots(b.get('authors'))) and not (_k(nom) in EXC and not mots(b.get('authors'))) and _k(nom) not in FORCE_AUTEUR:   # exception manuelle + fiche sans auteur : on fait confiance à l'adresse donnée
         douteux += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, manganews_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'auteur différent'})})); print('  ! %-32s T%s : AUTEUR DIFFÉRENT (Manga-News « %s » ≠ fiche « %s ») → rien écrit' % (nom[:32], b['tome'], d['auteur'], (b.get('authors') or '')[:30]), flush=True); continue
     sur += 1; maj = {}; ancien = {}
     def remplacer(champ, valeur):
