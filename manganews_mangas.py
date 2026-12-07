@@ -71,7 +71,7 @@ def auteurs_mn(a):
     return ', '.join(dict.fromkeys(out))
 MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'aout': 8, 'septembre': 9, 'octobre': 10, 'novembre': 11, 'decembre': 12}
 # Exceptions : série (nom en minuscules, sans accents ni ponctuation) → adresse exacte sur Manga-News (…/manga/<ADRESSE>/vol-N), trouvée à la main.
-EXCEPTIONS = {'4life': '4LIFE', 'à tes côtés': 'A-tes-cotes-MMorino', 'A.B.C. contre Poirot': 'Agatha-Christie-ABC-contre-Hercule-Poirot', '4 Pure Loves': 'Pure-Love', '5 Centimetres par seconde': '5cm-per-Second', "Adam - l'Ultime Robot": 'Adam-Lultime-robot', 'ARMS': 'Arms-edition-grand-format-double'}
+EXCEPTIONS = {'4life': '4LIFE', 'à tes côtés': 'A-tes-cotes-MMorino', 'A.B.C. contre Poirot': 'Agatha-Christie-ABC-contre-Hercule-Poirot', '4 Pure Loves': 'Pure-Love', '5 Centimetres par seconde': '5cm-per-Second', "Adam - l'Ultime Robot": 'Adam-Lultime-robot', 'ARMS': 'Arms-edition-grand-format-double', 'Bakemonogatari': 'Bakemonogatari', 'Bakuon Rettô': 'Bakuon-Retto', 'BB Hell': 'BBHell', 'Basilisk': 'Basilisk-The-oka-ninja-scrolls', 'Awaken': 'Awaken', "Au fil de l'eau": 'Au-fil-de-leau'}
 def _k(x): return re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
 EXC = {_k(k): v for k, v in EXCEPTIONS.items()}
 FORCE_AUTEUR = {'arms'}   # séries dont l'auteur de la fiche est faux (traducteur…) : le contrôle d'auteur est ignoré, l'auteur de Manga-News le remplace
@@ -192,7 +192,7 @@ print('%d manga(s) sans série ajoutés à la recherche.' % len(sans), flush=Tru
 TITRE = os.environ.get('TITRE', '').strip().lower(); LIVRE_ID = os.environ.get('LIVRE_ID', '').strip(); SERIE_ID = os.environ.get('SERIE_ID', '').strip()
 if LIVRE_ID: cibles = [b for b in livres if b['id'] == LIVRE_ID]
 elif SERIE_ID: cibles = [b for b in livres if str(b.get('series_id')) == SERIE_ID]
-elif TITRE: cibles = [b for b in livres if TITRE in ((b.get('title') or '') + ' ' + (b.get('_nom') or series.get(b.get('series_id'), ''))).lower()]
+elif TITRE: cibles = [b for b in livres if any(t.strip() and t.strip() in ((b.get('title') or '') + ' ' + (b.get('_nom') or series.get(b.get('series_id'), ''))).lower() for t in TITRE.split('|'))]   # plusieurs titres possibles, séparés par |
 elif os.environ.get('RETENTER', '0') == '1': cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and ((b.get('extra') or {}).get('manganews_essai') or {}).get('resultat') == 'introuvable']   # relance des tomes déjà essayés sans résultat
 else: cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and not (b.get('extra') or {}).get('manganews_essai')]
 cibles.sort(key=lambda b: ((b.get('_nom') or series.get(b.get('series_id'), '') or b.get('title') or '').lower(), int(b.get('tome') or 0)))   # ordre : série (A→Z) puis tome 1, 2, 3…
