@@ -71,7 +71,7 @@ def auteurs_mn(a):
     return ', '.join(dict.fromkeys(out))
 MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 'juillet': 7, 'aout': 8, 'septembre': 9, 'octobre': 10, 'novembre': 11, 'decembre': 12}
 # Exceptions : série (nom en minuscules, sans accents ni ponctuation) → adresse exacte sur Manga-News (…/manga/<ADRESSE>/vol-N), trouvée à la main.
-EXCEPTIONS = {'4life': '4LIFE', 'à tes côtés': 'A-tes-cotes-MMorino', 'A.B.C. contre Poirot': 'Agatha-Christie-ABC-contre-Hercule-Poirot'}
+EXCEPTIONS = {'4life': '4LIFE', 'à tes côtés': 'A-tes-cotes-MMorino', 'A.B.C. contre Poirot': 'Agatha-Christie-ABC-contre-Hercule-Poirot', '4 Pure Loves': 'Pure-Love'}
 def _k(x): return re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
 EXC = {_k(k): v for k, v in EXCEPTIONS.items()}
 BON_SLUG = {}; MORTES = set()   # mémoire entre les tomes d'une même série : adresse qui a marché / série introuvable (on ne refait pas 40 essais par tome)
