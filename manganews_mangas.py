@@ -218,7 +218,7 @@ for b in cibles[:MAX]:
     if not DRY and len(plan) >= 50: ecrire(plan); plan = []
     nom = b.get('_nom') or series[b['series_id']]; d = lire_fiche(nom, int(b['tome']), b.get('isbn'))
     if not d: introuvable += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, manganews_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'introuvable'})})); print('  ? %-32s T%s : fiche introuvable sur Manga-News ; essais : %s' % (nom[:32], b['tome'], ' | '.join(essais) or 'aucun'), flush=True); continue
-    if not (mots(d['auteur']) & mots(b.get('authors'))) and not (_k(nom) in EXC and not mots(b.get('authors'))) and _k(nom) not in FORCE_AUTEUR:   # exception manuelle + fiche sans auteur : on fait confiance à l'adresse donnée
+    if not (mots(d['auteur']) & mots(b.get('authors'))) and not (_k(nom) in EXC and not mots(b.get('authors'))) and _k(nom) not in FORCE_AUTEUR and os.environ.get('EXCEPTIONS_SEULES', '0') != '1':   # en mode « exceptions seules », le lien donné à la main vaut validation : pas de contrôle d'auteur   # exception manuelle + fiche sans auteur : on fait confiance à l'adresse donnée
         douteux += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, manganews_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'auteur différent'})})); print('  ! %-32s T%s : AUTEUR DIFFÉRENT (Manga-News « %s » ≠ fiche « %s ») → rien écrit' % (nom[:32], b['tome'], d['auteur'], (b.get('authors') or '')[:30]), flush=True); continue
     sur += 1; maj = {}; ancien = {}
     def remplacer(champ, valeur):
