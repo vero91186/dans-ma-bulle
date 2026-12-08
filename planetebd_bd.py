@@ -140,7 +140,7 @@ sur = douteux = introuvable = 0; plan = []; renames = {}
 for b in cibles[:MAX]:
     nom = b.get('_nom') or series[b['series_id']]; d = lire_fiche(nom, int(b['tome']))
     if not d: introuvable += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, planetebd_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'introuvable'})})); print('  ? %-32s T%s : fiche introuvable sur Planète BD ; essais : %s' % (nom[:32], b['tome'], ' | '.join(essais) or 'aucun'), flush=True); continue
-    if (b.get('authors') or '').strip() and not (mots(d['auteur']) & mots(b.get('authors'))):
+    if (b.get('authors') or '').strip() and not (mots(d['auteur']) & mots(b.get('authors'))) and os.environ.get('SANS_CONTROLE_AUTEUR', '0') != '1':   # option : le contrôle d'auteur peut être levé pour un passage
         douteux += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, planetebd_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'auteur différent'})})); print('  ! %-32s T%s : AUTEUR DIFFÉRENT (Planète BD « %s » ≠ fiche « %s ») → rien écrit' % (nom[:32], b['tome'], d['auteur'], (b.get('authors') or '')[:30]), flush=True); continue
     sur += 1; maj = {}; ancien = {}
     def remplacer(champ, valeur):
