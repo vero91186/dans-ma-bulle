@@ -189,7 +189,11 @@ sans = []
 for b in tous:   # mangas sans série : on cherche avec leur titre (tome 1 si le titre n'en porte pas)
     if b.get('series_id') in series or not (b.get('title') or '').strip(): continue
     t = b['title']; m = re.search(r'(?:tome|vol\.?|volume|t\.?)\s*(\d+)', t, re.I)
-    b['_nom'] = TT.sub('', t).strip() or t; b['tome'] = b.get('tome') or (int(m.group(1)) if m else 1); sans.append(b)
+    b['_nom'] = TT.sub('', t).strip() or t; b['tome'] = b.get('tome') or (int(m.group(1)) if m else 1)
+    if not m and not b.get('tome'):   # « I am a Hero 10 » : numéro en fin de titre, sans mot « tome »
+        m2 = re.search(r'^(.*\D)\s+(\d{1,3})\s*$', t)
+        if m2 and _k(m2.group(1)) in EXC: b['_nom'] = m2.group(1).strip(); b['tome'] = int(m2.group(2))
+    sans.append(b)
 livres += sans
 print('%d manga(s) sans série ajoutés à la recherche.' % len(sans), flush=True)
 TITRE = os.environ.get('TITRE', '').strip().lower(); LIVRE_ID = os.environ.get('LIVRE_ID', '').strip(); SERIE_ID = os.environ.get('SERIE_ID', '').strip()
