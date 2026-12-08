@@ -150,8 +150,12 @@ for b in cibles[:MAX]:
     if nm and len(nm) > 1:
         edition = re.search(r'\b(deluxe|perfect|ultimate|int[eé]grale|[eé]dition|collector|coffret|prestige)\b', nm, re.I); sid = b.get('series_id')
         if sid in series:
-            nouveau = '%s T%s' % (nm, str(b['tome']).zfill(2))
-            if not edition and nm != series[sid]: renames[sid] = nm; ancien['série'] = series[sid]; maj['série'] = nm; series[sid] = nm
+            _n = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
+            nouveau = b.get('title')
+            if _n(nm) == _n(series[sid]) or not edition and not any(k != sid and _n(v) == _n(nm) for k, v in series.items()):   # pas de renommage si une AUTRE série porte déjà ce nom (doublon)
+                nouveau = '%s T%s' % (nm, str(b['tome']).zfill(2))
+                if not edition and nm != series[sid]: renames[sid] = nm; ancien['série'] = series[sid]; maj['série'] = nm; series[sid] = nm
+            elif not edition: print('    (série « %s » NON renommée en « %s » : une autre série porte déjà ce nom)' % (series[sid], nm), flush=True)
         else:
             ot = b.get('title') or ''; mt = TT.search(ot); nouveau = nm + (ot[mt.start():] if mt else '')
         if nouveau != b.get('title'): ancien['title'] = b.get('title'); maj['title'] = nouveau
