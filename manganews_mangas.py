@@ -73,6 +73,8 @@ MOIS = {'janvier': 1, 'fevrier': 2, 'mars': 3, 'avril': 4, 'mai': 5, 'juin': 6, 
 # Exceptions : série (nom en minuscules, sans accents ni ponctuation) → adresse exacte sur Manga-News (…/manga/<ADRESSE>/vol-N), trouvée à la main.
 EXCEPTIONS = {'4life': '4LIFE', 'à tes côtés': 'A-tes-cotes-MMorino', 'A.B.C. contre Poirot': 'Agatha-Christie-ABC-contre-Hercule-Poirot', '4 Pure Loves': 'Pure-Love', '5 Centimetres par seconde': '5cm-per-Second', "Adam - l'Ultime Robot": 'Adam-Lultime-robot', 'ARMS': 'Arms-edition-grand-format-double', 'Bakemonogatari': 'Bakemonogatari', 'Bakuon Rettô': 'Bakuon-Retto', 'BB Hell': 'BBHell', 'Awaken': 'Awaken', "Au fil de l'eau": 'Au-fil-de-leau'}
 def _k(x): return re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
+try: EXCEPTIONS.update(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'exceptions_manganews.json'), encoding='utf-8')))   # exceptions ajoutées à la main (une par série)
+except FileNotFoundError: pass
 EXC = {_k(k): v for k, v in EXCEPTIONS.items()}
 FORCE_AUTEUR = {'arms', 'bakemonogatari'}   # séries dont l'auteur de la fiche est faux (traducteur…) : le contrôle d'auteur est ignoré, l'auteur de Manga-News le remplace
 BON_SLUG = {}; MORTES = set()   # mémoire entre les tomes d'une même série : adresse qui a marché / série introuvable (on ne refait pas 40 essais par tome)
@@ -116,6 +118,7 @@ def lire_fiche(serie, tome, isbn=None):
     for nm in noms[1:]: urls += [(sl, 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (sl, tome)) for sl in slugs(nm)[:3]]
     if tome == 1: urls += [(sl, 'https://www.manga-news.com/index.php/manga/%s' % sl) for nm in noms for sl in slugs(nm)[:3]]   # one-shot : page sans numéro de volume
     if serie in BON_SLUG: urls.insert(0, (BON_SLUG[serie], 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (BON_SLUG[serie], tome)))
+    if serie in BON_SLUG and tome == 1: urls.insert(1, (BON_SLUG[serie], 'https://www.manga-news.com/index.php/manga/%s' % BON_SLUG[serie]))   # one-shot
     from concurrent.futures import ThreadPoolExecutor
     def _un(u):
         r = get(u); time.sleep(0.4); return u, r
@@ -193,6 +196,7 @@ TITRE = os.environ.get('TITRE', '').strip().lower(); LIVRE_ID = os.environ.get('
 if LIVRE_ID: cibles = [b for b in livres if b['id'] == LIVRE_ID]
 elif SERIE_ID: cibles = [b for b in livres if str(b.get('series_id')) == SERIE_ID]
 elif TITRE: cibles = [b for b in livres if any(t.strip() and t.strip() in ((b.get('title') or '') + ' ' + (b.get('_nom') or series.get(b.get('series_id'), ''))).lower() for t in TITRE.split('|'))]   # plusieurs titres possibles, séparés par |
+elif os.environ.get('EXCEPTIONS_SEULES', '0') == '1': cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and _k(b.get('_nom') or series.get(b.get('series_id'), '') or b.get('title') or '') in EXC]   # tomes des séries qui ont une exception manuelle
 elif os.environ.get('RETENTER', '0') == '1': cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and ((b.get('extra') or {}).get('manganews_essai') or {}).get('resultat') == 'introuvable']   # relance des tomes déjà essayés sans résultat
 else: cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and not (b.get('extra') or {}).get('manganews_essai')]
 cibles.sort(key=lambda b: ((b.get('_nom') or series.get(b.get('series_id'), '') or b.get('title') or '').lower(), int(b.get('tome') or 0)))   # ordre : série (A→Z) puis tome 1, 2, 3…

@@ -15,6 +15,9 @@ on:
       serie_id:
         description: "Réservé au site : identifiant d'une série entière"
         default: ''
+      exceptions:
+        description: "1 = ne traiter que les séries qui ont une exception manuelle (exceptions_manganews.json)"
+        default: '0'
       retenter:
         description: "1 = retenter les tomes déjà essayés sans résultat (introuvables) ; 0 = normal"
         default: '0'
@@ -41,6 +44,7 @@ jobs:
           SERIE_ID: ${{ inputs.serie_id }}
           LIVRE_ID: ${{ inputs.livre_id }}
           TITRE: ${{ inputs.titre }}
+          EXCEPTIONS_SEULES: ${{ inputs.exceptions || '0' }}
           RETENTER: ${{ inputs.retenter || '0' }}
           DRY_RUN: ${{ inputs.essai_a_blanc || '1' }}
         run: python manganews_mangas.py
