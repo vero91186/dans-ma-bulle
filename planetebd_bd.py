@@ -132,6 +132,7 @@ TITRE = os.environ.get('TITRE', '').strip().lower(); LIVRE_ID = os.environ.get('
 if LIVRE_ID: cibles = [b for b in livres if b['id'] == LIVRE_ID]
 elif SERIE_ID: cibles = [b for b in livres if str(b.get('series_id')) == SERIE_ID]
 elif TITRE: cibles = [b for b in livres if TITRE in ((b.get('title') or '') + ' ' + (b.get('_nom') or series.get(b.get('series_id'), ''))).lower()]
+elif os.environ.get('SANS_CONTROLE_AUTEUR') == '2': cibles = [b for b in livres if not (b.get('extra') or {}).get('planetebd') and ((b.get('extra') or {}).get('planetebd_essai') or {}).get('resultat') == 'auteur différent']   # 2 = repasser seulement les tomes « auteur différent », sans contrôle d'auteur
 else: cibles = [b for b in livres if not (b.get('extra') or {}).get('planetebd') and not (b.get('extra') or {}).get('planetebd_essai')]
 cibles.sort(key=lambda b: ((b.get('_nom') or series.get(b.get('series_id'), '') or b.get('title') or '').lower(), int(b.get('tome') or 0)))   # ordre : série (A→Z) puis tome 1, 2, 3…
 print('%d tome(s) de %s ; %d pas encore passés par Planète BD ; on en traite %d.' % (len(livres), KIND, len(cibles), min(MAX, len(cibles))), flush=True)
@@ -146,7 +147,7 @@ for b in cibles[:MAX]:
     nom = b.get('_nom') or series[b['series_id']]; d = lire_fiche(nom, int(b['tome']))
     if not d: introuvable += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, planetebd_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'introuvable'})})); print('  ? %-32s T%s : fiche introuvable sur Planète BD ; essais : %s' % (nom[:32], b['tome'], ' | '.join(essais) or 'aucun'), flush=True); continue
     _isbn_ok = bool(d.get('isbn')) and re.sub(r'\D', '', b.get('isbn') or '') == d['isbn']   # même ISBN = même livre, même si l'auteur est un pseudonyme (Zidrou = Benoît Drousie)
-    if (b.get('authors') or '').strip() and not _isbn_ok and not (mots(d['auteur']) & mots(b.get('authors'))) and os.environ.get('SANS_CONTROLE_AUTEUR', '0') != '1':   # option : le contrôle d'auteur peut être levé pour un passage
+    if (b.get('authors') or '').strip() and not _isbn_ok and not (mots(d['auteur']) & mots(b.get('authors'))) and os.environ.get('SANS_CONTROLE_AUTEUR', '0') not in ('1', '2'):   # option : le contrôle d'auteur peut être levé pour un passage
         douteux += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, planetebd_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'auteur différent'})})); print('  ! %-32s T%s : AUTEUR DIFFÉRENT (Planète BD « %s » ≠ fiche « %s ») → rien écrit' % (nom[:32], b['tome'], d['auteur'], (b.get('authors') or '')[:30]), flush=True); continue
     sur += 1; maj = {}; ancien = {}
     def remplacer(champ, valeur):
