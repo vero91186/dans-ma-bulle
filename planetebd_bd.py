@@ -57,7 +57,7 @@ def lire_fiche(serie, tome):
     base = [serie, avant] + parts[:1]
     noms = [n for n in dict.fromkeys(base + [net(b) for b in base]) if n and len(n) >= 3]
     for n in list(noms):   # variantes sans article initial et sans accents (la recherche du site ignore parfois les titres avec article)
-        sa = re.sub(r"^(le|la|les|l'|l’|un|une|the)\s+", '', n, flags=re.I).strip()
+        sa = re.sub(r"^(?:(?:le|la|les|un|une|the)\s+|l(?:['’]\s*|\s+))", '', n, flags=re.I).strip()   # « L'adoption » (apostrophe collée) comme « La tour »
         for v in (sa, ascii_(sa).replace('-', ' ')):
             if len(v) >= 3 and v not in noms: noms.append(v)
     for n in list(noms):   # variantes de recherche communes : sans n° de tome collé au nom, sans parenthèses/édition, « & » → « et », sans ponctuation
@@ -67,7 +67,7 @@ def lire_fiche(serie, tome):
             x = re.sub(r'\s+', ' ', x).strip()
             if len(x) >= 3 and x not in noms: noms.append(x)
     n0 = noms[0] if noms else ''
-    if n0 and not re.match(r"^(le|la|les|l'|l’|un|une|the)\s", n0, re.I) and len(n0.split()) <= 3:   # fiche sans article (« tour sombre ») : le site indexe « La tour sombre »
+    if n0 and not re.match(r"^(?:(?:le|la|les|un|une|the)\s|l(?:['’]|\s))", n0, re.I) and len(n0.split()) <= 3:   # fiche sans article (« tour sombre ») : le site indexe « La tour sombre »
         for art in ('La ', 'Le ', 'Les '):
             if art + n0 not in noms: noms.append(art + n0)
     for nm in noms:
