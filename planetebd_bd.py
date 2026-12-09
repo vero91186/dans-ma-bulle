@@ -27,7 +27,12 @@ def lire(table, cols, filtre=''):
         if len(r) < 1000: return out
         start += 1000
 def ascii_(s): return unicodedata.normalize('NFD', str(s or '')).encode('ascii', 'ignore').decode()
-def mots(s): return set(w for w in re.sub(r'[^a-z ]', ' ', ascii_(s).lower()).split() if len(w) > 1)
+PSEUDOS = {'zidrou': 'Benoît Drousie', 'herge': 'Georges Remi', 'morris': 'Maurice De Bevere', 'peyo': 'Pierre Culliford', 'greg': 'Michel Regnier', 'achde': 'Hervé Richez', 'jul': 'Julien Berjeaut', 'trondheim': 'Laurent Chabosy', 'hermann': 'Hermann Huppen', 'yslaire': 'Bernard Hislaire', 'cosey': 'Bernard Cosandey', 'derib': 'Claude de Ribaupierre', 'tibet': 'Gilbert Gascard', 'cauvin': 'Raoul Cauvin'}   # pseudonyme → nom civil (même auteur sous deux noms)
+def mots(s):
+    t = ascii_(s).lower(); ws = set(w for w in re.sub(r'[^a-z ]', ' ', t).split() if len(w) > 1)
+    for p, civil in PSEUDOS.items():
+        if re.search(r'\b%s\b' % re.escape(p), t): ws |= set(w for w in re.sub(r'[^a-z ]', ' ', ascii_(civil).lower()).split() if len(w) > 1)
+    return ws
 def get(u):
     try:
         with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=30) as r: return r.status, r.read().decode('utf-8', 'replace')
