@@ -20,7 +20,7 @@ on:
         default: 'bd,comics'
       sans_controle_auteur:
         description: "1 = ne pas bloquer quand l'auteur diffère (l'auteur de Planète BD remplace celui de la fiche)"
-        default: '0'
+        default: '1'
       essai_a_blanc:
         description: "1 = essai à blanc (rien n'est écrit) ; 0 = écrire dans la base"
         default: '1'
@@ -44,7 +44,7 @@ jobs:
           SERIE_ID: ${{ inputs.serie_id }}
           LIVRE_ID: ${{ inputs.livre_id }}
           TITRE: ${{ inputs.titre }}
-          SANS_CONTROLE_AUTEUR: ${{ inputs.sans_controle_auteur || '0' }}
+          SANS_CONTROLE_AUTEUR: ${{ inputs.sans_controle_auteur || '1' }}
           DRY_RUN: ${{ inputs.essai_a_blanc || '1' }}
           KIND: ${{ inputs.genre || 'bd,comics' }}
         run: python planetebd_bd.py
