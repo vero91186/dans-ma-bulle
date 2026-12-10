@@ -28,6 +28,8 @@ def get(u):
 PETITS = {'a', 'an', 'the', 'of', 'in', 'on', 'at', 'to', 'for', 'and', 'or', 'but', 'with', 'from', 'by', 'beyond', 'into', 'over', 'under', 'de', 'du', 'des', 'la', 'le', 'les', 'et', 'au', 'aux', 'sur', 'sous', 'dans', 'un', 'une', 'ou', 'no', 'wa', 'ga', 'ni', 'to'}
 def slugs(nom):
     out = []
+    _sans = re.sub(r'\s+(?:et|&|and)\s+', ' ', nom)
+    if _sans != nom: out += slugs(_sans)   # variante sans « et » / « & » (Pochi et Kuro → Pochi-Kuro)
     a = ascii_(nom)
     for texte_ in (re.sub(r"[^A-Za-z0-9 ]+", ' ', a), re.sub(r"[^A-Za-z0-9 ]+", '', re.sub(r"['’]", '', a))):
         base = texte_.split(); j = '-'.join(base)

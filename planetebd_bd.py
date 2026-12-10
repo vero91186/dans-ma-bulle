@@ -40,7 +40,7 @@ def get(u):
     except Exception: return 0, ''
 import urllib.parse
 KIND = os.environ.get('KIND', 'bd,comics')   # BD et comics (les mangas relèvent de Manga-News)
-def cle(s): return re.sub(r'[^a-z0-9]+', '-', ascii_(re.sub(r"['’`´‘]", ' ', s or '')).lower()).strip('-')   # l'apostrophe devient un tiret, comme sur Planète BD (l'année → l-annee)
+def cle(s): return re.sub(r'-(?:et|and)(?=-)', '', re.sub(r'[^a-z0-9]+', '-', ascii_(re.sub(r"['’`´‘]", ' ', s or '')).lower()).strip('-'))   # « Pochi et Kuro » = « Pochi Kuro » (le « et » est retiré des deux côtés)   # l'apostrophe devient un tiret, comme sur Planète BD (l'année → l-annee)
 ART = re.compile(r'^(?:le|la|les|l|un|une|the|a|an)-')
 def texte(h): return re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]+>', ' ', h))).strip()
 def isbn13(e):
@@ -68,7 +68,7 @@ def lire_fiche(serie, tome):
     for n in list(noms):   # variantes de recherche communes : sans n° de tome collé au nom, sans parenthèses/édition, « & » → « et », sans ponctuation
         v = re.sub(r'\s*[\[(][^\])]*[\])]', '', n); v = re.sub(r'\s+(?:T|Tome|Vol\.?|Volume)\s*\d+\s*$', '', v, flags=re.I)
         v2 = re.sub(r'\s*[-–—:]?\s*(?:edition|édition)\s+\w+\s*$', '', v, flags=re.I)
-        for x in (v, v2, v.replace('&', ' et '), v.replace('&', ' '), re.sub(r'[°!?:;,]+', ' ', v), re.sub(r'\s+', ' ', re.sub(r"['’]", ' ', v))):
+        for x in (v, v2, v.replace('&', ' et '), v.replace('&', ' '), re.sub(r'\s+(?:et|and)\s+', ' ', v), re.sub(r'[°!?:;,]+', ' ', v), re.sub(r'\s+', ' ', re.sub(r"['’]", ' ', v))):
             x = re.sub(r'\s+', ' ', x).strip()
             if len(x) >= 3 and x not in noms: noms.append(x)
     n0 = noms[0] if noms else ''
