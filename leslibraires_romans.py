@@ -39,15 +39,15 @@ def get(u, delai=5.0):
     if attente > 0: time.sleep(attente)
     for essai in range(3):
         try:
-            with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=30) as r:
+            with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=15) as r:
                 _dernier[0] = time.time(); return r.status, r.geturl(), r.read().decode('utf-8', 'replace')
         except urllib.error.HTTPError as e:
             _dernier[0] = time.time()
-            if e.code in (429, 503) and essai < 2: time.sleep(30 * (essai + 1)); continue   # site surchargé : on patiente puis on réessaie
+            if e.code in (429, 503) and essai < 2: print('    (leslibraires répond %s, nouvel essai dans %d s)' % (e.code, (4, 15)[essai]), flush=True); time.sleep((4, 15)[essai]); continue   # site surchargé : courte pause puis nouvel essai
             return e.code, u, ''
         except Exception:
             _dernier[0] = time.time()
-            if essai < 2: time.sleep(10); continue
+            if essai < 2: print('    (leslibraires ne répond pas, nouvel essai)', flush=True); time.sleep(3); continue
             return 0, u, ''
 def isbn13(e):
     e = re.sub(r'[^0-9Xx]', '', e or '').upper()
