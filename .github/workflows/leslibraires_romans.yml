@@ -1,0 +1,49 @@
+name: Romans avec leslibraires
+
+on:
+  push:
+    branches: [claude/project-thread-uhp9tt]
+    paths: [leslibraires_romans.py, .github/workflows/leslibraires_romans.yml]
+  workflow_dispatch:
+    inputs:
+      max_livres:
+        description: "Nombre maximum de romans à traiter"
+        default: '10'
+      titre:
+        description: "Facultatif : ne traiter que les romans dont le titre contient ce texte"
+        default: ''
+      livre_id:
+        description: "Réservé au site : identifiant d'un livre précis"
+        default: ''
+      serie_id:
+        description: "Réservé au site : identifiant d'une série entière"
+        default: ''
+      reessayer:
+        description: "1 = repasser seulement les romans déjà cherchés sans résultat"
+        default: '0'
+      essai_a_blanc:
+        description: "1 = essai à blanc (rien n'est écrit) ; 0 = écrire dans la base"
+        default: '1'
+
+jobs:
+  leslibraires:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compléter les romans avec leslibraires.fr (remplace les infos de la fiche)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          BULLE_EMAIL: ${{ secrets.BULLE_EMAIL }}
+          BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
+          MAX_LIVRES: ${{ inputs.max_livres || '25' }}
+          SERIE_ID: ${{ inputs.serie_id }}
+          LIVRE_ID: ${{ inputs.livre_id }}
+          TITRE: ${{ inputs.titre }}
+          REESSAYER: ${{ inputs.reessayer || '0' }}
+          DRY_RUN: ${{ inputs.essai_a_blanc || '1' }}
+        run: python leslibraires_romans.py
