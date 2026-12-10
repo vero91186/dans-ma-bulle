@@ -141,9 +141,13 @@ def chercher(b, serie_nom):
         d['via'] = 'ISBN trouvé à la BnF'; return d
     return None
 
-series = {s['id']: s['name'] for s in lire('ml_series', 'id,name')}
+
 COLS_PLEINES = 'id,title,series_id,tome,authors,isbn,summary,publisher,pubdate,pages,cover,extra'
-tous = lire('ml_books', 'id,title,series_id,tome,status,ll:extra->leslibraires,le:extra->leslibraires_essai', '&kind=eq.roman')
+_LID = os.environ.get('LIVRE_ID', '').strip(); _SID = os.environ.get('SERIE_ID', '').strip()
+_flt = '&kind=eq.roman' + ('&id=eq.' + urllib.parse.quote(_LID) if _LID else '&series_id=eq.' + urllib.parse.quote(_SID) if _SID else '')   # un livre ou une série : on ne lit que lui (bien plus rapide)
+tous = lire('ml_books', 'id,title,series_id,tome,status,ll:extra->leslibraires,le:extra->leslibraires_essai', _flt)
+_sids = sorted({str(b['series_id']) for b in tous if b.get('series_id')})
+series = {s['id']: s['name'] for s in lire('ml_series', 'id,name', '&id=in.(%s)' % ','.join('"%s"' % urllib.parse.quote(x) for x in _sids))} if _sids and (_LID or _SID) else ({} if (_LID or _SID) else {s['id']: s['name'] for s in lire('ml_series', 'id,name')})
 for _b in tous: _b['extra'] = {k: v for k, v in (('leslibraires', _b.pop('ll', None)), ('leslibraires_essai', _b.pop('le', None))) if v}
 livres = [b for b in tous if b.get('status') != 'wish' and (b.get('title') or '').strip()]
 TITRE = os.environ.get('TITRE', '').strip().lower(); LIVRE_ID = os.environ.get('LIVRE_ID', '').strip(); SERIE_ID = os.environ.get('SERIE_ID', '').strip()

@@ -6,7 +6,7 @@
   const API = 'https://api.github.com/repos/' + DEP + '/actions/';
   const hd = tok => ({ Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' });
   const actualiser = async (fid, un) => {   // rapatrie les fiches écrites par GitHub, ferme la fiche ouverte et réaffiche la liste
-    try { await new Promise(r => setTimeout(r, 4000)); if (window.cloudPull) await window.cloudPull(); } catch (_) {}
+    try { await new Promise(r => setTimeout(r, 1000)); if (window.cloudPull) await window.cloudPull(); } catch (_) {}
     try { const f = document.getElementById('fiche'); if (f) { f.remove(); document.body.classList.remove('fiche-on'); } if (typeof render === 'function') render(); } catch (_) {}   // la fiche se ferme à la fin de la recherche
   };
   const prevenir = (ok, un, maj) => {
@@ -21,7 +21,7 @@
       this.stop(); const el = this.el = document.createElement('div');
       el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:99999;width:min(92vw,420px);background:#111827;color:#fff;border-radius:12px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.35);font:14px system-ui,sans-serif';
       el.innerHTML = '<div id="ll-b-txt" style="margin-bottom:6px"></div><div style="height:8px;background:#374151;border-radius:6px;overflow:hidden"><div id="ll-b-bar" style="height:100%;width:0;background:#3b82f6;transition:width .8s"></div></div>';
-      document.body.appendChild(el); const tot = 30 + 10 * Math.max(1, nb || 1);
+      document.body.appendChild(el); const tot = 35 + 10 * Math.max(1, nb || 1);
       const maj = () => { const s = (Date.now() - depuis) / 1000, p = Math.min(95, 100 * s / tot), q = el.querySelector('#ll-b-bar'), x = el.querySelector('#ll-b-txt'); if (!q) return;
         q.style.width = p + '%'; x.textContent = '🔎 leslibraires en cours… ' + Math.floor(s / 60) + ' min ' + String(Math.floor(s % 60)).padStart(2, '0') + ' s' + (nb > 1 ? ' · ' + nb + ' romans' : ''); };
       maj(); this.t = setInterval(maj, 1000);
@@ -32,8 +32,8 @@
     try { localStorage.setItem('ml_ll_suivi', JSON.stringify({ depuis, un, fid, nb })); } catch (_) {}
     barre.go(depuis, nb);
     let id = 0;
-    for (let n = 0; n < 480; n++) {   // jusqu'à ~2 h, une vérification toutes les 15 s
-      await new Promise(r => setTimeout(r, n ? 15000 : 8000));
+    for (let n = 0; n < 520; n++) {   // jusqu’à ~2 h : toutes les 4 s les 2-3 premières minutes, puis toutes les 15 s
+      await new Promise(r => setTimeout(r, n < 40 ? 4000 : 15000));
       try {
         if (!id) {
           const j = await (await fetch(API + 'workflows/leslibraires_romans.yml/runs?event=workflow_dispatch&per_page=5', { headers: hd(tok) })).json();
@@ -69,7 +69,7 @@
     try {
       const r = await fetch('https://api.github.com/repos/' + DEP + '/actions/workflows/leslibraires_romans.yml/dispatches', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main', inputs }) });
       if (r.status === 204) { try { Notification && Notification.permission === 'default' && Notification.requestPermission(); } catch (_) {} suivre(tok, Date.now(), rep === '1', id, rep === '1' ? 1 : rep === 's' ? nbS : +rep); }
-      if (r.status === 204) toast('leslibraires lancé : ' + (rep === '1' ? 'recharge la fiche dans 1 à 2 minutes' : 'compte environ 10 secondes par roman, puis recharge le site'), 7000);
+      if (r.status === 204) toast('leslibraires lancé : ' + (rep === '1' ? 'environ 40 secondes (démarrage de GitHub compris)' : 'compte environ 10 secondes par roman, puis recharge le site'), 7000);
       else if (r.status === 401 || r.status === 403 || r.status === 404) { try { localStorage.removeItem(K); } catch (_) {} toast('Jeton refusé (' + r.status + ') : clique à nouveau pour en saisir un autre', 7000); }
       else toast('GitHub a répondu ' + r.status, 6000);
     } catch (_) { toast('Impossible de joindre GitHub', 6000); }
