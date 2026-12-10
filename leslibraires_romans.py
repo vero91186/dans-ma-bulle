@@ -119,7 +119,12 @@ def chercher(b, serie_nom):
     e = isbn13(b.get('isbn'))
     if e:
         d = fiche_ll(e)
-        if d: d['via'] = 'ISBN de la fiche'; return d
+        if d:   # même ISBN : on vérifie quand même que le titre OU l'auteur correspond (sinon ISBN faux dans la fiche)
+            fa = '' if re.search(r'inconnu|unknown', b.get('authors') or '', re.I) else (b.get('authors') or '')
+            tf = TT.sub('', b.get('title') or '') or (b.get('title') or '')
+            if meme_titre(tf, d['nom'] + ' ' + d['sous_titre'] + ' ' + d['serie']) or meme_titre(d['nom'], tf) or (fa and meme_auteur(d['auteur'], fa)) or (serie_nom and meme_titre(serie_nom, d['nom'] + ' ' + d['serie'])):
+                d['via'] = 'ISBN de la fiche'; return d
+            essais.append('ISBN %s : « %s » de %s, ni le titre ni l’auteur ne correspondent' % (e, d['nom'][:40], d['auteur'][:30] or '?'))
     titre = TT.sub('', b.get('title') or '').strip() or (b.get('title') or '')
     if serie_nom and b.get('tome') and mots(titre) <= mots(serie_nom): titre = serie_nom   # « Silo T02 » → cherché comme « Silo »
     auteur = '' if re.search(r'inconnu|unknown', b.get('authors') or '', re.I) else (b.get('authors') or '')
@@ -165,13 +170,18 @@ for n, b in enumerate(lot, 1):
     sur += 1; maj = {}; ancien = {}
     def remplacer(champ, valeur):
         if valeur not in (None, '', 0) and valeur != b.get(champ): ancien[champ] = b.get(champ); maj[champ] = valeur   # leslibraires remplace la valeur de la fiche, mais ne vide jamais un champ
-    remplacer('summary', d['resume']); remplacer('publisher', d['editeur']); remplacer('pubdate', d['date']); remplacer('isbn', d['isbn']); remplacer('pages', d['pages'])
+    ed = d['editeur']
+    if ed and ed == ed.upper() and len(ed) > 3:   # éditeur en MAJUSCULES (parfois tronqué) sur leslibraires : on garde celui de la fiche s'il existe
+        ed = '' if (b.get('publisher') or '').strip() else ed.title()
+    remplacer('summary', d['resume']); remplacer('publisher', ed); remplacer('pubdate', d['date']); remplacer('isbn', d['isbn']); remplacer('pages', d['pages'])
     if '/storage/v' not in (b.get('cover') or ''): remplacer('cover', d['cover'])   # une couverture que tu as toi-même enregistrée est gardée
     fa = b.get('authors') or ''
     if d['auteurs'] and not (mots(fa) and any(mots(fa) <= mots(x) or mots(x) <= mots(fa) for x in d['auteurs'])): remplacer('authors', d['auteurs'][0])   # l'auteur de leslibraires remplace celui de la fiche (gardé s'il y figure déjà)
-    if not b.get('series_id'):   # roman sans série : le titre de leslibraires remplace celui de la fiche (majuscule au début)
-        t = re.sub(r'^\d+\s*,\s*', '', d['nom']).strip()
-        if t and len(t) > 1: remplacer('title', t[0].upper() + t[1:])
+    if not b.get('series_id'):   # roman sans série : le titre de leslibraires remplace celui de la fiche (majuscule au début), seulement si c'est bien le même titre (accents, majuscules, sous-titre)
+        t = d['nom'].strip()
+        if d['serie_tome']: t = re.sub(r'^%d\s*,\s*' % d['serie_tome'], '', t).strip()
+        tf = TT.sub('', b.get('title') or '') or (b.get('title') or '')
+        if t and len(t) > 1 and 'occasion' not in t.lower() and not re.search(r',\s*tome\s*\d', t, re.I) and meme_titre(tf, t) and meme_titre(t, tf): remplacer('title', t[0].upper() + t[1:])
     ex = dict(b.get('extra') or {}); ex.pop('leslibraires_essai', None)
     if d['rayon']: ex['subgenre'] = d['rayon']
     ex['leslibraires'] = {'url': d['url'], 'date': aujourdhui, 'rayons': d['rayons'], 'via': d['via']}
