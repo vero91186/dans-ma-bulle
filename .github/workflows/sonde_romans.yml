@@ -1,0 +1,11 @@
+name: Sonde romans (temporaire)
+on:
+  push:
+    branches: [claude/project-thread-uhp9tt]
+    paths: [sonde_romans.py, .github/workflows/sonde_romans.yml]
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python sonde_romans.py
