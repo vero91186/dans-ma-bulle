@@ -199,7 +199,7 @@ print('%d manga(s) sans série ajoutés à la recherche.' % len(sans), flush=Tru
 TITRE = os.environ.get('TITRE', '').strip().lower(); LIVRE_ID = os.environ.get('LIVRE_ID', '').strip(); SERIE_ID = os.environ.get('SERIE_ID', '').strip()
 if LIVRE_ID: cibles = [b for b in livres if b['id'] == LIVRE_ID]
 elif SERIE_ID: cibles = [b for b in livres if str(b.get('series_id')) == SERIE_ID]
-elif TITRE: cibles = [b for b in livres if any(t.strip() and t.strip() in ((b.get('title') or '') + ' ' + (b.get('_nom') or series.get(b.get('series_id'), ''))).lower() for t in TITRE.split('|'))]   # plusieurs titres possibles, séparés par |
+elif TITRE: cibles = [b for b in livres if not (os.environ.get('SANS_TRAITES', '0') == '1' and (b.get('extra') or {}).get('manganews')) and any(t.strip() and t.strip() in ((b.get('title') or '') + ' ' + (b.get('_nom') or series.get(b.get('series_id'), ''))).lower() for t in TITRE.split('|'))]   # plusieurs titres possibles, séparés par |
 elif os.environ.get('EXCEPTIONS_SEULES', '0') == '1': cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and _k(b.get('_nom') or series.get(b.get('series_id'), '') or b.get('title') or '') in EXC]   # tomes des séries qui ont une exception manuelle
 elif os.environ.get('RETENTER', '0') == '1': cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and ((b.get('extra') or {}).get('manganews_essai') or {}).get('resultat') == 'introuvable']   # relance des tomes déjà essayés sans résultat
 else: cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and not (b.get('extra') or {}).get('manganews_essai')]
@@ -222,7 +222,7 @@ for b in cibles[:MAX]:
     if not DRY and len(plan) >= 50: ecrire(plan); plan = []
     nom = b.get('_nom') or series[b['series_id']]; d = lire_fiche(nom, int(b['tome']), b.get('isbn'))
     if not d: introuvable += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, manganews_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'introuvable'})})); print('  ? %-32s T%s : fiche introuvable sur Manga-News ; essais : %s' % (nom[:32], b['tome'], ' | '.join(essais) or 'aucun'), flush=True); continue
-    if not (mots(d['auteur']) & mots(b.get('authors'))) and not (_k(nom) in EXC and not mots(b.get('authors'))) and _k(nom) not in FORCE_AUTEUR and os.environ.get('EXCEPTIONS_SEULES', '0') != '1':   # en mode « exceptions seules », le lien donné à la main vaut validation : pas de contrôle d'auteur   # exception manuelle + fiche sans auteur : on fait confiance à l'adresse donnée
+    if (b.get('authors') or '').strip() and not (mots(d['auteur']) & mots(b.get('authors'))) and not (_k(nom) in EXC and not mots(b.get('authors'))) and _k(nom) not in FORCE_AUTEUR and os.environ.get('EXCEPTIONS_SEULES', '0') != '1':   # en mode « exceptions seules », le lien donné à la main vaut validation : pas de contrôle d'auteur   # exception manuelle + fiche sans auteur : on fait confiance à l'adresse donnée
         douteux += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, manganews_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'auteur différent'})})); print('  ! %-32s T%s : AUTEUR DIFFÉRENT (Manga-News « %s » ≠ fiche « %s ») → rien écrit' % (nom[:32], b['tome'], d['auteur'], (b.get('authors') or '')[:30]), flush=True); continue
     sur += 1; maj = {}; ancien = {}
     def remplacer(champ, valeur):

@@ -15,6 +15,9 @@ on:
       serie_id:
         description: "Réservé au site : identifiant d'une série entière"
         default: ''
+      sans_traites:
+        description: "1 = avec « titre », ignorer les tomes déjà complétés par Manga-News"
+        default: '0'
       exceptions:
         description: "1 = ne traiter que les séries qui ont une exception manuelle (exceptions_manganews.json)"
         default: '0'
@@ -42,6 +45,7 @@ jobs:
           BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
           MAX_TOMES: ${{ inputs.max_tomes || '10' }}
           SERIE_ID: ${{ inputs.serie_id }}
+          SANS_TRAITES: ${{ inputs.sans_traites || '0' }}
           LIVRE_ID: ${{ inputs.livre_id }}
           TITRE: ${{ inputs.titre }}
           EXCEPTIONS_SEULES: ${{ inputs.exceptions || '0' }}
