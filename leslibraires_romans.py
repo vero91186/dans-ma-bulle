@@ -75,7 +75,7 @@ def fiche_ll(ean):
     rayons = fil[2:-1] if len(fil) >= 4 and fil[1] == 'Livres' else []
     d['rayon'] = (rayons[1] if len(rayons) > 1 and rayons[0].startswith('Littérature') else rayons[0]) if rayons else ''   # « Policier & Thriller », « Science-fiction, Fantastique & Fantasy »… (pour la littérature générale, le niveau suivant)
     d['rayons'] = rayons
-    au = re.search(r'(?s)product-details__author">(.*?)</h2>', h)
+    au = re.search(r'(?s)product-details__author"[^>]*>(.*?)</h2>', h)
     d['auteurs'] = [texte(a) for a in re.findall(r'(?s)<a[^>]*>(.*?)</a>', au.group(1))] if au else []   # « De … » (les traducteurs sont à part)
     if au and not d['auteurs'] and texte(au.group(1)): d['auteurs'] = [x.strip() for x in re.split(r'\s*(?:,|;| et )\s*', re.sub(r'^De\s+', '', texte(au.group(1)))) if x.strip()]   # auteur écrit sans lien
     if not d['auteurs']:   # autre mise en page : liens « author » de la page, sans les traducteurs/illustrateurs
