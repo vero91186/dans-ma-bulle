@@ -76,7 +76,7 @@ def _k(x): return re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
 try: EXCEPTIONS.update(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'exceptions_manganews.json'), encoding='utf-8')))   # exceptions ajoutées à la main (une par série)
 except FileNotFoundError: pass
 EXC = {_k(k): v for k, v in EXCEPTIONS.items()}
-FORCE_AUTEUR = {'arms', 'bakemonogatari'}   # séries dont l'auteur de la fiche est faux (traducteur…) : le contrôle d'auteur est ignoré, l'auteur de Manga-News le remplace
+FORCE_AUTEUR = {'arms', 'bakemonogatari', 'partners20'}   # séries dont l'auteur de la fiche est faux (traducteur…) : le contrôle d'auteur est ignoré, l'auteur de Manga-News le remplace
 BON_SLUG = {}; MORTES = set()   # mémoire entre les tomes d'une même série : adresse qui a marché / série introuvable (on ne refait pas 40 essais par tome)
 def urls_recherche(serie, tome, isbn=None):
     """Recherche Manga-News (au lieu de deviner l'adresse) : par ISBN d'abord, puis par nom. On ne garde que les séries dont l'adresse contient tous les mots du nom."""
