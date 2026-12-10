@@ -31,7 +31,7 @@ def lire(table, cols, filtre=''):
 def ascii_(s): return unicodedata.normalize('NFD', str(s or '')).encode('ascii', 'ignore').decode()
 VIDES = {'le', 'la', 'les', 'un', 'une', 'des', 'du', 'de', 'et', 'the', 'of', 'and', 'tome', 'vol', 'volume', 'roman', 'en', 'au', 'aux', 'a'}
 def mots(s): return set(w for w in re.sub(r'[^a-z0-9 ]', ' ', ascii_(s).lower()).split() if len(w) > 1 and w not in VIDES)
-def texte(h): return re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]+>', ' ', h or ''))).strip()
+def texte(h): return re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]+>', ' ', h or ''))).replace('´', "'").strip()   # « qu´elle » → « qu'elle »
 _dernier = [0.0]
 def get(u, delai=5.0):
     """delai : pause minimale entre deux pages du même site (leslibraires demande 5 s)."""
@@ -75,8 +75,13 @@ def fiche_ll(ean):
     rayons = fil[2:-1] if len(fil) >= 4 and fil[1] == 'Livres' else []
     d['rayon'] = (rayons[1] if len(rayons) > 1 and rayons[0].startswith('Littérature') else rayons[0]) if rayons else ''   # « Policier & Thriller », « Science-fiction, Fantastique & Fantasy »… (pour la littérature générale, le niveau suivant)
     d['rayons'] = rayons
-    au = re.search(r'(?s)product-details__author">(.*?)</h2>', h)
+    au = re.search(r'(?s)product-details__author"[^>]*>(.*?)</h2>', h)
     d['auteurs'] = [texte(a) for a in re.findall(r'(?s)<a[^>]*>(.*?)</a>', au.group(1))] if au else []   # « De … » (les traducteurs sont à part)
+    if au and not d['auteurs'] and texte(au.group(1)): d['auteurs'] = [x.strip() for x in re.split(r'\s*(?:,|;| et )\s*', re.sub(r'^De\s+', '', texte(au.group(1)))) if x.strip()]   # auteur écrit sans lien
+    if not d['auteurs']:   # autre mise en page : liens « author » de la page, sans les traducteurs/illustrateurs
+        h2 = re.split(r'(?i)Traduit par|Illustr', h, maxsplit=1)[0]
+        d['auteurs'] = list(dict.fromkeys(texte(a) for a in re.findall(r'(?s)<a[^>]*itemprop="author"[^>]*>(.*?)</a>', h2) if texte(a)))
+    if not d['auteurs'] and os.environ.get('DEBUG'): print('    [debug auteur]', re.sub(r'\s+', ' ', (re.search(r'(?s)<h1.{0,1500}', h) or [''])[0])[:1500], flush=True)
     d['auteur'] = ', '.join(d['auteurs'])
     m = re.search(r'(?s)itemprop="publisher"[^>]*>(.*?)</', h); d['editeur'] = texte(m.group(1)) if m else ''
     m = re.search(r'itemprop="datePublished"[^>]*datetime="([\d-]+)"', h); d['date'] = m.group(1) if m else ''
@@ -134,7 +139,9 @@ def chercher(b, serie_nom):
         if i == e: continue
         d = fiche_ll(i)
         if not d: continue
-        if not meme_auteur(d['auteur'], auteur): essais.append('%s : auteur « %s » ≠ fiche' % (i, d['auteur'][:30])); continue
+        sans_auteur = not d['auteur'].strip()   # fiche leslibraires sans auteur : on n'accepte que si le titre correspond exactement (dans les deux sens)
+        if sans_auteur and not (meme_titre(titre, d['nom'] + ' ' + d['sous_titre']) and meme_titre(d['nom'], titre)): essais.append('%s : sans auteur et titre « %s » différent' % (i, d['nom'][:40])); continue
+        if not sans_auteur and not meme_auteur(d['auteur'], auteur): essais.append('%s : auteur « %s » ≠ fiche' % (i, d['auteur'][:30])); continue
         if not (meme_titre(titre, d['nom'] + ' ' + d['sous_titre'] + ' ' + d['serie'])): essais.append('%s : titre « %s » ≠ fiche' % (i, d['nom'][:40])); continue
         if b.get('tome') and d['serie_tome'] and d['serie_tome'] != int(b['tome']): essais.append('%s : tome %s ≠ %s' % (i, d['serie_tome'], b['tome'])); continue
         if d['rayons'][:1] == ['BD, Comics & Manga']: essais.append('%s : BD, pas un roman' % i); continue
