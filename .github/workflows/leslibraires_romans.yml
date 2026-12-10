@@ -1,9 +1,6 @@
 name: Romans avec leslibraires
 
 on:
-  push:
-    branches: [claude/project-thread-uhp9tt]
-    paths: [leslibraires_romans.py, .github/workflows/leslibraires_romans.yml]
   workflow_dispatch:
     inputs:
       max_livres:
@@ -40,7 +37,7 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           BULLE_EMAIL: ${{ secrets.BULLE_EMAIL }}
           BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
-          MAX_LIVRES: ${{ inputs.max_livres || '40' }}
+          MAX_LIVRES: ${{ inputs.max_livres || '10' }}
           SERIE_ID: ${{ inputs.serie_id }}
           LIVRE_ID: ${{ inputs.livre_id }}
           TITRE: ${{ inputs.titre }}

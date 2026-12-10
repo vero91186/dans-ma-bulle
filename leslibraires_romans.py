@@ -82,7 +82,7 @@ def fiche_ll(ean):
     m = re.search(r'itemprop="datePublished"[^>]*datetime="([\d-]+)"', h); d['date'] = m.group(1) if m else ''
     m = re.search(r'itemprop="numberOfPages"[^>]*>\s*(\d+)', h); d['pages'] = int(m.group(1)) if m else 0
     m = re.search(r'<img[^>]*itemprop="image"[^>]*src="([^"]+)"', h); d['cover'] = ('https:' + m.group(1) if m.group(1).startswith('//') else m.group(1)) if m else ''
-    if 'placeholder' in d['cover'] or 'no-cover' in d['cover']: d['cover'] = ''
+    if 'placeholder' in d['cover'] or 'no-cover' in d['cover'] or 'static.leslibraires.fr' in d['cover']: d['cover'] = ''   # image « pas de couverture » du site
     m = re.search(r'(?s)<p itemprop="description">(.*?)</p>\s*</div>', h) or re.search(r'(?s)itemprop="description">(.*?)</div>', h)
     d['resume'] = texte(re.sub(r'(?i)<br\s*/?>', '\n', m.group(1)))[:4000] if m else ''
     m = re.search(r'(?s)Série</th>\s*<td>\s*<a[^>]*>(.*?)</a>\s*\((\d+)\)', h); d['serie'], d['serie_tome'] = (texte(m.group(1)), int(m.group(2))) if m else ('', 0)
@@ -123,6 +123,7 @@ def chercher(b, serie_nom):
             fa = '' if re.search(r'inconnu|unknown', b.get('authors') or '', re.I) else (b.get('authors') or '')
             tf = TT.sub('', b.get('title') or '') or (b.get('title') or '')
             if meme_titre(tf, d['nom'] + ' ' + d['sous_titre'] + ' ' + d['serie']) or meme_titre(d['nom'], tf) or (fa and meme_auteur(d['auteur'], fa)) or (serie_nom and meme_titre(serie_nom, d['nom'] + ' ' + d['serie'])):
+                if d['rayons'][:1] == ['BD, Comics & Manga']: essais.append('ISBN %s : c’est une BD sur leslibraires (adaptation ?), rien écrit' % e); return None
                 d['via'] = 'ISBN de la fiche'; return d
             essais.append('ISBN %s : « %s » de %s, ni le titre ni l’auteur ne correspondent' % (e, d['nom'][:40], d['auteur'][:30] or '?'))
     titre = TT.sub('', b.get('title') or '').strip() or (b.get('title') or '')
@@ -136,6 +137,7 @@ def chercher(b, serie_nom):
         if not meme_auteur(d['auteur'], auteur): essais.append('%s : auteur « %s » ≠ fiche' % (i, d['auteur'][:30])); continue
         if not (meme_titre(titre, d['nom'] + ' ' + d['sous_titre'] + ' ' + d['serie'])): essais.append('%s : titre « %s » ≠ fiche' % (i, d['nom'][:40])); continue
         if b.get('tome') and d['serie_tome'] and d['serie_tome'] != int(b['tome']): essais.append('%s : tome %s ≠ %s' % (i, d['serie_tome'], b['tome'])); continue
+        if d['rayons'][:1] == ['BD, Comics & Manga']: essais.append('%s : BD, pas un roman' % i); continue
         d['via'] = 'ISBN trouvé à la BnF'; return d
     return None
 
@@ -178,7 +180,7 @@ for n, b in enumerate(lot, 1):
     fa = b.get('authors') or ''
     if d['auteurs'] and not (mots(fa) and any(mots(fa) <= mots(x) or mots(x) <= mots(fa) for x in d['auteurs'])): remplacer('authors', d['auteurs'][0])   # l'auteur de leslibraires remplace celui de la fiche (gardé s'il y figure déjà)
     if not b.get('series_id'):   # roman sans série : le titre de leslibraires remplace celui de la fiche (majuscule au début), seulement si c'est bien le même titre (accents, majuscules, sous-titre)
-        t = d['nom'].strip()
+        t = re.sub(r'\s*\([^)]*\)\s*$', '', d['nom']).strip(); t = re.sub(r'\s*[,:]\s*roman\s*$', '', t, flags=re.I).strip()   # sans « (Dark Romance) », « , roman »
         if d['serie_tome']: t = re.sub(r'^%d\s*,\s*' % d['serie_tome'], '', t).strip()
         tf = TT.sub('', b.get('title') or '') or (b.get('title') or '')
         if t and len(t) > 1 and 'occasion' not in t.lower() and not re.search(r',\s*tome\s*\d', t, re.I) and meme_titre(tf, t) and meme_titre(t, tf): remplacer('title', t[0].upper() + t[1:])
