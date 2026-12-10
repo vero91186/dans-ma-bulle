@@ -31,7 +31,7 @@ def lire(table, cols, filtre=''):
 def ascii_(s): return unicodedata.normalize('NFD', str(s or '')).encode('ascii', 'ignore').decode()
 VIDES = {'le', 'la', 'les', 'un', 'une', 'des', 'du', 'de', 'et', 'the', 'of', 'and', 'tome', 'vol', 'volume', 'roman', 'en', 'au', 'aux', 'a'}
 def mots(s): return set(w for w in re.sub(r'[^a-z0-9 ]', ' ', ascii_(s).lower()).split() if len(w) > 1 and w not in VIDES)
-def texte(h): return re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]+>', ' ', h or ''))).strip()
+def texte(h): return re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]+>', ' ', h or ''))).replace('´', "'").strip()   # « qu´elle » → « qu'elle »
 _dernier = [0.0]
 def get(u, delai=5.0):
     """delai : pause minimale entre deux pages du même site (leslibraires demande 5 s)."""
@@ -77,6 +77,7 @@ def fiche_ll(ean):
     d['rayons'] = rayons
     au = re.search(r'(?s)product-details__author">(.*?)</h2>', h)
     d['auteurs'] = [texte(a) for a in re.findall(r'(?s)<a[^>]*>(.*?)</a>', au.group(1))] if au else []   # « De … » (les traducteurs sont à part)
+    if au and not d['auteurs'] and texte(au.group(1)): d['auteurs'] = [x.strip() for x in re.split(r'\s*(?:,|;| et )\s*', re.sub(r'^De\s+', '', texte(au.group(1)))) if x.strip()]   # auteur écrit sans lien
     if not d['auteurs']:   # autre mise en page : liens « author » de la page, sans les traducteurs/illustrateurs
         h2 = re.split(r'(?i)Traduit par|Illustr', h, maxsplit=1)[0]
         d['auteurs'] = list(dict.fromkeys(texte(a) for a in re.findall(r'(?s)<a[^>]*itemprop="author"[^>]*>(.*?)</a>', h2) if texte(a)))
