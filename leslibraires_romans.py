@@ -32,7 +32,7 @@ def ascii_(s): return unicodedata.normalize('NFD', str(s or '')).encode('ascii',
 VIDES = {'le', 'la', 'les', 'un', 'une', 'des', 'du', 'de', 'et', 'the', 'of', 'and', 'tome', 'vol', 'volume', 'roman', 'en', 'au', 'aux', 'a'}
 def mots(s): return set(w for w in re.sub(r'[^a-z0-9 ]', ' ', ascii_(s).lower()).split() if len(w) > 1 and w not in VIDES)
 def texte(h): return re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]+>', ' ', h or ''))).replace('´', "'").strip()   # « qu´elle » → « qu'elle »
-_dernier = [0.0]
+_dernier = [0.0]; panne = [False]
 def get(u, delai=5.0):
     """delai : pause minimale entre deux pages du même site (leslibraires demande 5 s)."""
     attente = _dernier[0] + delai - time.time()
@@ -57,6 +57,7 @@ def isbn13(e):
 def fiche_ll(ean):
     """Lit la fiche leslibraires.fr d'un ISBN. None si le livre n'y est pas."""
     c, fin, h = get('https://www.leslibraires.fr/livre/%s/' % ean)
+    if c in (0, 429, 503): panne[0] = True   # leslibraires ne répond pas (pas un vrai « introuvable »)
     if c != 200 or '/livre/' not in fin or 'product-details' not in h: essais.append('leslibraires %s → %s' % (ean, c or 'erreur')); return None
     d = {'url': fin.split('?')[0], 'isbn': ''}
     m = re.search(r'itemprop="gtin13"[^>]*>\s*(\d{13})', h) or re.search(r'itemprop="gtin13" content="(\d{13})"', h); d['isbn'] = m.group(1) if m else ean
@@ -120,7 +121,7 @@ def meme_titre(a, b):
 def meme_auteur(a, b): return bool(mots(a) & mots(b))
 def chercher(b, serie_nom):
     """Fiche leslibraires du roman : d'abord par son ISBN, sinon par un ISBN trouvé à la BnF (titre + auteur vérifiés)."""
-    global essais; essais = []
+    global essais; essais = []; panne[0] = False
     e = isbn13(b.get('isbn'))
     if e:
         d = fiche_ll(e)
@@ -170,13 +171,18 @@ for i in range(0, len(lot), 50):   # fiches complètes des seuls romans traités
     ids = ','.join('"%s"' % x['id'] for x in lot[i:i + 50])
     pleins = {r['id']: r for r in call('GET', '/rest/v1/ml_books?select=%s&id=in.(%s)' % (COLS_PLEINES, ids), token=tok)}
     for x in lot[i:i + 50]: x.update(pleins.get(x['id'], {}))
-sur = introuvable = 0; plan = []; aujourdhui = time.strftime('%Y-%m-%d')
+sur = introuvable = pannes = 0; plan = []; aujourdhui = time.strftime('%Y-%m-%d')
 def ecrire(bid, maj):
     if DRY: return
     call('PATCH', '/rest/v1/ml_books?id=eq.%s' % bid, maj, token=tok, extra={'Prefer': 'return=minimal'})
 for n, b in enumerate(lot, 1):
     snom = series.get(b.get('series_id'), '')
     d = chercher(b, snom)
+    if not d and panne[0]:   # leslibraires ne répond pas : on n'écrit rien (le roman sera repris au prochain lot)
+        pannes += 1; print('  … %-40s : leslibraires ne répond pas, rien écrit' % (b.get('title') or '')[:40], flush=True)
+        if pannes >= 3: print('leslibraires ne répond plus (3 romans de suite) : arrêt du lot, à relancer plus tard.', flush=True); break
+        continue
+    pannes = 0
     if not d:
         introuvable += 1; ex = dict(b.get('extra') or {}); ex['leslibraires_essai'] = {'date': aujourdhui, 'resultat': 'introuvable'}
         ecrire(b['id'], {'extra': ex}); print('  ? %-40s : introuvable ; %s' % ((b.get('title') or '')[:40], ' | '.join(essais) or '-'), flush=True); continue
