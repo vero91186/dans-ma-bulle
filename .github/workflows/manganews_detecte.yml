@@ -5,6 +5,9 @@ on:
       max_series:
         description: "Nombre de séries à contrôler"
         default: '150'
+      introuvables:
+        description: "1 = seulement les séries introuvables sur Planète BD"
+        default: '1'
       debut:
         description: "Rang de départ (pour enchaîner les lots)"
         default: '0'
@@ -25,3 +28,4 @@ jobs:
           BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
           MAX_TOMES: ${{ inputs.max_series || '150' }}
           DEBUT: ${{ inputs.debut || '0' }}
+          SEULEMENT_INTROUVABLES: ${{ inputs.introuvables || '1' }}

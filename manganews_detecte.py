@@ -113,11 +113,13 @@ def lire_fiche(serie, tome):
         return d
     return None
 series = {s['id']: s['name'] for s in lire('ml_series', 'id,name')}
-tous = lire('ml_books', 'id,title,series_id,tome,authors,publisher', '&kind=in.(bd,comics)')
+tous = lire('ml_books', 'id,title,series_id,tome,authors,publisher,pe:extra->planetebd_essai,pb:extra->planetebd', '&kind=in.(bd,comics)')
+SEUL_INTROUVABLES = os.environ.get('SEULEMENT_INTROUVABLES', '0') == '1'   # 1 = ne contrôler que les séries dont un tome est « introuvable » sur Planète BD
 par = {}
 for b in tous:
     sid = b.get('series_id')
     if sid in series and b.get('tome'): par.setdefault(sid, []).append(b)
+if SEUL_INTROUVABLES: par = {k: v for k, v in par.items() if any(((x.get('pe') or {}).get('resultat') == 'introuvable') and not x.get('pb') for x in v)}
 cibles = sorted(par.items(), key=lambda kv: series[kv[0]].lower())
 DEB = int(os.environ.get('DEBUT', '0') or 0)
 print('%d série(s) BD/comics à contrôler ; on commence au rang %d, jusqu à %d séries.' % (len(cibles), DEB, MAX), flush=True)
