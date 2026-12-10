@@ -77,6 +77,10 @@ def fiche_ll(ean):
     d['rayons'] = rayons
     au = re.search(r'(?s)product-details__author">(.*?)</h2>', h)
     d['auteurs'] = [texte(a) for a in re.findall(r'(?s)<a[^>]*>(.*?)</a>', au.group(1))] if au else []   # « De … » (les traducteurs sont à part)
+    if not d['auteurs']:   # autre mise en page : liens « author » de la page, sans les traducteurs/illustrateurs
+        h2 = re.split(r'(?i)Traduit par|Illustr', h, maxsplit=1)[0]
+        d['auteurs'] = list(dict.fromkeys(texte(a) for a in re.findall(r'(?s)<a[^>]*itemprop="author"[^>]*>(.*?)</a>', h2) if texte(a)))
+    if not d['auteurs'] and os.environ.get('DEBUG'): print('    [debug auteur]', re.sub(r'\s+', ' ', (re.search(r'(?s)<h1.{0,1500}', h) or [''])[0])[:1500], flush=True)
     d['auteur'] = ', '.join(d['auteurs'])
     m = re.search(r'(?s)itemprop="publisher"[^>]*>(.*?)</', h); d['editeur'] = texte(m.group(1)) if m else ''
     m = re.search(r'itemprop="datePublished"[^>]*datetime="([\d-]+)"', h); d['date'] = m.group(1) if m else ''
@@ -134,7 +138,9 @@ def chercher(b, serie_nom):
         if i == e: continue
         d = fiche_ll(i)
         if not d: continue
-        if not meme_auteur(d['auteur'], auteur): essais.append('%s : auteur « %s » ≠ fiche' % (i, d['auteur'][:30])); continue
+        sans_auteur = not d['auteur'].strip()   # fiche leslibraires sans auteur : on n'accepte que si le titre correspond exactement (dans les deux sens)
+        if sans_auteur and not (meme_titre(titre, d['nom'] + ' ' + d['sous_titre']) and meme_titre(d['nom'], titre)): essais.append('%s : sans auteur et titre « %s » différent' % (i, d['nom'][:40])); continue
+        if not sans_auteur and not meme_auteur(d['auteur'], auteur): essais.append('%s : auteur « %s » ≠ fiche' % (i, d['auteur'][:30])); continue
         if not (meme_titre(titre, d['nom'] + ' ' + d['sous_titre'] + ' ' + d['serie'])): essais.append('%s : titre « %s » ≠ fiche' % (i, d['nom'][:40])); continue
         if b.get('tome') and d['serie_tome'] and d['serie_tome'] != int(b['tome']): essais.append('%s : tome %s ≠ %s' % (i, d['serie_tome'], b['tome'])); continue
         if d['rayons'][:1] == ['BD, Comics & Manga']: essais.append('%s : BD, pas un roman' % i); continue

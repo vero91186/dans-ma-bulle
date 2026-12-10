@@ -43,4 +43,5 @@ jobs:
           TITRE: ${{ inputs.titre }}
           REESSAYER: ${{ inputs.reessayer || '0' }}
           DRY_RUN: ${{ inputs.essai_a_blanc || '1' }}
+          DEBUG: ${{ inputs.essai_a_blanc == '1' && '1' || '' }}
         run: python leslibraires_romans.py
