@@ -8,7 +8,11 @@ def get(u, f):
     except Exception as e: h = str(e); print('ERR', u, e)
     open('pages/' + f, 'w').write(h); time.sleep(1)
 Q = {'silo_isbn': '9782330038403', 'silo': 'Silo Hugh Howey', 'number_isbn': '9782843444210', 'parfum': 'Le parfum du bonheur est plus fort sous la pluie', 'borale': 'Borale', 'intimidation': 'Intimidation Harlan Coben', 'reve_isbn': '9782258015067'}
-for k, q in Q.items(): get('https://www.leslibraires.fr/recherche/?q=' + urllib.parse.quote_plus(q), k + '.html')
+import re
+for k, q in Q.items():
+    get('https://www.leslibraires.fr/recherche/?q=' + urllib.parse.quote_plus(q), k + '.html'); time.sleep(2)
+    h = open('pages/' + k + '.html').read(); l = re.findall(r'href="(/livre/[^"]+)"', h)
+    if l: get('https://www.leslibraires.fr' + l[0], k + '_fiche.html'); time.sleep(2)
 get('https://www.leslibraires.fr/robots.txt', 'robots.txt')
 for u in ['https://www.babelio.com/', 'https://www.babelio.com/recherche.php?Recherche=Silo']:
     try:
