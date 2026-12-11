@@ -46,6 +46,7 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           BULLE_EMAIL: ${{ secrets.BULLE_EMAIL }}
           BULLE_PASSWORD: ${{ secrets.BULLE_PASSWORD }}
+          GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
           MAX_LIVRES: ${{ github.event_name == 'schedule' && '50' || inputs.max_livres || '10' }}
           SERIE_ID: ${{ inputs.serie_id }}
           LIVRE_ID: ${{ inputs.livre_id }}

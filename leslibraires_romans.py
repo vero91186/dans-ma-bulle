@@ -115,6 +115,36 @@ def bnf_isbns(titre, auteur):
         if e not in vus: vus.append(e)
     if not vus: essais.append('BnF : aucun ISBN pour « %s » / %s' % (mt, ' '.join(nom) or '?'))
     return vus
+GKEY = os.environ.get('GOOGLE_BOOKS_KEY', '').strip()
+def autres_isbns(titre, auteur, tome=0):
+    """ISBN proposés par Google Books (clé) et Open Library pour ce titre et cet auteur, titre et auteur déjà vérifiés (livres récents ou absents de la BnF)."""
+    out = []
+    nom = sorted(mots(auteur.split(',')[0]), key=len)[-1:] if auteur else []
+    def ok(t, a): return meme_titre(titre, t) and (not nom or nom[0] in mots(a))
+    if GKEY:
+        q = 'intitle:%s' % titre + (' inauthor:%s' % nom[0] if nom else '')
+        c, _, x = get('https://www.googleapis.com/books/v1/volumes?maxResults=20&printType=books&q=' + urllib.parse.quote(q) + '&key=' + GKEY, delai=1.0)
+        if c == 200:
+            for it in (json.loads(x).get('items') or []):
+                v = it.get('volumeInfo') or {}; t = (v.get('title') or '') + ' ' + (v.get('subtitle') or '')
+                if not ok(t, ' '.join(v.get('authors') or [])): continue
+                if tome and not re.search(r'(?<!\d)0*%d(?!\d)' % tome, t): continue
+                for i in v.get('industryIdentifiers') or []:
+                    e = isbn13(i.get('identifier')) if i.get('type') in ('ISBN_13', 'ISBN_10') else ''
+                    if e: out.append(e)
+        else: essais.append('Google Books → %s' % (c or 'erreur'))
+    c, _, x = get('https://openlibrary.org/search.json?limit=10&fields=title,subtitle,author_name,isbn&title=' + urllib.parse.quote(titre) + ('&author=' + urllib.parse.quote(nom[0]) if nom else ''), delai=1.0)
+    if c == 200:
+        for v in json.loads(x).get('docs') or []:
+            t = (v.get('title') or '') + ' ' + (v.get('subtitle') or '')
+            if not ok(t, ' '.join(v.get('author_name') or [])): continue
+            if tome and not re.search(r'(?<!\d)0*%d(?!\d)' % tome, t): continue
+            out += [e for e in (isbn13(i) for i in v.get('isbn') or []) if e]
+    vus = []
+    for e in sorted(out, key=lambda e: not e.startswith(('9782', '97910', '97911', '97912'))):   # ISBN français d'abord
+        if e not in vus: vus.append(e)
+    if not vus: essais.append('Google Books / Open Library : aucun ISBN')
+    return vus
 TT = re.compile(r'\s*[-–—,:(]?\s*(?:tome|vol\.?|volume|t\.?)\s*\d+.*$', re.I)
 def meme_titre(a, b):
     ma, mb = mots(TT.sub('', a or '')), mots(b)
@@ -137,8 +167,12 @@ def chercher(b, serie_nom):
     if serie_nom and b.get('tome') and mots(titre) <= mots(serie_nom): titre = serie_nom   # « Silo T02 » → cherché comme « Silo »
     auteur = '' if re.search(r'inconnu|unknown', b.get('authors') or '', re.I) else (b.get('authors') or '')
     if not auteur: essais.append('pas d’ISBN ni d’auteur : recherche impossible'); return None
-    for i in bnf_isbns(titre, auteur)[:4]:
-        if i == e: continue
+    bnf_ = bnf_isbns(titre, auteur)[:8 if b.get('tome') else 4]; vus_ = set(bnf_) | {e}
+    def candidats():   # d'abord la BnF ; Google Books / Open Library seulement si la BnF n'a rien donné de bon (livres récents, petits éditeurs)
+        yield from bnf_
+        for i in [x for x in autres_isbns(titre, auteur, int(b.get('tome') or 0) if serie_nom else 0) if x not in vus_][:4]: yield i
+    for i in candidats():
+        if i == e or panne[0]: continue
         d = fiche_ll(i)
         if not d: continue
         sans_auteur = not d['auteur'].strip()   # fiche leslibraires sans auteur : on n'accepte que si le titre correspond exactement (dans les deux sens)
@@ -147,7 +181,10 @@ def chercher(b, serie_nom):
         if not (meme_titre(titre, d['nom'] + ' ' + d['sous_titre'] + ' ' + d['serie'])): essais.append('%s : titre « %s » ≠ fiche' % (i, d['nom'][:40])); continue
         if b.get('tome') and d['serie_tome'] and d['serie_tome'] != int(b['tome']): essais.append('%s : tome %s ≠ %s' % (i, d['serie_tome'], b['tome'])); continue
         if d['rayons'][:1] == ['BD, Comics & Manga']: essais.append('%s : BD, pas un roman' % i); continue
-        d['via'] = 'ISBN trouvé à la BnF'; return d
+        if i not in bnf_:   # ISBN venu de Google Books / Open Library : contrôle plus strict (même titre dans les deux sens + même nom de famille)
+            nf = [w for w in re.sub(r'[^a-z0-9 ]', ' ', ascii_(auteur.split(',')[0]).lower()).split() if len(w) > 1][-1:]   # nom de famille = dernier mot (« Claudia Lupien » → lupien)
+            if not (meme_titre(d['nom'], titre) and meme_titre(titre, d['nom'] + ' ' + d['sous_titre']) and nf and nf[0] in mots(d['auteur'])): essais.append('%s : « %s » de %s, pas assez sûr' % (i, d['nom'][:40], d['auteur'][:30] or '?')); continue
+        d['via'] = 'ISBN trouvé à la BnF' if i in bnf_ else 'ISBN trouvé sur Google Books / Open Library'; return d
     return None
 
 
@@ -163,7 +200,7 @@ TITRE = os.environ.get('TITRE', '').strip().lower(); LIVRE_ID = os.environ.get('
 if LIVRE_ID: cibles = [b for b in tous if b['id'] == LIVRE_ID]
 elif SERIE_ID: cibles = [b for b in livres if str(b.get('series_id')) == SERIE_ID]
 elif TITRE: cibles = [b for b in livres if TITRE in ((b.get('title') or '') + ' ' + series.get(b.get('series_id'), '')).lower()]
-elif os.environ.get('REESSAYER') == '1': cibles = [b for b in livres if not b['extra'].get('leslibraires') and b['extra'].get('leslibraires_essai')]   # repasser les romans « sans résultat »
+elif os.environ.get('REESSAYER') == '1': cibles = [b for b in livres if not b['extra'].get('leslibraires') and b['extra'].get('leslibraires_essai') and not re.search(r'buffy', series.get(b.get('series_id'), '') or '', re.I)]   # Buffy (romans Fleuve noir épuisés, sans ISBN) : laissé de côté à sa demande ; on le relance seul avec TITRE=buffy   # repasser les romans « sans résultat »
 else: cibles = [b for b in livres if not b['extra'].get('leslibraires') and not b['extra'].get('leslibraires_essai')]
 cibles.sort(key=lambda b: ((series.get(b.get('series_id'), '') or b.get('title') or '').lower(), int(b.get('tome') or 0)))   # ordre : série / titre (A→Z) puis tome
 print('%d roman(s) ; %d à traiter dans cette sélection ; on en traite %d.' % (len(livres), len(cibles), min(MAX, len(cibles))), flush=True)
@@ -218,12 +255,13 @@ for n, b in enumerate(lot, 1):
     remplacer('summary', d['resume']); remplacer('publisher', ed); remplacer('pubdate', d['date']); remplacer('isbn', d['isbn']); remplacer('pages', d['pages'])
     if '/storage/v' not in (b.get('cover') or ''): remplacer('cover', d['cover'])   # une couverture que tu as toi-même enregistrée est gardée
     fa = b.get('authors') or ''
-    if d['auteurs'] and not (mots(fa) and any(mots(fa) <= mots(x) or mots(x) <= mots(fa) for x in d['auteurs'])): remplacer('authors', d['auteurs'][0])   # l'auteur de leslibraires remplace celui de la fiche (gardé s'il y figure déjà)
+    _nf = [w for w in re.sub(r'[^a-z0-9 ]', ' ', ascii_(fa.split(',')[0]).lower()).split() if len(w) > 1][-1:]
+    if d['auteurs'] and not (mots(fa) and any(mots(fa) <= mots(x) or mots(x) <= mots(fa) or _nf and _nf[0] in mots(x) for x in d['auteurs'])): remplacer('authors', d['auteurs'][0])   # même nom de famille : l'auteur de la fiche est gardé (« Claudia Lupien » ≠ « Lupien Sandra »)   # l'auteur de leslibraires remplace celui de la fiche (gardé s'il y figure déjà)
     if not b.get('series_id'):   # roman sans série : le titre de leslibraires remplace celui de la fiche (majuscule au début), seulement si c'est bien le même titre (accents, majuscules, sous-titre) ; avec un lien collé, il remplace aussi un titre différent (mais un sous-titre seul ne change pas le titre)
         t = re.sub(r'\s*\([^)]*\)\s*$', '', d['nom']).strip(); t = re.sub(r'\s*[,:]\s*roman\s*$', '', t, flags=re.I).strip()   # sans « (Dark Romance) », « , roman »
         if d['serie_tome']: t = re.sub(r'^%d\s*,\s*' % d['serie_tome'], '', t).strip()
         tf = TT.sub('', b.get('title') or '') or (b.get('title') or '')
-        if t and len(t) > 1 and 'occasion' not in t.lower() and not re.search(r',\s*tome\s*\d', t, re.I) and (meme_titre(tf, t) and meme_titre(t, tf) or b['id'] in LIENS and not meme_titre(tf, t)): remplacer('title', t[0].upper() + t[1:])
+        if t and len(t) > 1 and 'occasion' not in t.lower() and not re.search(r',\s*tome\s*\d', t, re.I) and (meme_titre(tf, t) and meme_titre(t, tf) or b['id'] in LIENS and not meme_titre(tf, t)): (None if (ascii_(t).lower() == ascii_(tf).lower() and (sum(ord(c) > 127 for c in t) < sum(ord(c) > 127 for c in tf) or len(t.split()) >= 2 and all(w[:1].isupper() for w in t.split() if w[:1].isalpha()))) else remplacer('title', t[0].upper() + t[1:]))   # pas de titre « Arrive A L'Heure » (accents perdus, Majuscules Partout)
     ex = dict(b.get('extra') or {}); ex.pop('leslibraires_essai', None)
     if d['rayon']: ex['subgenre'] = d['rayon']
     ex['leslibraires'] = {'url': d['url'], 'date': aujourdhui, 'rayons': d['rayons'], 'via': d['via']}
