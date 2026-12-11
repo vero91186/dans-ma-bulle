@@ -140,6 +140,63 @@ COLS_COMPLETES = {
     'ml_books': 'id,calibre_id,title,authors,isbn,series_id,tome,publisher,pubdate,rating,tags,kind,extra,status,review,start_date,end_date,page,pages,fav,loan,cover',
     'ml_series': 'id,name,total,found,pub_status',
 }
+# Quota Supabase (5 Go/mois en gratuit) : la bibliothèque en ligne est gardée en copie sur le PC (sync_cache_livres.json).
+# À chaque passage on ne télécharge que les livres modifiés depuis la dernière fois (colonne updated_at, mise à jour
+# par un déclencheur) + la liste des identifiants (pour voir les suppressions). Relecture complète une fois par jour par sécurité.
+CACHE_LIVRES = os.path.join(HERE, 'sync_cache_livres.json')
+def _lire_livres(cols):
+    import time as _tl
+    c = None
+    try:
+        with open(CACHE_LIVRES, encoding='utf-8') as f: c = json.load(f)
+        if c.get('cols') != cols or c.get('email') != email or _tl.time() - c.get('complet', 0) > 86400: c = None
+    except Exception:
+        c = None
+    try:
+        if c is None:
+            rows = _lire_brut('ml_books', cols + ',updated_at'); complet = _tl.time()
+            print('Bibliothèque en ligne lue en entier (%d livres).' % len(rows))
+        else:
+            par_id = {r['id']: r for r in c['rows']}
+            q = urllib.parse.quote(c['depuis'])
+            out, start = [], 0
+            while True:
+                r = call('GET', '/rest/v1/ml_books?select=%s,updated_at&updated_at=gte.%s&order=id&offset=%d&limit=1000' % (cols, q, start), token=tok)
+                out += r
+                if len(r) < 1000: break
+                start += 1000
+            for r in out: par_id[r['id']] = r
+            ids = set(r['id'] for r in _lire_brut('ml_books', 'id'))
+            rows = [r for i, r in par_id.items() if i in ids]
+            if len(rows) != len(ids):   # un livre manque dans la copie : on relit tout
+                return _lire_livres_complet(cols)
+            complet = c.get('complet', 0)
+            print('Bibliothèque en ligne : %d livre(s) modifié(s) depuis la dernière synchro.' % len(out))
+        # marge de 10 min : un enregistrement peut porter l'heure du début de sa transaction
+        mx = max((r.get('updated_at') or '' for r in rows), default='')
+        depuis = (_dtm_parse(mx) - 600) if mx else 0
+        tmp = CACHE_LIVRES + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump({'cols': cols, 'email': email, 'complet': complet, 'depuis': _dtm_iso(depuis), 'rows': rows}, f, ensure_ascii=False)
+        os.replace(tmp, CACHE_LIVRES)
+        return [{k: v for k, v in r.items() if k != 'updated_at'} for r in rows]
+    except SystemExit:
+        raise
+    except Exception as e:
+        print('Copie locale de la bibliothèque inutilisable (%s) : lecture complète.' % e)
+        return _lire_brut('ml_books', cols)
+def _lire_livres_complet(cols):
+    try: os.remove(CACHE_LIVRES)
+    except OSError: pass
+    return _lire_livres(cols)
+def _dtm_parse(s):
+    import datetime as _d
+    m = re.match(r'(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)', s)   # fractions de seconde et fuseau ignorés (Supabase renvoie de l'UTC, marge de 10 min)
+    s = m.group(1) + '+00:00'
+    return _d.datetime.fromisoformat(s).timestamp()
+def _dtm_iso(t):
+    import datetime as _d
+    return _d.datetime.fromtimestamp(t, _d.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S+00:00')
 def lire(table, cols):
     want = [c.strip() for c in cols.split(',')]
     full = COLS_COMPLETES.get(table)
@@ -147,7 +204,7 @@ def lire(table, cols):
         return _lire_brut(table, cols)
     if table not in _copie:
         try:
-            _copie[table] = _lire_brut(table, full)
+            _copie[table] = _lire_livres(full) if table == 'ml_books' else _lire_brut(table, full)
         except SystemExit:   # colonne absente (ancienne base) : lecture directe des seules colonnes demandées
             return _lire_brut(table, cols)
     return __import__('copy').deepcopy([{c: r.get(c) for c in want if c in r} for r in _copie[table]])   # copie indépendante (les valeurs imbriquées comme « extra » peuvent être modifiées par l'appelant)
