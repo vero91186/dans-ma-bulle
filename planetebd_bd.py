@@ -198,7 +198,8 @@ for b in cibles[:MAX]:
     remplacer('summary', d.get('resume')); remplacer('publisher', d.get('editeur')); remplacer('pubdate', d.get('date')); remplacer('isbn', d.get('isbn'))
     nm = TT.sub('', d.get('serie') or '').strip()
     nm = nm[:1].upper() + nm[1:]   # règle : un nom de série commence toujours par une majuscule
-    if nm and len(nm) > 1:
+    _sid = b.get('series_id'); _hors = b['id'] in LIENS and _sid in series and not re.search(r'-t\d+/\d+\.html', d['url']) and sum(1 for x in tous if x.get('series_id') == _sid) > 1   # lien collé d'un album « one-shot » sur Planète BD pour un tome d'une série à plusieurs tomes (ex. « A l'origine des contes » T01 = « Blanche-Neige ») : on garde ta série et ton titre
+    if nm and len(nm) > 1 and not _hors:
         edition = re.search(r'\b(deluxe|perfect|ultimate|int[eé]grale|[eé]dition|collector|coffret|prestige)\b', nm, re.I); sid = b.get('series_id')
         if sid in series:
             _n = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
