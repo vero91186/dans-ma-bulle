@@ -209,7 +209,7 @@ for b in cibles[:MAX]:
                 if not edition and nm != series[sid]: renames[sid] = nm; ancien['série'] = series[sid]; maj['série'] = nm; series[sid] = nm
             elif not edition: print('    (série « %s » NON renommée en « %s » : une autre série porte déjà ce nom)' % (series[sid], nm), flush=True)
         else:
-            ot = b.get('title') or ''; mt = TT.search(ot); _a = TT.sub('', d.get('album') or '').strip() or nm; nouveau = _a[:1].upper() + _a[1:] + (ot[mt.start():] if mt else '')   # BD sans série : titre de l'album, avec majuscule initiale
+            ot = b.get('title') or ''; mt = TT.search(ot); _a = re.sub(r'\s+', ' ', TT.sub('', d.get('album') or '')).strip() or nm; _ka, _ks = cle(_a), cle(nm); _a = nm if _ks and _ks in _ka and not ART.sub('', _ka).startswith(ART.sub('', _ks)) and not re.fullmatch(r'(?:le|la|les|l|un|une|the|a|an)-' + re.escape(_ks), _ka) else _a;   # « Le fils prodigue Blade : red band » → nom de la série « Blade : red band » nouveau = _a[:1].upper() + _a[1:] + (ot[mt.start():] if mt else '')   # BD sans série : titre de l'album, avec majuscule initiale
         if nouveau != b.get('title'): ancien['title'] = b.get('title'); maj['title'] = nouveau
     if d['auteurs'] and not (mots(b.get('authors')) and any(mots(b.get('authors')) <= mots(x) or mots(x) <= mots(b.get('authors')) for x in d['auteurs'])): remplacer('authors', d['auteurs'][0])   # l'auteur de la fiche est gardé s'il figure déjà parmi les noms de Planète BD (le 1er nom est parfois le dessinateur) ; sinon le 1er nom le remplace
     _ = None   # le 1er nom donné par Planète BD est l'auteur (scénariste) : il remplace toujours l'auteur de la fiche, le dessinateur n'est pas repris
