@@ -59,14 +59,9 @@
     }
     const L = typeof state !== 'undefined' && state.books || [], bk = L.find(x => x.id === id), nbS = bk && bk.seriesId ? L.filter(x => x.seriesId === bk.seriesId).length : 0;
     const lienPB = s => /^https?:\/\/(www\.)?planetebd\.com\/(bd|manga|comics)\/[^/]+\/[^/]+\/[^/]+\/\d+\.html/i.test(s);
-    const brut = (prompt('Planète BD : que veux-tu compléter ?\n\n1 = ce livre seulement' + (nbS > 1 ? '\nS = toute la série (' + nbS + ' tomes)' : '') + '\nun nombre (ex. 50) = les 50 prochaines BD pas encore traitées, tous titres confondus\nR = chercher ce livre moi-même sur Planète BD\nou COLLE ICI le lien de la fiche Planète BD que tu as trouvée', '1') || '').trim();
+    const brut = (prompt('Planète BD : que veux-tu compléter ?\n\n1 = ce livre seulement' + (nbS > 1 ? '\nS = toute la série (' + nbS + ' tomes)' : '') + '\nun nombre (ex. 50) = les 50 prochaines BD pas encore traitées, tous titres confondus\nou COLLE ICI le lien de la fiche Planète BD que tu as trouvée', '1') || '').trim();
     const rep = lienPB(brut) ? '1' : brut.toLowerCase();
     if (!rep) return;
-    if (rep === 'r') {   // recherche manuelle : ouvre Planète BD sur le titre (sans « T01 »), puis on recolle le lien trouvé dans ce même bouton
-      const q = ((bk && bk.title) || '').replace(/\s*[-–,:(]?\s*(tome|vol\.?|volume|t\.?)\s*\d+.*$/i, '').trim();
-      window.open('https://www.planetebd.com/recherche.html?mot-clef=' + encodeURIComponent(q), 'planetebd');
-      toast('Quand tu as trouvé la bonne fiche, copie son lien, reclique sur ⇩ Planète BD et colle-le', 9000); return;
-    }
     if (brut && /^https?:/i.test(brut) && !lienPB(brut)) { toast('Ce lien n’est pas une fiche d’album Planète BD (planetebd.com/bd/…/….html)', 8000); return; }
     const inputs = { essai_a_blanc: '0', max_tomes: '1' };
     if (lienPB(brut)) inputs.lien = brut.split('#')[0];
