@@ -129,10 +129,14 @@ async function pullBooksIncremental() {
   const rows = await pullSince('books', since);
   const map = new Map(state.books.map(x => [x.id, x]));
   rows.forEach(r => map.set(r.id, fromRow(r, 'books')));
-  const ids = new Set(await cloudIds('books'));   // liste des id seulement (~300 Ko) : détecte les suppressions
-  for (const id of [...map.keys()]) if (!ids.has(id)) map.delete(id);
-  if (map.size !== ids.size) throw new Error('cache incohérent');
-  return { books: [...map.values()], b: maxUpd(rows) > c.b ? maxUpd(rows) : c.b };
+  let idsAt = c.idsAt || 0;
+  if (Date.now() - idsAt > 864e5) {   // liste des id (~300 Ko) au plus une fois par jour : détecte les suppressions, limite la bande passante Supabase
+    const ids = new Set(await cloudIds('books'));
+    for (const id of [...map.keys()]) if (!ids.has(id)) map.delete(id);
+    if (map.size !== ids.size) throw new Error('cache incohérent');
+    idsAt = Date.now();
+  }
+  return { books: [...map.values()], b: maxUpd(rows) > c.b ? maxUpd(rows) : c.b, idsAt };
 }
 let lastPull = Date.now();
 window.cloudPull = async () => { if (!sb || !cloudUser || state.dirty || pushing) return false; await pullAndMerge(); lastPull = Date.now(); return true; };   // utilisé par le bouton Manga-News : rapatrie les fiches modifiées par GitHub
@@ -148,7 +152,7 @@ async function pullAndMerge() {
     window.PS_COL = !(await sb.from(T.series).select('pub_status').limit(1)).error;
     window.SUM_COL = !(await sb.from(T.series).select('summary').limit(1)).error;
     let incr = null;
-    if (!state.dirty && state.uid === cloudUser.id && state.cursor && state.cursor.b && state.books.length && Date.now() - (state.cursor.full || 0) < 7 * 864e5) {
+    if (!state.dirty && state.uid === cloudUser.id && state.cursor && state.cursor.b && state.books.length && Date.now() - (state.cursor.full || 0) < 30 * 864e5) {
       try { incr = await pullBooksIncremental(); } catch (e) { console.warn('Chargement incrémental impossible, rechargement complet', e); incr = null; }
     }
     const [bs, ss, se, st] = await Promise.all([incr ? Promise.resolve([]) : pullAll('books'), pullAll('series'), pullAll('sessions'), sb.from(T.settings).select('goal,sync_info').maybeSingle().then(r => r.error ? sb.from(T.settings).select('goal').maybeSingle() : r)]);
@@ -177,7 +181,7 @@ async function pullAndMerge() {
       synced = { books: snap('books'), series: snap('series'), sessions: snap('sessions') }; // modifications locales non envoyées : elles priment
     } else {
       state.books = cloud.books; state.series = cloud.series; state.sessions = cloud.sessions;
-      state.cursor = incr ? { b: incr.b, full: state.cursor.full } : (maxUpd(bs) ? { b: maxUpd(bs), full: Date.now() } : undefined);   // repère du prochain chargement incrémental
+      state.cursor = incr ? { b: incr.b, full: state.cursor.full, idsAt: incr.idsAt } : (maxUpd(bs) ? { b: maxUpd(bs), full: Date.now() } : undefined);   // repère du prochain chargement incrémental
       if (st.data && st.data.goal && st.data.goal.year) state.goal = st.data.goal;
       synced = { books: snap('books'), series: snap('series'), sessions: snap('sessions') };
       state.base = mkBase();
