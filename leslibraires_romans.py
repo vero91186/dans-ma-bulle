@@ -55,8 +55,8 @@ def isbn13(e):
         e = '978' + e[:9]; e += str((10 - sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(e)) % 10) % 10)
     return e if len(e) == 13 and e.isdigit() and e[:3] in ('978', '979') else ''
 def fiche_ll(ean):
-    """Lit la fiche leslibraires.fr d'un ISBN. None si le livre n'y est pas."""
-    c, fin, h = get('https://www.leslibraires.fr/livre/%s/' % ean)
+    """Lit la fiche leslibraires.fr d'un ISBN (ou d'une adresse /livre/… collée à la main). None si le livre n'y est pas."""
+    c, fin, h = get(('https://www.leslibraires.fr' + re.sub(r'^https?://(?:www\.)?leslibraires\.fr', '', ean).split('?')[0].split('#')[0]) if '/livre/' in ean else 'https://www.leslibraires.fr/livre/%s/' % ean)
     if c in (0, 429, 503): panne[0] = True   # leslibraires ne répond pas (pas un vrai « introuvable »)
     if c != 200 or '/livre/' not in fin or 'product-details' not in h: essais.append('leslibraires %s → %s' % (ean, c or 'erreur')); return None
     d = {'url': fin.split('?')[0], 'isbn': ''}
@@ -92,6 +92,7 @@ def fiche_ll(ean):
     m = re.search(r'(?s)<p itemprop="description">(.*?)</p>\s*</div>', h) or re.search(r'(?s)itemprop="description">(.*?)</div>', h)
     d['resume'] = texte(re.sub(r'(?i)<br\s*/?>', '\n', m.group(1)))[:4000] if m else ''
     m = re.search(r'(?s)Série</th>\s*<td>\s*<a[^>]*>(.*?)</a>\s*\((\d+)\)', h); d['serie'], d['serie_tome'] = (texte(m.group(1)), int(m.group(2))) if m else ('', 0)
+    m = re.search(r'(?s)Série</th>\s*<td>\s*<a[^>]*href="(/serie/[^"]+)"', h); d['serie_url'] = m.group(1) if m else ''
     m = re.search(r'itemprop="inLanguage"[^>]*content="(\w+)"', h); d['langue'] = m.group(1) if m else ''
     return d
 def bnf_isbns(titre, auteur):
@@ -166,6 +167,24 @@ elif os.environ.get('REESSAYER') == '1': cibles = [b for b in livres if not b['e
 else: cibles = [b for b in livres if not b['extra'].get('leslibraires') and not b['extra'].get('leslibraires_essai')]
 cibles.sort(key=lambda b: ((series.get(b.get('series_id'), '') or b.get('title') or '').lower(), int(b.get('tome') or 0)))   # ordre : série / titre (A→Z) puis tome
 print('%d roman(s) ; %d à traiter dans cette sélection ; on en traite %d.' % (len(livres), len(cibles), min(MAX, len(cibles))), flush=True)
+LIEN = os.environ.get('LIEN', '').strip(); LIENS = {}   # lien leslibraires collé à la main (avec LIVRE_ID) : lu directement, sans contrôle ; si c'est un tome 1, les autres tomes de la série suivent
+if LIEN and LIVRE_ID and cibles:
+    b0 = cibles[0]; LIENS[b0['id']] = LIEN
+    if b0.get('series_id') and int(b0.get('tome') or 0) == 1:
+        serie_l = lire('ml_books', 'id,title,series_id,tome,status,ll:extra->leslibraires,le:extra->leslibraires_essai', '&kind=eq.roman&series_id=eq.' + urllib.parse.quote(str(b0['series_id'])))
+        for _b in serie_l: _b['extra'] = {k: v for k, v in (('leslibraires', _b.pop('ll', None)), ('leslibraires_essai', _b.pop('le', None))) if v}
+        autres = sorted([x for x in serie_l if x.get('status') != 'wish' and x.get('series_id') == b0.get('series_id') and x['id'] != b0['id'] and x.get('tome')], key=lambda x: int(x['tome']))
+        if autres:
+            d0 = fiche_ll(LIEN); vus = set()
+            if d0 and d0.get('serie_url'):
+                _c, _f, hs = get('https://www.leslibraires.fr' + d0['serie_url'])
+                voulus = {int(x['tome']): x for x in autres}
+                for u in list(dict.fromkeys(re.findall(r'href="(/livre/\d+-[^"#?]+)"', hs)))[:80]:
+                    if not voulus: break
+                    dx = fiche_ll(u)
+                    if dx and dx['serie_tome'] in voulus and dx['serie_tome'] not in vus: vus.add(dx['serie_tome']); LIENS[voulus.pop(dx['serie_tome'])['id']] = dx['url']
+                print('Série leslibraires « %s » : %d autre(s) tome(s) retrouvé(s) sur %d.' % (d0.get('serie') or '?', len(vus), len(autres)), flush=True)
+            cibles = [b0] + [x for x in autres if x['id'] in LIENS]; MAX = max(MAX, len(cibles))
 lot = cibles[:MAX]
 for i in range(0, len(lot), 50):   # fiches complètes des seuls romans traités (économie de données Supabase)
     ids = ','.join('"%s"' % x['id'] for x in lot[i:i + 50])
@@ -177,7 +196,11 @@ def ecrire(bid, maj):
     call('PATCH', '/rest/v1/ml_books?id=eq.%s' % bid, maj, token=tok, extra={'Prefer': 'return=minimal'})
 for n, b in enumerate(lot, 1):
     snom = series.get(b.get('series_id'), '')
-    d = chercher(b, snom)
+    d = None
+    if b['id'] in LIENS:
+        essais = []; d = fiche_ll(LIENS[b['id']])
+        if d: d['via'] = 'lien collé à la main'
+    if not d: d = chercher(b, snom)
     if not d and panne[0]:   # leslibraires ne répond pas : on n'écrit rien (le roman sera repris au prochain lot)
         pannes += 1; print('  … %-40s : leslibraires ne répond pas, rien écrit' % (b.get('title') or '')[:40], flush=True)
         if pannes >= 3: print('leslibraires ne répond plus (3 romans de suite) : arrêt du lot, à relancer plus tard.', flush=True); break

@@ -58,9 +58,18 @@
       if (!tok) return; try { localStorage.setItem(K, tok); } catch (_) {}
     }
     const L = typeof state !== 'undefined' && state.books || [], bk = L.find(x => x.id === id), nbS = bk && bk.seriesId ? L.filter(x => x.seriesId === bk.seriesId).length : 0;
-    const rep = (prompt('leslibraires : que veux-tu compléter ?\n\n1 = ce livre seulement' + (nbS > 1 ? '\nS = toute la série (' + nbS + ' tomes)' : '') + '\nun nombre (ex. 50) = les 50 prochains romans pas encore traités, tous titres confondus', '1') || '').trim().toLowerCase();
+    const lienLL = s => /^https?:\/\/(www\.)?leslibraires\.fr\/livre\/\d+/i.test(s);
+    const brut = (prompt('leslibraires : que veux-tu compléter ?\n\n1 = ce livre seulement' + (nbS > 1 ? '\nS = toute la série (' + nbS + ' tomes)' : '') + '\nun nombre (ex. 50) = les 50 prochains romans pas encore traités, tous titres confondus\nR = chercher ce livre moi-même sur leslibraires\nou COLLE ICI le lien de la fiche leslibraires que tu as trouvée' + (bk && bk.seriesId && +bk.tome === 1 ? ' (tome 1 : les autres tomes suivront)' : ''), '1') || '').trim();
+    const rep = lienLL(brut) ? '1' : brut.toLowerCase();
     if (!rep) return;
+    if (rep === 'r') {   // recherche manuelle : ouvre leslibraires sur le titre (sans « T01 »), puis on recolle le lien trouvé dans ce même bouton
+      const q = ((bk && bk.title) || '').replace(/\s*[-–,:(]?\s*(tome|vol\.?|volume|t\.?)\s*\d+.*$/i, '').trim();
+      window.open('https://www.leslibraires.fr/recherche/?q=' + encodeURIComponent(q), 'leslibraires');
+      toast('Quand tu as trouvé la bonne fiche, copie son lien, reclique sur ⇩ leslibraires et colle-le', 9000); return;
+    }
+    if (brut && /^https?:/i.test(brut) && !lienLL(brut)) { toast('Ce lien n’est pas une fiche leslibraires (leslibraires.fr/livre/…)', 8000); return; }
     const inputs = { essai_a_blanc: '0', max_livres: '1' };
+    if (lienLL(brut)) inputs.lien = brut.split('#')[0];
     if (rep === '1') inputs.livre_id = id;
     else if (rep === 's' && nbS > 1) { inputs.serie_id = String(bk.seriesId); inputs.max_livres = '1000'; }
     else if (/^\d+$/.test(rep) && +rep > 0) inputs.max_livres = String(Math.min(+rep, 1000));

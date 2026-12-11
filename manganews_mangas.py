@@ -205,6 +205,15 @@ elif os.environ.get('RETENTER', '0') == '1': cibles = [b for b in livres if not 
 else: cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and not (b.get('extra') or {}).get('manganews_essai')]
 cibles.sort(key=lambda b: ((b.get('_nom') or series.get(b.get('series_id'), '') or b.get('title') or '').lower(), int(b.get('tome') or 0)))   # ordre : série (A→Z) puis tome 1, 2, 3…
 print('%d tome(s) de manga ; %d pas encore passés par Manga-News ; on en traite %d.' % (len(livres), len(cibles), min(MAX, len(cibles))), flush=True)
+LIEN = os.environ.get('LIEN', '').strip()   # lien Manga-News collé à la main (avec LIVRE_ID) : adresse de la série imposée, sans contrôle d'auteur ; si c'est un tome 1, toute la série suit
+if LIEN and LIVRE_ID and cibles:
+    _m = re.search(r'/index\.php/(?:manga|serie)/([^/?#\s]+)', LIEN)
+    if _m:
+        b0 = cibles[0]; _nom0 = b0.get('_nom') or series.get(b0.get('series_id'), '') or b0.get('title') or ''
+        EXC[_k(_nom0)] = _m.group(1); print('Adresse Manga-News imposée pour « %s » : %s' % (_nom0, _m.group(1)), flush=True)
+        if b0.get('series_id') in series and int(b0.get('tome') or 0) == 1:
+            cibles = [b0] + sorted([x for x in livres if x.get('series_id') == b0.get('series_id') and x['id'] != b0['id']], key=lambda x: int(x.get('tome') or 0)); MAX = max(MAX, len(cibles))
+    else: print('Lien Manga-News non reconnu : %s' % LIEN, flush=True)
 _lot = cibles[:MAX]
 for _i in range(0, len(_lot), 50):   # fiches complètes des seuls tomes à traiter
     _ids = ','.join('"%s"' % x['id'] for x in _lot[_i:_i + 50])
@@ -222,7 +231,7 @@ for b in cibles[:MAX]:
     if not DRY and len(plan) >= 50: ecrire(plan); plan = []
     nom = b.get('_nom') or series[b['series_id']]; d = lire_fiche(nom, int(b['tome']), b.get('isbn'))
     if not d: introuvable += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, manganews_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'introuvable'})})); print('  ? %-32s T%s : fiche introuvable sur Manga-News ; essais : %s' % (nom[:32], b['tome'], ' | '.join(essais) or 'aucun'), flush=True); continue
-    if (b.get('authors') or '').strip() and not (mots(d['auteur']) & mots(b.get('authors'))) and not (_k(nom) in EXC and not mots(b.get('authors'))) and _k(nom) not in FORCE_AUTEUR and os.environ.get('EXCEPTIONS_SEULES', '0') != '1':   # en mode « exceptions seules », le lien donné à la main vaut validation : pas de contrôle d'auteur   # exception manuelle + fiche sans auteur : on fait confiance à l'adresse donnée
+    if (b.get('authors') or '').strip() and not (mots(d['auteur']) & mots(b.get('authors'))) and not (_k(nom) in EXC and not mots(b.get('authors'))) and _k(nom) not in FORCE_AUTEUR and os.environ.get('EXCEPTIONS_SEULES', '0') != '1' and not LIEN:   # en mode « exceptions seules », le lien donné à la main vaut validation : pas de contrôle d'auteur   # exception manuelle + fiche sans auteur : on fait confiance à l'adresse donnée
         douteux += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, manganews_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'auteur différent'})})); print('  ! %-32s T%s : AUTEUR DIFFÉRENT (Manga-News « %s » ≠ fiche « %s ») → rien écrit' % (nom[:32], b['tome'], d['auteur'], (b.get('authors') or '')[:30]), flush=True); continue
     sur += 1; maj = {}; ancien = {}
     def remplacer(champ, valeur):
