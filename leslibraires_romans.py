@@ -223,7 +223,7 @@ for n, b in enumerate(lot, 1):
         t = re.sub(r'\s*\([^)]*\)\s*$', '', d['nom']).strip(); t = re.sub(r'\s*[,:]\s*roman\s*$', '', t, flags=re.I).strip()   # sans « (Dark Romance) », « , roman »
         if d['serie_tome']: t = re.sub(r'^%d\s*,\s*' % d['serie_tome'], '', t).strip()
         tf = TT.sub('', b.get('title') or '') or (b.get('title') or '')
-        if t and len(t) > 1 and 'occasion' not in t.lower() and not re.search(r',\s*tome\s*\d', t, re.I) and meme_titre(tf, t) and meme_titre(t, tf): remplacer('title', t[0].upper() + t[1:])
+        if t and len(t) > 1 and 'occasion' not in t.lower() and not re.search(r',\s*tome\s*\d', t, re.I) and (b['id'] in LIENS or meme_titre(tf, t) and meme_titre(t, tf)): remplacer('title', t[0].upper() + t[1:])
     ex = dict(b.get('extra') or {}); ex.pop('leslibraires_essai', None)
     if d['rayon']: ex['subgenre'] = d['rayon']
     ex['leslibraires'] = {'url': d['url'], 'date': aujourdhui, 'rayons': d['rayons'], 'via': d['via']}
