@@ -182,8 +182,8 @@ def chercher(b, serie_nom):
         if b.get('tome') and d['serie_tome'] and d['serie_tome'] != int(b['tome']): essais.append('%s : tome %s ≠ %s' % (i, d['serie_tome'], b['tome'])); continue
         if d['rayons'][:1] == ['BD, Comics & Manga']: essais.append('%s : BD, pas un roman' % i); continue
         if i not in bnf_:   # ISBN venu de Google Books / Open Library : contrôle plus strict (même titre dans les deux sens + même nom de famille)
-            nf = sorted(mots(auteur.split(',')[0]), key=len)[-1:]
-            if not (meme_titre(d['nom'], titre) and meme_titre(titre, d['nom'] + ' ' + d['sous_titre']) and nf and nf[0] in mots(d['auteur']) and len(mots(titre)) + len(re.findall(r'\d', titre)) >= 2): essais.append('%s : « %s » de %s, pas assez sûr' % (i, d['nom'][:40], d['auteur'][:30] or '?')); continue
+            nf = [w for w in re.sub(r'[^a-z0-9 ]', ' ', ascii_(auteur.split(',')[0]).lower()).split() if len(w) > 1][-1:]   # nom de famille = dernier mot (« Claudia Lupien » → lupien)
+            if not (meme_titre(d['nom'], titre) and meme_titre(titre, d['nom'] + ' ' + d['sous_titre']) and nf and nf[0] in mots(d['auteur'])): essais.append('%s : « %s » de %s, pas assez sûr' % (i, d['nom'][:40], d['auteur'][:30] or '?')); continue
         d['via'] = 'ISBN trouvé à la BnF' if i in bnf_ else 'ISBN trouvé sur Google Books / Open Library'; return d
     return None
 
@@ -255,7 +255,7 @@ for n, b in enumerate(lot, 1):
     remplacer('summary', d['resume']); remplacer('publisher', ed); remplacer('pubdate', d['date']); remplacer('isbn', d['isbn']); remplacer('pages', d['pages'])
     if '/storage/v' not in (b.get('cover') or ''): remplacer('cover', d['cover'])   # une couverture que tu as toi-même enregistrée est gardée
     fa = b.get('authors') or ''
-    _nf = sorted(mots(fa.split(',')[0]), key=len)[-1:]
+    _nf = [w for w in re.sub(r'[^a-z0-9 ]', ' ', ascii_(fa.split(',')[0]).lower()).split() if len(w) > 1][-1:]
     if d['auteurs'] and not (mots(fa) and any(mots(fa) <= mots(x) or mots(x) <= mots(fa) or _nf and _nf[0] in mots(x) for x in d['auteurs'])): remplacer('authors', d['auteurs'][0])   # même nom de famille : l'auteur de la fiche est gardé (« Claudia Lupien » ≠ « Lupien Sandra »)   # l'auteur de leslibraires remplace celui de la fiche (gardé s'il y figure déjà)
     if not b.get('series_id'):   # roman sans série : le titre de leslibraires remplace celui de la fiche (majuscule au début), seulement si c'est bien le même titre (accents, majuscules, sous-titre) ; avec un lien collé, il remplace aussi un titre différent (mais un sous-titre seul ne change pas le titre)
         t = re.sub(r'\s*\([^)]*\)\s*$', '', d['nom']).strip(); t = re.sub(r'\s*[,:]\s*roman\s*$', '', t, flags=re.I).strip()   # sans « (Dark Romance) », « , roman »
