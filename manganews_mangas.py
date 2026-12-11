@@ -96,6 +96,27 @@ def urls_recherche(serie, tome, isbn=None):
             break   # ce format de recherche répond : inutile d'essayer les autres
         if out: break
     return list(dict.fromkeys(out))[:6]
+essais = []
+def analyser(h, url, sl=''):
+    """Lit une page de tome Manga-News (titre, auteur, éditeur, date, résumé, ISBN, couverture). None si la page n'est pas reconnue."""
+    d = {'url': url}
+    m = re.search(r'<meta name="description" content="(.*?)"\s*/?>', h, re.S)
+    meta = html.unescape(m.group(1)) if m else ''
+    mm = re.search(r'est une? (?:bd |bande dessinée )?(?:(?:global-manga|manga|webtoon|manhwa|manhua|manfra|comics?)\s*)?(.*?)\s*de\s+(.+?)\s+publi[ée] le(?:\s+(\d{1,2})\s+(\w+)\s+(\d{4}))?(?:\s+par\s+(.+?))?(?:\s+-\s|\s*$)', meta, re.I)   # date et éditeur parfois absents de la page (ex. 4LIFE)
+    if not mm: essais.append('%s→page sans description reconnue (« %s »)' % (sl, meta[:90])); return None
+    d['genre'], d['auteur'], d['editeur'] = mm.group(1), mm.group(2), (mm.group(6) or '').strip()
+    mo = MOIS.get(ascii_(mm.group(4) or '').lower())
+    if mo: d['date'] = '%s-%02d-%02d' % (mm.group(5), mo, int(mm.group(3)))
+    h1 = re.search(r'<h1[^>]*>(.*?)</h1>', h, re.S)
+    d['titre'] = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', h1.group(1)))).strip() if h1 else ''
+    oi = re.search(r'<meta property="og:image" content="(.*?)"', h)
+    d['cover'] = html.unescape(oi.group(1)) if oi and oi.group(1).startswith('http') else ''
+    t = re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]+>', ' ', re.sub(r'(?is)<(script|style|noscript).*?</\1>', ' ', h)))).strip()
+    r = re.search(r'Résumé (.+?)(?: Voir plus| Lire la suite| Informations| Fiche technique| Critique| Avis| Dans ma collection| Ajouter|$)', t)
+    if r: d['resume'] = r.group(1).strip()[:3000]
+    i = re.findall(r'97[89]\d{10}', h); d['isbn'] = i[0] if i else ''
+    p = re.search(r'(\d{2,4})\s*pages', t); d['pages'] = int(p.group(1)) if p else None
+    return d
 def lire_fiche(serie, tome, isbn=None):
     global essais; essais = []
     if _k(serie) in EXC: BON_SLUG[serie] = EXC[_k(serie)]; MORTES.discard(serie)   # adresse donnée à la main
@@ -152,23 +173,8 @@ def lire_fiche(serie, tome, isbn=None):
         else: c, h = get(url); time.sleep(0.8)
         if c == 200: vu200 = True
         if c != 200 or 'Erreur - Manga News' in h[:3000]: essais.append('%s→%s' % (sl, c)); continue
-        d = {'url': url}
-        m = re.search(r'<meta name="description" content="(.*?)"\s*/?>', h, re.S)
-        meta = html.unescape(m.group(1)) if m else ''
-        mm = re.search(r'est une? (?:bd |bande dessinée )?(?:(?:global-manga|manga|webtoon|manhwa|manhua|manfra|comics?)\s*)?(.*?)\s*de\s+(.+?)\s+publi[ée] le(?:\s+(\d{1,2})\s+(\w+)\s+(\d{4}))?(?:\s+par\s+(.+?))?(?:\s+-\s|\s*$)', meta, re.I)   # date et éditeur parfois absents de la page (ex. 4LIFE)
-        if not mm: essais.append('%s→page sans description reconnue (« %s »)' % (sl, meta[:90])); continue
-        d['genre'], d['auteur'], d['editeur'] = mm.group(1), mm.group(2), (mm.group(6) or '').strip()
-        mo = MOIS.get(ascii_(mm.group(4) or '').lower())
-        if mo: d['date'] = '%s-%02d-%02d' % (mm.group(5), mo, int(mm.group(3)))
-        h1 = re.search(r'<h1[^>]*>(.*?)</h1>', h, re.S)
-        d['titre'] = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', h1.group(1)))).strip() if h1 else ''
-        oi = re.search(r'<meta property="og:image" content="(.*?)"', h)
-        d['cover'] = html.unescape(oi.group(1)) if oi and oi.group(1).startswith('http') else ''
-        t = re.sub(r'\s+', ' ', html.unescape(re.sub(r'(?s)<[^>]+>', ' ', re.sub(r'(?is)<(script|style|noscript).*?</\1>', ' ', h)))).strip()
-        r = re.search(r'Résumé (.+?)(?: Voir plus| Lire la suite| Informations| Fiche technique| Critique| Avis| Dans ma collection| Ajouter|$)', t)
-        if r: d['resume'] = r.group(1).strip()[:3000]
-        i = re.findall(r'97[89]\d{10}', h); d['isbn'] = i[0] if i else ''
-        p = re.search(r'(\d{2,4})\s*pages', t); d['pages'] = int(p.group(1)) if p else None
+        d = analyser(h, url, sl)
+        if not d: continue
         BON_SLUG[serie] = sl; return d
     if not vu200: MORTES.add(serie)   # aucune page n'existe pour cette série : inutile d'insister sur les tomes suivants
     return None
@@ -203,6 +209,20 @@ elif TITRE: cibles = [b for b in livres if not (os.environ.get('SANS_TRAITES', '
 elif os.environ.get('EXCEPTIONS_SEULES', '0') == '1': cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and _k(b.get('_nom') or series.get(b.get('series_id'), '') or b.get('title') or '') in EXC]   # tomes des séries qui ont une exception manuelle
 elif os.environ.get('RETENTER', '0') == '1': cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and ((b.get('extra') or {}).get('manganews_essai') or {}).get('resultat') == 'introuvable']   # relance des tomes déjà essayés sans résultat
 else: cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and not (b.get('extra') or {}).get('manganews_essai')]
+LIEN = os.environ.get('LIEN', '').strip().split('#')[0].split('?')[0]; LIENS = {}
+if LIEN:   # lien d'une fiche Manga-News collé à la main (manga introuvable automatiquement) : lecture directe, sans recherche ni contrôle d'auteur
+    _ml = re.match(r'^https?://(?:www\.)?manga-news\.com/index\.php/(manga|serie)/([^/?#\s]+)(?:/vol-(\d+))?/?$', LIEN)
+    if not _ml: print('Lien refusé : il faut l\'adresse d\'une fiche Manga-News (https://www.manga-news.com/index.php/manga/…/vol-1).'); sys.exit(1)
+    if not LIVRE_ID: print('Un lien collé ne sert que pour un livre précis (livre_id).'); sys.exit(1)
+    if not cibles: print('Livre %s introuvable parmi les mangas.' % LIVRE_ID); sys.exit(1)
+    SLUG = _ml.group(2); b0 = cibles[0]; nom0 = b0.get('_nom') or series[b0['series_id']]
+    BON_SLUG[nom0] = SLUG; MORTES.discard(nom0)
+    LIENS[LIVRE_ID] = LIEN if _ml.group(1) == 'manga' else 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (SLUG, int(b0['tome']))
+    if b0.get('series_id') in series:   # lien du tome 1 (ou d'un autre tome) : les autres tomes de la série suivent la même adresse (…/vol-N)
+        cibles += [b for b in livres if b.get('series_id') == b0['series_id'] and b['id'] != LIVRE_ID]
+        for b in cibles[1:]: LIENS[b['id']] = 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (SLUG, int(b['tome']))
+        print('Lien collé : %d tome(s) de la série dans ta bibliothèque, adresse Manga-News « %s ».' % (len(cibles), SLUG), flush=True)
+    MAX = max(MAX, len(cibles))
 cibles.sort(key=lambda b: ((b.get('_nom') or series.get(b.get('series_id'), '') or b.get('title') or '').lower(), int(b.get('tome') or 0)))   # ordre : série (A→Z) puis tome 1, 2, 3…
 print('%d tome(s) de manga ; %d pas encore passés par Manga-News ; on en traite %d.' % (len(livres), len(cibles), min(MAX, len(cibles))), flush=True)
 _lot = cibles[:MAX]
@@ -220,9 +240,19 @@ def ecrire(lot):   # écrit au fur et à mesure (tous les 50 livres) : un arrêt
         call('PATCH', '/rest/v1/ml_books?id=eq.%s' % bid, maj, token=tok, extra={'Prefer': 'return=minimal'}); ecrits += 1
 for b in cibles[:MAX]:
     if not DRY and len(plan) >= 50: ecrire(plan); plan = []
-    nom = b.get('_nom') or series[b['series_id']]; d = lire_fiche(nom, int(b['tome']), b.get('isbn'))
+    nom = b.get('_nom') or series[b['series_id']]; d = None
+    if b['id'] in LIENS:   # lien collé (ou adresse déduite pour les autres tomes de la série) : lecture directe de la page
+        essais = []
+        for _u in dict.fromkeys([LIENS[b['id']]] + (['https://www.manga-news.com/index.php/manga/%s' % SLUG] if int(b['tome']) == 1 and b['id'] != LIVRE_ID else [])):
+            c, h = get(_u); time.sleep(0.8)
+            if c == 200 and 'Erreur - Manga News' not in h[:3000]: d = analyser(h, _u, SLUG)
+            else: essais.append('%s→%s' % (_u, c))
+            if d: break
+        if not d and b['id'] == LIVRE_ID: print('  ? %-32s T%s : le lien collé n\'a pas pu être lu (%s) → rien écrit' % (nom[:32], b['tome'], ' | '.join(essais) or 'page sans données'), flush=True); sys.exit(1)
+        if not d: d = lire_fiche(nom, int(b['tome']), b.get('isbn'))
+    else: d = lire_fiche(nom, int(b['tome']), b.get('isbn'))
     if not d: introuvable += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, manganews_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'introuvable'})})); print('  ? %-32s T%s : fiche introuvable sur Manga-News ; essais : %s' % (nom[:32], b['tome'], ' | '.join(essais) or 'aucun'), flush=True); continue
-    if (b.get('authors') or '').strip() and not (mots(d['auteur']) & mots(b.get('authors'))) and not (_k(nom) in EXC and not mots(b.get('authors'))) and _k(nom) not in FORCE_AUTEUR and os.environ.get('EXCEPTIONS_SEULES', '0') != '1':   # en mode « exceptions seules », le lien donné à la main vaut validation : pas de contrôle d'auteur   # exception manuelle + fiche sans auteur : on fait confiance à l'adresse donnée
+    if b['id'] not in LIENS and (b.get('authors') or '').strip() and not (mots(d['auteur']) & mots(b.get('authors'))) and not (_k(nom) in EXC and not mots(b.get('authors'))) and _k(nom) not in FORCE_AUTEUR and os.environ.get('EXCEPTIONS_SEULES', '0') != '1':   # en mode « exceptions seules », le lien donné à la main vaut validation : pas de contrôle d'auteur   # exception manuelle + fiche sans auteur : on fait confiance à l'adresse donnée
         douteux += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, manganews_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'auteur différent'})})); print('  ! %-32s T%s : AUTEUR DIFFÉRENT (Manga-News « %s » ≠ fiche « %s ») → rien écrit' % (nom[:32], b['tome'], d['auteur'], (b.get('authors') or '')[:30]), flush=True); continue
     sur += 1; maj = {}; ancien = {}
     def remplacer(champ, valeur):
@@ -253,7 +283,7 @@ for b in cibles[:MAX]:
     sg = sousgenre(d.get('genre'))
     if sg and sg != ex.get('subgenre'): ancien['sous-genre'] = ex.get('subgenre'); maj['sous-genre'] = sg; ex['subgenre'] = sg
     elif not sg: print('    (genre Manga-News « %s » : pas de sous-genre correspondant, celui de la fiche est gardé)' % d.get('genre'), flush=True)
-    ex['manganews'] = {'url': d['url'], 'date': time.strftime('%Y-%m-%d')}; maj['extra'] = ex
+    ex['manganews'] = dict({'url': d['url'], 'date': time.strftime('%Y-%m-%d')}, **({'lien_colle': True} if b['id'] in LIENS else {})); maj['extra'] = ex
     plan.append((b['id'], maj))
     cut = lambda v: (v[:50] + '…') if isinstance(v, str) and len(v) > 50 else v
     print('  ✓ %-32s T%s → remplacerait : %s' % (nom[:32], b['tome'], {k: '%s ⇒ %s' % (cut(ancien.get(k)), cut(v)) for k, v in maj.items() if k != 'extra'} or 'rien (déjà identique)'), flush=True)
