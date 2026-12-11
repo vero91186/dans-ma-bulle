@@ -103,7 +103,7 @@ document.addEventListener('change', e => {
     return { ok, reste, essai, total: ok + reste };
   };
   const fr = n => n.toLocaleString('fr-FR');
-  const majLabels = () => { const s = pbStats(); FLT.pbok = '✓ BD et comics traités Planète BD (' + fr(s.ok) + ')'; FLT.pbko = '⏳ BD et comics à traiter Planète BD (' + fr(s.reste) + ')'; return s; };
+  const majLabels = () => { const s = pbStats(); return s; };
 
   if (typeof vLibrary === 'function') {
     const _vl13 = vLibrary;

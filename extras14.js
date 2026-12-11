@@ -103,7 +103,7 @@ document.addEventListener('change', e => {
     return { ok, reste, essai, total: ok + reste };
   };
   const fr = n => n.toLocaleString('fr-FR');
-  const majLabels = () => { const s = llStats(); FLT.llok = '✓ Romans traités leslibraires (' + fr(s.ok) + ')'; FLT.llko = '⏳ Romans à traiter leslibraires (' + fr(s.reste) + ')'; return s; };
+  const majLabels = () => { const s = llStats(); return s; };
 
   if (typeof vLibrary === 'function') {
     const _vl14 = vLibrary;
