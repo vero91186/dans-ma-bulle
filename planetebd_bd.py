@@ -198,7 +198,8 @@ for b in cibles[:MAX]:
     remplacer('summary', d.get('resume')); remplacer('publisher', d.get('editeur')); remplacer('pubdate', d.get('date')); remplacer('isbn', d.get('isbn'))
     nm = TT.sub('', d.get('serie') or '').strip()
     nm = nm[:1].upper() + nm[1:]   # règle : un nom de série commence toujours par une majuscule
-    if nm and len(nm) > 1:
+    _sid = b.get('series_id'); _hors = b['id'] in LIENS and _sid in series and not re.search(r'-t\d+/\d+\.html', d['url']) and sum(1 for x in tous if x.get('series_id') == _sid) > 1 or b['id'] in LIENS and _sid not in series and re.search(r'-t\d+/\d+\.html', d['url'])   # (ou BD sans série chez toi alors que l'album est un tome d'une série sur Planète BD : « Les oranges amères » = Intermezzo T2) ; lien collé d'un album « one-shot » sur Planète BD pour un tome d'une série à plusieurs tomes (ex. « A l'origine des contes » T01 = « Blanche-Neige ») : on garde ta série et ton titre
+    if nm and len(nm) > 1 and not _hors:
         edition = re.search(r'\b(deluxe|perfect|ultimate|int[eé]grale|[eé]dition|collector|coffret|prestige)\b', nm, re.I); sid = b.get('series_id')
         if sid in series:
             _n = lambda x: re.sub(r'[^a-z0-9]', '', ascii_(x).lower())
@@ -208,7 +209,7 @@ for b in cibles[:MAX]:
                 if not edition and nm != series[sid]: renames[sid] = nm; ancien['série'] = series[sid]; maj['série'] = nm; series[sid] = nm
             elif not edition: print('    (série « %s » NON renommée en « %s » : une autre série porte déjà ce nom)' % (series[sid], nm), flush=True)
         else:
-            ot = b.get('title') or ''; mt = TT.search(ot); _a = TT.sub('', d.get('album') or '').strip() or nm; nouveau = _a[:1].upper() + _a[1:] + (ot[mt.start():] if mt else '')   # BD sans série : titre de l'album, avec majuscule initiale
+            ot = b.get('title') or ''; mt = TT.search(ot); _a = re.sub(r'\s+', ' ', TT.sub('', d.get('album') or '')).strip() or nm; _ka, _ks = cle(_a), cle(nm); _a = nm if _ks and _ks in _ka and not ART.sub('', _ka).startswith(ART.sub('', _ks)) and not re.fullmatch(r'(?:le|la|les|l|un|une|the|a|an)-' + re.escape(_ks), _ka) else _a;   # « Le fils prodigue Blade : red band » → nom de la série « Blade : red band » nouveau = _a[:1].upper() + _a[1:] + (ot[mt.start():] if mt else '')   # BD sans série : titre de l'album, avec majuscule initiale
         if nouveau != b.get('title'): ancien['title'] = b.get('title'); maj['title'] = nouveau
     if d['auteurs'] and not (mots(b.get('authors')) and any(mots(b.get('authors')) <= mots(x) or mots(x) <= mots(b.get('authors')) for x in d['auteurs'])): remplacer('authors', d['auteurs'][0])   # l'auteur de la fiche est gardé s'il figure déjà parmi les noms de Planète BD (le 1er nom est parfois le dessinateur) ; sinon le 1er nom le remplace
     _ = None   # le 1er nom donné par Planète BD est l'auteur (scénariste) : il remplace toujours l'auteur de la fiche, le dessinateur n'est pas repris
