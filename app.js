@@ -561,7 +561,7 @@ function vLibrary() {
       <div class="mut" style="margin-top:8px">Autres</div><div class="filters">${Object.entries(FLT).map(([k, l]) => `<button class="ghost ${flt[k] ? 'on' : ''}" data-x="${k}">${l}</button>`).join('')}</div>
       <button class="ghost" id="lotfile" title="Met les 20 prochaines fiches à compléter en file pour Biscotte">🔍 Lot de 20 pour Biscotte</button> <button class="ghost" id="fclr">Tout réinitialiser</button></div>` : ''}
     ${completeLegend(list)}
-    <div class="cnt"><b>${list.length}</b> livre${list.length > 1 ? 's' : ''}${authorF ? ` · <a href="#" id="fbib">📚 Bibliographie de ${esc(authorF)}</a>` : ''}${list.length && list.length < state.books.length ? ` · <a href="#" id="fenr">⟳ Compléter ces ${list.length} livres</a>` : ''}</div><div id="fenp" class="mut" style="text-align:center"></div>
+    <div class="cnt"><b>${list.length}</b> livre${list.length > 1 ? 's' : ''}${authorF ? ` · <a href="#" id="fbib">📚 Bibliographie de ${esc(authorF)}</a>` : ''}</div><div id="fenp" class="mut" style="text-align:center"></div>
     ${list.length ? body : '<p class="mut">Aucun livre. Appuie sur « Ajouter » ou importe un fichier dans Réglages.</p>'}
     ${list.length > shownCount ? `<button class="ghost" id="more" style="margin:12px 0;width:100%">Afficher plus (${list.length - shownCount})</button>` : ''}`;
   selList = list; $('#selb').onclick = () => { selMode = !selMode; if (!selMode) sel.clear(); vLibrary(); selBar(); };
@@ -1639,7 +1639,7 @@ function openFiche(id) {
     <button class="ghost" id="f-prev" title="Fiche précédente (touche ←)">‹</button><button class="ghost" id="f-next" title="Fiche suivante (touche →)">›</button>
     <button class="ghost" id="f-hide" title="${isHidden(b) ? 'Réafficher' : 'Masquer (doublon)'}">${isHidden(b) ? '👁 Réafficher' : '🙈 Masquer'}</button><button class="ghost danger" id="f-del" title="Supprimer">🗑</button><button class="primary" id="f-ok" title="Terminer">✓</button></div>
   <div class="fbody">
-        <div style="text-align:center;margin:0 0 8px"><a class="ghost" id="f-amz" title="Chercher sur Amazon (par titre)" aria-label="Chercher sur Amazon" target="ml-bdf-${esc(b.id)}" href="https://www.amazon.fr/s?i=stripbooks&k=${encodeURIComponent((b.title || '').trim())}" style="display:inline-block;padding:6px 12px;border:1px solid var(--line, #3a4a63);border-radius:10px;color:inherit;text-decoration:none">🔍 Recherche Amazon</a> <button type="button" class="ghost" id="f-file" style="display:inline-block;padding:6px 12px;border:1px solid var(--line, #3a4a63);border-radius:10px">${b.extra && b.extra.file_biscotte ? '🔍 En file pour Biscotte ✓' : '🔍 Mettre en file pour Biscotte'}</button></div>
+        <div style="text-align:center;margin:0 0 8px"><button type="button" class="ghost" id="f-file" style="display:inline-block;padding:6px 12px;border:1px solid var(--line, #3a4a63);border-radius:10px">${b.extra && b.extra.file_biscotte ? '🔍 En file pour Biscotte ✓' : '🔍 Mettre en file pour Biscotte'}</button></div>
    ${x.removed ? '<div class="alert">⚠ Ce livre n’existe plus dans Calibre (supprimé ou renuméroté). Tu peux le masquer ou le supprimer ; ta fiche (notes, lecture) est conservée.</div>' : ''}
    ${fichManque(b).length ? `<div class="alert" style="margin-bottom:8px">⚠ <b>Fiche incomplète</b> : manque ${fichManque(b).join(', ')}</div>` : '<div style="margin-bottom:8px;padding:8px 12px;border-radius:10px;background:rgba(46,160,67,.15);border:1px solid rgba(46,160,67,.5)">✓ <b>Fiche complète</b></div>'}
    <div class="ftop">
@@ -1658,10 +1658,8 @@ function openFiche(id) {
     </div>
     <div class="fright">
       <div class="fcard" id="f-sumcard"><div class="fch">📖 RÉSUMÉ</div>
-        ${false ? `<div id="f-sumbox"><div class="mut" style="margin-bottom:4px">Résumé de la série « ${esc(sr.name)} » (le même pour tous les tomes)</div><div style="white-space:pre-wrap">${esc(sr.summary || '') || '<span class="mut">Aucun résumé de série pour l’instant.</span>'}</div><button type="button" class="ghost" id="f-sum-serie" style="margin:6px 0">✎ ${sr.summary ? 'Modifier' : 'Ajouter'} le résumé de la série</button>${liensRecherche(b, sr)}</div></div>` : `<div id="f-sumbox"><textarea data-f="summary" rows="8" style="width:100%;min-height:9em" placeholder="Aucun résumé pour l’instant : clique sur « Chercher un résumé » ou écris-le ici.">${esc(b.summary || '')}</textarea><button type="button" class="ghost" id="f-sum-find" style="margin:6px 0">🔍 Chercher un résumé</button>${liensRecherche(b, sr)}<div id="sum-res"></div></div></div>`}
+        ${false ? `<div id="f-sumbox"><div class="mut" style="margin-bottom:4px">Résumé de la série « ${esc(sr.name)} » (le même pour tous les tomes)</div><div style="white-space:pre-wrap">${esc(sr.summary || '') || '<span class="mut">Aucun résumé de série pour l’instant.</span>'}</div><button type="button" class="ghost" id="f-sum-serie" style="margin:6px 0">✎ ${sr.summary ? 'Modifier' : 'Ajouter'} le résumé de la série</button>${liensRecherche(b, sr)}</div></div>` : `<div id="f-sumbox"><textarea data-f="summary" rows="8" style="width:100%;min-height:9em" placeholder="Aucun résumé pour l’instant : mets la fiche en file pour Biscotte ou écris-le ici.">${esc(b.summary || '')}</textarea>${liensRecherche(b, sr)}<div id="sum-res"></div></div></div>`}
       <div class="fcard"><div class="fch">ⓘ INFORMATIONS <span class="fa"><button class="ghost" id="f-sync" title="Compléter via l’ISBN ou le titre">⟳</button><button class="ghost" id="f-sum">Résumé ›</button></span></div>
-        <details class="mut" style="text-align:center;margin:6px 0 8px"><summary class="ghost" style="cursor:pointer;display:inline-block;padding:6px 12px">🔎 Recherche externe</summary>
-  if (b.status !== 'wish' && !(b.extra && b.extra.fnac)) m.push('recherche Fnac');   /* une fiche n'est complète qu'une fois complétée par Biscotte avec la Fnac */
         ${provenance(b)}
         <label class="valrow"><input type="checkbox" id="f-one" ${isOne(b) ? 'checked' : ''}> <b>📕 One-shot</b> <span class="mut">Volume unique : pas de série ni de tome à classer.</span></label>
         ${row('Titre', inp('title', b.title))}
@@ -1945,7 +1943,7 @@ function editBookDialog(b) {
   <button type="button" class="ghost" id="f-isbn-find" style="margin-top:6px">🔍 Chercher l’ISBN</button><div id="isbn-res"></div>
   <div class="row"><div><label>Date de parution</label><input id="f-pd" value="${esc(frDate(b.pubdate))}" placeholder="2012 ou 05/10/2012"></div><div><label>Éditeur</label><input id="f-pub" value="${esc(b.publisher || '')}"></div></div>
   <label>Résumé</label><textarea id="f-sum" rows="5">${esc(b.summary || '')}</textarea>
-  <button type="button" class="ghost" id="f-sum-find" style="margin-top:6px">🔍 Chercher un résumé</button>${liensRecherche(b, seriesById(b.seriesId))}<div id="sum-res"></div>
+  ${liensRecherche(b, seriesById(b.seriesId))}<div id="sum-res"></div>
   <label>Couverture (URL)</label><input id="f-cv" value="${esc(b.cover || '')}">
   <button type="button" class="ghost" id="f-cv-find" style="margin-top:6px">🔍 Chercher une couverture</button><button type="button" class="ghost" id="f-cv-paste" style="margin:6px 0 0 6px" title="Coller une image copiée (ou Ctrl+V)">📋 Coller</button><div id="cv-res"></div>
   <div class="row"><div><label>Page actuelle</label><input id="f-page" type="number" min="0" value="${b.page || ''}"></div><input id="f-loan" type="hidden" value="${esc(b.loan || '')}"></div>
