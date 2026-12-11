@@ -57,9 +57,18 @@
       if (!tok) return; try { localStorage.setItem(K, tok); } catch (_) {}
     }
     const L = typeof state !== 'undefined' && state.books || [], bk = L.find(x => x.id === id), nbS = bk && bk.seriesId ? L.filter(x => x.seriesId === bk.seriesId).length : 0;
-    const rep = (prompt('Manga-News : que veux-tu compléter ?\n\n1 = ce livre seulement' + (nbS > 1 ? '\nS = toute la série (' + nbS + ' tomes)' : '') + '\nun nombre (ex. 50) = les 50 prochains mangas pas encore traités, tous titres confondus', '1') || '').trim().toLowerCase();
+    const lienMN = s => /^https?:\/\/(www\.)?manga-news\.com\/index\.php\/(manga|serie)\/[^/?#\s]+(\/vol-\d+)?\/?([?#].*)?$/i.test(s);
+    const brut = (prompt('Manga-News : que veux-tu compléter ?\n\n1 = ce livre seulement' + (nbS > 1 ? '\nS = toute la série (' + nbS + ' tomes)' : '') + '\nun nombre (ex. 50) = les 50 prochains mangas pas encore traités, tous titres confondus\nR = chercher ce manga moi-même sur Manga-News\nou COLLE ICI le lien de la fiche Manga-News que tu as trouvée' + (nbS > 1 ? ' (les autres tomes de la série suivent)' : ''), '1') || '').trim();
+    const rep = lienMN(brut) ? '1' : brut.toLowerCase();
     if (!rep) return;
+    if (rep === 'r') {   // recherche manuelle : ouvre Manga-News sur le titre (sans « T01 »), puis on recolle le lien trouvé dans ce même bouton
+      const q = ((bk && bk.title) || '').replace(/\s*[-–,:(]?\s*(tome|vol\.?|volume|t\.?)\s*\d+.*$/i, '').trim();
+      window.open('https://www.manga-news.com/index.php/recherche/?q=' + encodeURIComponent(q), 'manganews');
+      toast('Quand tu as trouvé la bonne fiche, copie son lien, reclique sur ⇩ Manga-News et colle-le', 9000); return;
+    }
+    if (brut && /^https?:/i.test(brut) && !lienMN(brut)) { toast('Ce lien n’est pas une fiche Manga-News (manga-news.com/index.php/manga/…/vol-1)', 8000); return; }
     const inputs = { essai_a_blanc: '0', max_tomes: '1' };
+    if (lienMN(brut)) inputs.lien = brut.split('#')[0].split('?')[0];
     if (rep === '1') inputs.livre_id = id;
     else if (rep === 's' && nbS > 1) { inputs.serie_id = String(bk.seriesId); inputs.max_tomes = '1000'; }
     else if (/^\d+$/.test(rep) && +rep > 0) inputs.max_tomes = String(Math.min(+rep, 1000));
