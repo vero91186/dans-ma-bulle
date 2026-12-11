@@ -106,6 +106,7 @@ def lire_page(url):
     if not j: essais.append('fiche %s sans données' % url); return None
     d = {'url': 'https://www.planetebd.com' + url}
     d['serie'] = re.sub(r'\s+T\d+$', '', j.get('name') or '').strip()
+    d['album'] = d['serie']   # titre de l'album (pour un one-shot, plus fidèle que le nom de série du fil d'Ariane, ex. « A History of Violence »)
     for x in re.findall(r'(?is)<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', h):   # le nom de la SÉRIE vient du fil d'Ariane (le titre de l'album peut contenir un sous-titre)
         try:
             o = json.loads(x)
@@ -169,6 +170,7 @@ for b in cibles[:MAX]:
         if valeur not in (None, '', 0) and valeur != b.get(champ): ancien[champ] = b.get(champ); maj[champ] = valeur   # Planète BD remplace la valeur de la fiche, mais ne vide jamais un champ
     remplacer('summary', d.get('resume')); remplacer('publisher', d.get('editeur')); remplacer('pubdate', d.get('date')); remplacer('isbn', d.get('isbn'))
     nm = TT.sub('', d.get('serie') or '').strip()
+    nm = nm[:1].upper() + nm[1:]   # règle : un nom de série commence toujours par une majuscule
     if nm and len(nm) > 1:
         edition = re.search(r'\b(deluxe|perfect|ultimate|int[eé]grale|[eé]dition|collector|coffret|prestige)\b', nm, re.I); sid = b.get('series_id')
         if sid in series:
@@ -179,7 +181,7 @@ for b in cibles[:MAX]:
                 if not edition and nm != series[sid]: renames[sid] = nm; ancien['série'] = series[sid]; maj['série'] = nm; series[sid] = nm
             elif not edition: print('    (série « %s » NON renommée en « %s » : une autre série porte déjà ce nom)' % (series[sid], nm), flush=True)
         else:
-            ot = b.get('title') or ''; mt = TT.search(ot); nouveau = nm + (ot[mt.start():] if mt else '')
+            ot = b.get('title') or ''; mt = TT.search(ot); _a = TT.sub('', d.get('album') or '').strip() or nm; nouveau = _a[:1].upper() + _a[1:] + (ot[mt.start():] if mt else '')   # BD sans série : titre de l'album, avec majuscule initiale
         if nouveau != b.get('title'): ancien['title'] = b.get('title'); maj['title'] = nouveau
     if d['auteurs'] and not (mots(b.get('authors')) and any(mots(b.get('authors')) <= mots(x) or mots(x) <= mots(b.get('authors')) for x in d['auteurs'])): remplacer('authors', d['auteurs'][0])   # l'auteur de la fiche est gardé s'il figure déjà parmi les noms de Planète BD (le 1er nom est parfois le dessinateur) ; sinon le 1er nom le remplace
     _ = None   # le 1er nom donné par Planète BD est l'auteur (scénariste) : il remplace toujours l'auteur de la fiche, le dessinateur n'est pas repris
