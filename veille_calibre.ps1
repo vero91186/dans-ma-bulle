@@ -33,6 +33,11 @@ if ($empreinte -eq $ancien) { exit 0 }
 $dernier = Join-Path $dir 'sync_veille_dernier.txt'
 if ((Test-Path -LiteralPath $dernier) -and (((Get-Date) - (Get-Item -LiteralPath $dernier).LastWriteTime).TotalMinutes -lt 15)) { exit 0 }
 Set-Content -LiteralPath $dernier -Value (Get-Date).ToString('s') -Encoding ASCII
-# Changement detecte : on le note tout de suite (une modification faite pendant la synchro declenchera un nouveau passage)
+# Changement detecte : on le note tout de suite (repris apres la synchro, voir plus bas)
 Set-Content -LiteralPath $etat -Value $empreinte -Encoding ASCII
 Start-Process -FilePath 'cmd.exe' -ArgumentList ('/c ""{0}" auto"' -f $bat) -WindowStyle Minimized -Wait
+# La synchro ecrit elle-meme dans Calibre (metadata.db change) : on reprend l'empreinte APRES la synchro,
+# sinon la veille se relancait toute seule toutes les 15 minutes (quota Supabase depasse).
+# Une modification faite pendant la synchro sera reprise par la synchro automatique des 2 heures.
+$fichier = Get-Item -LiteralPath $meta
+Set-Content -LiteralPath $etat -Value ('{0}|{1}' -f $fichier.LastWriteTimeUtc.Ticks, $fichier.Length) -Encoding ASCII

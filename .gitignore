@@ -3,3 +3,5 @@ sync_config.json
 sync_veille.txt
 sync_import_essai.txt
 serveur_config.json
+sync_cache_livres.json
+sync_cache_livres.json.tmp
