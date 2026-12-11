@@ -15,6 +15,9 @@ on:
       serie_id:
         description: "Réservé au site : identifiant d'une série entière"
         default: ''
+      lien:
+        description: "Réservé au site : lien d'une fiche album Planète BD collé à la main (avec livre_id)"
+        default: ''
       genre:
         description: "bd, comics ou bd,comics"
         default: 'bd,comics'
@@ -44,6 +47,7 @@ jobs:
           SERIE_ID: ${{ inputs.serie_id }}
           LIVRE_ID: ${{ inputs.livre_id }}
           TITRE: ${{ inputs.titre }}
+          LIEN: ${{ inputs.lien }}
           SANS_CONTROLE_AUTEUR: ${{ inputs.sans_controle_auteur || '1' }}
           DRY_RUN: ${{ inputs.essai_a_blanc || '1' }}
           KIND: ${{ inputs.genre || 'bd,comics' }}
