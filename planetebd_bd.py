@@ -105,6 +105,7 @@ def lire_page(url):
         except Exception: pass
     if not j: essais.append('fiche %s sans données' % url); return None
     d = {'url': 'https://www.planetebd.com' + url}
+    d['_html'] = h
     d['serie'] = re.sub(r'\s+T\d+$', '', j.get('name') or '').strip()
     d['album'] = d['serie']   # titre de l'album (pour un one-shot, plus fidèle que le nom de série du fil d'Ariane, ex. « A History of Violence »)
     for x in re.findall(r'(?is)<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', h):   # le nom de la SÉRIE vient du fil d'Ariane (le titre de l'album peut contenir un sous-titre)
@@ -113,6 +114,7 @@ def lire_page(url):
             if isinstance(o, dict) and o.get('@type') == 'BreadcrumbList':
                 it = sorted(o.get('itemListElement') or [], key=lambda e: e.get('position', 0))
                 if len(it) >= 4 and it[3].get('name'): d['serie'] = it[3]['name'].strip()
+                if len(it) >= 4 and it[3].get('item'): d['page_serie'] = it[3]['item'] if isinstance(it[3]['item'], str) else (it[3]['item'].get('@id') or '')
         except Exception: pass
     d['auteurs'] = [a.get('name') for a in (j.get('author') or []) if isinstance(a, dict) and a.get('name')]
     d['auteur'] = ', '.join(d['auteurs']); d['editeur'] = ((j.get('publisher') or {}).get('name') or '').strip()
@@ -146,6 +148,30 @@ elif os.environ.get('SANS_CONTROLE_AUTEUR') == '2': cibles = [b for b in livres 
 else: cibles = [b for b in livres if not (b.get('extra') or {}).get('planetebd') and not (b.get('extra') or {}).get('planetebd_essai')]
 if LIEN and not cibles:   # lien collé pour un tome sans numéro : le numéro vient de l'adresse (…-t03) ou vaut 1
     _m = re.search(r'-t(\d+)/\d+\.html', LIEN); cibles = [dict(b, tome=int(_m.group(1)) if _m else 1) for b in tous if b['id'] == LIVRE_ID]
+LIENS = {}
+def albums_serie(d0):   # liens des albums de la même série (page de l'album + page de la série) → {tome: adresse}
+    m = re.match(r'^https?://(?:www\.)?planetebd\.com(/(?:bd|manga|comics)/[^/]+/[^/]+/)', d0['url'])
+    if not m: return {}
+    pages = [d0['_html']]; ps = d0.get('page_serie') or ''
+    if ps:
+        c, h2 = get(ps if ps.startswith('http') else 'https://www.planetebd.com' + ps); time.sleep(0.8)
+        if c == 200: pages.append(h2)
+    out = {}
+    for h_ in pages:
+        for u_, alb in re.findall(r'href="(?:https?://(?:www\.)?planetebd\.com)?(%s([^"/]+)/\d+\.html)"' % re.escape(m.group(1)), h_):
+            t_ = re.search(r'-t(\d+)$', alb); out.setdefault(int(t_.group(1)) if t_ else 1, 'https://www.planetebd.com' + u_)
+    return out
+if LIEN and cibles and cibles[0].get('series_id') in series:   # lien du tome 1 (ou d'un autre tome) : on complète aussi les autres tomes de la série
+    d0 = lire_page(LIEN)
+    if d0:
+        trouves = albums_serie(d0); trouves[int(cibles[0]['tome'])] = LIEN
+        cibles += [b for b in livres if b.get('series_id') == cibles[0]['series_id'] and b['id'] != LIVRE_ID]
+        for b in cibles:
+            if int(b.get('tome') or 0) in trouves: LIENS[b['id']] = trouves[int(b['tome'])]
+        print('Lien collé : %d tome(s) de la série dans ta bibliothèque, liens d\'album trouvés sur Planète BD : %s.' % (len(cibles), ', '.join('T%s' % k for k in sorted(trouves))), flush=True)
+    else: LIENS[LIVRE_ID] = LIEN
+elif LIEN: LIENS[LIVRE_ID] = LIEN
+if LIEN: MAX = max(MAX, len(cibles))
 cibles.sort(key=lambda b: ((b.get('_nom') or series.get(b.get('series_id'), '') or b.get('title') or '').lower(), int(b.get('tome') or 0)))   # ordre : série (A→Z) puis tome 1, 2, 3…
 print('%d tome(s) de %s ; %d pas encore passés par Planète BD ; on en traite %d.' % (len(livres), KIND, len(cibles), min(MAX, len(cibles))), flush=True)
 _lot = cibles[:MAX]
@@ -157,13 +183,14 @@ for _i in range(0, len(_lot), 50):   # fiches complètes des seuls tomes à trai
 sur = douteux = introuvable = 0; plan = []; renames = {}
 for b in cibles[:MAX]:
     nom = b.get('_nom') or series[b['series_id']]
-    if LIEN:   # lien Planète BD collé à la main depuis la fiche : on lit directement cette page, sans recherche
-        essais = []; d = lire_page(LIEN)
-        if not d: print('  ? %-32s T%s : le lien collé n\'a pas pu être lu (%s) → rien écrit' % (nom[:32], b['tome'], ' | '.join(essais) or 'page sans données'), flush=True); sys.exit(1)
+    if b['id'] in LIENS:   # lien Planète BD collé à la main (ou trouvé sur la page de sa série) : lecture directe de la page, sans recherche
+        essais = []; d = lire_page(LIENS[b['id']])
+        if not d and b['id'] == LIVRE_ID: print('  ? %-32s T%s : le lien collé n\'a pas pu être lu (%s) → rien écrit' % (nom[:32], b['tome'], ' | '.join(essais) or 'page sans données'), flush=True); sys.exit(1)
+        if not d: d = lire_fiche(nom, int(b['tome']))
     else: d = lire_fiche(nom, int(b['tome']))
     if not d: introuvable += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, planetebd_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'introuvable'})})); print('  ? %-32s T%s : fiche introuvable sur Planète BD ; essais : %s' % (nom[:32], b['tome'], ' | '.join(essais) or 'aucun'), flush=True); continue
     _isbn_ok = bool(d.get('isbn')) and re.sub(r'\D', '', b.get('isbn') or '') == d['isbn']   # même ISBN = même livre, même si l'auteur est un pseudonyme (Zidrou = Benoît Drousie)
-    if not LIEN and (b.get('authors') or '').strip() and not _isbn_ok and not (mots(d['auteur']) & mots(b.get('authors'))) and os.environ.get('SANS_CONTROLE_AUTEUR', '0') not in ('1', '2'):   # option : le contrôle d'auteur peut être levé pour un passage
+    if b['id'] not in LIENS and (b.get('authors') or '').strip() and not _isbn_ok and not (mots(d['auteur']) & mots(b.get('authors'))) and os.environ.get('SANS_CONTROLE_AUTEUR', '0') not in ('1', '2'):   # option : le contrôle d'auteur peut être levé pour un passage
         douteux += 1; plan.append((b['id'], {'extra': dict(b.get('extra') or {}, planetebd_essai={'date': time.strftime('%Y-%m-%d'), 'resultat': 'auteur différent'})})); print('  ! %-32s T%s : AUTEUR DIFFÉRENT (Planète BD « %s » ≠ fiche « %s ») → rien écrit' % (nom[:32], b['tome'], d['auteur'], (b.get('authors') or '')[:30]), flush=True); continue
     sur += 1; maj = {}; ancien = {}
     def remplacer(champ, valeur):
@@ -187,7 +214,7 @@ for b in cibles[:MAX]:
     _ = None   # le 1er nom donné par Planète BD est l'auteur (scénariste) : il remplace toujours l'auteur de la fiche, le dessinateur n'est pas repris
     (None if '/storage/v' in (b.get('cover') or '') else remplacer('cover', d.get('cover')))   # une couverture que tu as toi-même enregistrée est gardée
     ex = dict(b.get('extra') or {}); ex.pop('planetebd_essai', None)
-    ex['planetebd'] = dict({'url': d['url'], 'date': time.strftime('%Y-%m-%d'), 'genres': d['genres']}, **({'lien_colle': True} if LIEN else {})); maj['extra'] = ex
+    ex['planetebd'] = dict({'url': d['url'], 'date': time.strftime('%Y-%m-%d'), 'genres': d['genres']}, **({'lien_colle': True} if b['id'] in LIENS else {})); maj['extra'] = ex
     plan.append((b['id'], maj))
     cut = lambda v: (v[:50] + '…') if isinstance(v, str) and len(v) > 50 else v
     print('  ✓ %-32s T%s → remplacerait : %s | genres Planète BD : %s' % (nom[:32], b['tome'], {k: '%s ⇒ %s' % (cut(ancien.get(k)), cut(v)) for k, v in maj.items() if k != 'extra'} or 'rien (déjà identique)', ', '.join(d['genres']) or '-'), flush=True)
