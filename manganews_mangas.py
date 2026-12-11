@@ -211,13 +211,13 @@ elif os.environ.get('RETENTER', '0') == '1': cibles = [b for b in livres if not 
 else: cibles = [b for b in livres if not (b.get('extra') or {}).get('manganews') and not (b.get('extra') or {}).get('manganews_essai')]
 LIEN = os.environ.get('LIEN', '').strip().split('#')[0].split('?')[0]; LIENS = {}
 if LIEN:   # lien d'une fiche Manga-News collé à la main (manga introuvable automatiquement) : lecture directe, sans recherche ni contrôle d'auteur
-    _ml = re.match(r'^https?://(?:www\.)?manga-news\.com/index\.php/(manga|serie)/([^/?#\s]+)(?:/vol-(\d+))?/?$', LIEN)
+    _ml = re.match(r'^https?://(?:www\.)?manga-news\.com/(?:index\.php/)?(manga|serie)/([^/?#\s]+)(?:/vol-(\d+))?/?$', LIEN)
     if not _ml: print('Lien refusé : il faut l\'adresse d\'une fiche Manga-News (https://www.manga-news.com/index.php/manga/…/vol-1).'); sys.exit(1)
     if not LIVRE_ID: print('Un lien collé ne sert que pour un livre précis (livre_id).'); sys.exit(1)
     if not cibles: print('Livre %s introuvable parmi les mangas.' % LIVRE_ID); sys.exit(1)
     SLUG = _ml.group(2); b0 = cibles[0]; nom0 = b0.get('_nom') or series[b0['series_id']]
     BON_SLUG[nom0] = SLUG; MORTES.discard(nom0)
-    LIENS[LIVRE_ID] = LIEN if _ml.group(1) == 'manga' else 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (SLUG, int(b0['tome']))
+    LIENS[LIVRE_ID] = ('https://www.manga-news.com/index.php/manga/%s' % SLUG + ('/vol-%s' % _ml.group(3) if _ml.group(3) else '')) if _ml.group(1) == 'manga' else 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (SLUG, int(b0['tome']))   # adresse remise au format habituel (avec index.php)
     if b0.get('series_id') in series:   # lien du tome 1 (ou d'un autre tome) : les autres tomes de la série suivent la même adresse (…/vol-N)
         cibles += [b for b in livres if b.get('series_id') == b0['series_id'] and b['id'] != LIVRE_ID]
         for b in cibles[1:]: LIENS[b['id']] = 'https://www.manga-news.com/index.php/manga/%s/vol-%d' % (SLUG, int(b['tome']))
