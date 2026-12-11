@@ -219,11 +219,11 @@ for n, b in enumerate(lot, 1):
     if '/storage/v' not in (b.get('cover') or ''): remplacer('cover', d['cover'])   # une couverture que tu as toi-même enregistrée est gardée
     fa = b.get('authors') or ''
     if d['auteurs'] and not (mots(fa) and any(mots(fa) <= mots(x) or mots(x) <= mots(fa) for x in d['auteurs'])): remplacer('authors', d['auteurs'][0])   # l'auteur de leslibraires remplace celui de la fiche (gardé s'il y figure déjà)
-    if not b.get('series_id'):   # roman sans série : le titre de leslibraires remplace celui de la fiche (majuscule au début), seulement si c'est bien le même titre (accents, majuscules, sous-titre)
+    if not b.get('series_id'):   # roman sans série : le titre de leslibraires remplace celui de la fiche (majuscule au début), seulement si c'est bien le même titre (accents, majuscules, sous-titre) ; avec un lien collé, il remplace aussi un titre différent (mais un sous-titre seul ne change pas le titre)
         t = re.sub(r'\s*\([^)]*\)\s*$', '', d['nom']).strip(); t = re.sub(r'\s*[,:]\s*roman\s*$', '', t, flags=re.I).strip()   # sans « (Dark Romance) », « , roman »
         if d['serie_tome']: t = re.sub(r'^%d\s*,\s*' % d['serie_tome'], '', t).strip()
         tf = TT.sub('', b.get('title') or '') or (b.get('title') or '')
-        if t and len(t) > 1 and 'occasion' not in t.lower() and not re.search(r',\s*tome\s*\d', t, re.I) and (b['id'] in LIENS or meme_titre(tf, t) and meme_titre(t, tf)): remplacer('title', t[0].upper() + t[1:])
+        if t and len(t) > 1 and 'occasion' not in t.lower() and not re.search(r',\s*tome\s*\d', t, re.I) and (meme_titre(tf, t) and meme_titre(t, tf) or b['id'] in LIENS and not meme_titre(tf, t)): remplacer('title', t[0].upper() + t[1:])
     ex = dict(b.get('extra') or {}); ex.pop('leslibraires_essai', None)
     if d['rayon']: ex['subgenre'] = d['rayon']
     ex['leslibraires'] = {'url': d['url'], 'date': aujourdhui, 'rayons': d['rayons'], 'via': d['via']}
