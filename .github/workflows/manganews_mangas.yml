@@ -15,9 +15,6 @@ on:
       serie_id:
         description: "Réservé au site : identifiant d'une série entière"
         default: ''
-      lien:
-        description: "Réservé au site : lien d'une fiche Manga-News collé à la main (avec livre_id)"
-        default: ''
       sans_traites:
         description: "1 = avec « titre », ignorer les tomes déjà complétés par Manga-News"
         default: '0'
@@ -51,7 +48,6 @@ jobs:
           SANS_TRAITES: ${{ inputs.sans_traites || '0' }}
           LIVRE_ID: ${{ inputs.livre_id }}
           TITRE: ${{ inputs.titre }}
-          LIEN: ${{ inputs.lien }}
           EXCEPTIONS_SEULES: ${{ inputs.exceptions || '0' }}
           RETENTER: ${{ inputs.retenter || '0' }}
           DRY_RUN: ${{ inputs.essai_a_blanc || '1' }}
