@@ -1817,7 +1817,7 @@ function openFiche(id) {
       if (r.pages) parts.push(`<div>📄 <b>Pages</b> : ${r.pages}</div>`);
       if (r.isbns.length) parts.push(`<div>🔢 <b>ISBN vu sur la page</b> : ${esc(r.isbns.join(', '))}</div>`);
       if (!parts.length) { pv.innerHTML = '<div class="alert">Je n’ai rien reconnu dans ce texte. Vérifie que tu as bien copié la page produit Fnac entière.</div>'; $('#fi-go').disabled = true; found = null; return; }
-      if (!isbnOk) { pv.innerHTML = `<div class="alert">⚠ L’ISBN de la page Fnac (${esc(r.isbns.join(', '))}) ne correspond pas à celui de cette fiche (${esc(b.isbn)}). Import bloqué : c’est probablement une autre édition.</div>` + parts.join(''); $('#fi-go').disabled = true; found = null; return; }
+      if (!isbnOk) { pv.innerHTML = `<div class="alert">⚠ L’ISBN de la page Fnac (${esc(r.isbns.join(', '))}) ne correspond pas à celui de cette fiche (${esc(b.isbn)}) : c’est probablement une autre édition. Tu peux quand même importer si tu sais que c’est le bon livre.</div>` + parts.join(''); found = r; $('#fi-go').disabled = false; return; }
       pv.innerHTML = (r.summary ? '' : '<div class="alert">⚠ Pas de résumé reconnu : sans résumé Fnac, les autres champs seront importés mais la fiche ne sera pas badgée 🍪.</div>') + parts.join('');
       found = r; $('#fi-go').disabled = false;
     };
