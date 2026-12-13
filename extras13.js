@@ -98,9 +98,9 @@ document.addEventListener('change', e => {
     let ok = 0, reste = 0, essai = 0;
     for (const b of (state.books || [])) {
       if ((b.kind !== 'bd' && b.kind !== 'comics') || b.status === 'wish' || (typeof isHidden === 'function' && isHidden(b))) continue;
-      if (b.extra && b.extra.planetebd) ok++; else { reste++; if (b.extra && b.extra.planetebd_essai) essai++; }
+      if (b.extra && b.extra.fnac) ok++; else if (b.extra && b.extra.file_biscotte_echec) essai++; else reste++;
     }
-    return { ok, reste, essai, total: ok + reste };
+    return { ok, reste, essai, total: ok + reste + essai };
   };
   const fr = n => n.toLocaleString('fr-FR');
   const majLabels = () => { const s = pbStats(); return s; };
@@ -111,9 +111,9 @@ document.addEventListener('change', e => {
       let s = null; try { s = majLabels(); } catch (e) {}
       _vl13();
       try {
-        if (s && (flt.pbok || flt.pbko)) {
+        if (s && (flt.fnok || flt.fnko)) {
           const pct = s.total ? Math.round(s.ok / s.total * 100) : 0;
-          view.insertAdjacentHTML('afterbegin', `<div class="card" data-pbbar style="font-size:.9rem">📗 Planète BD : <b>${fr(s.ok)}</b> traitées sur ${fr(s.total)} (${pct} %) · <b>reste ${fr(s.reste)} à traiter</b>${s.essai ? ` dont ${fr(s.essai)} cherchée(s) sans résultat` : ''}</div>`);
+          view.insertAdjacentHTML('afterbegin', `<div class="card" data-pbbar style="font-size:.9rem">🍪 Fnac : <b>${fr(s.ok)}</b> BD et comics complétés sur ${fr(s.total)} (${pct} %) · <b>reste ${fr(s.reste)} à chercher</b>${s.essai ? ` · dont ${fr(s.essai)} cherché(s), pas trouvé(s)` : ''}</div>`);
         }
       } catch (e) {}
     };
@@ -126,9 +126,9 @@ document.addEventListener('change', e => {
       try {
         const home = view.querySelector('.home'); if (!home) return;
         const s = pbStats(); if (!s.total) return;
-        const txt = s.reste > 0 ? `📗 Planète BD : reste <b>${fr(s.reste)}</b> BD et comics à traiter sur ${fr(s.total)}` : '📗 Planète BD : toutes les BD et comics sont traités';
+        const txt = s.reste > 0 ? `🍪 Fnac : reste <b>${fr(s.reste)}</b> BD et comics à chercher sur ${fr(s.total)}` : '🍪 Fnac : toutes les BD et comics sont complétés';
         home.insertAdjacentHTML('afterbegin', `<div class="mut" data-pb13 style="padding:6px 4px;font-size:.85rem;cursor:pointer">${txt}</div>`);
-        const d = home.querySelector('[data-pb13]'); if (d) d.onclick = () => { tab = 'library'; Object.keys(flt).forEach(k => { flt[k] = false; }); flt.pbko = true; render(); };
+        const d = home.querySelector('[data-pb13]'); if (d) d.onclick = () => { tab = 'library'; Object.keys(flt).forEach(k => { flt[k] = false; }); flt.fnko = true; render(); };
       } catch (e) {}
     };
   }
