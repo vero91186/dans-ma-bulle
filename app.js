@@ -1644,7 +1644,7 @@ function openFiche(id) {
     <button class="ghost" id="f-prev" title="Fiche précédente (touche ←)">‹</button><button class="ghost" id="f-next" title="Fiche suivante (touche →)">›</button>
     <button class="ghost" id="f-hide" title="${isHidden(b) ? 'Réafficher' : 'Masquer (doublon)'}">${isHidden(b) ? '👁 Réafficher' : '🙈 Masquer'}</button><button class="ghost danger" id="f-del" title="Supprimer">🗑</button><button class="primary" id="f-ok" title="Terminer">✓</button></div>
   <div class="fbody">
-        <div style="text-align:center;margin:0 0 8px"><a class="ghost" target="_blank" rel="noopener" title="Chercher cette fiche sur la Fnac" href="https://www.fnac.com/SearchResult/ResultList.aspx?Search=${encodeURIComponent(b.isbn || ((b.title || '') + ' ' + (b.authors || '')).trim())}" style="display:inline-block;padding:6px 12px;border:1px solid var(--line, #3a4a63);border-radius:10px;color:inherit;text-decoration:none">🔎 Chercher sur la Fnac</a> <button type="button" class="ghost" id="f-file" style="display:inline-block;padding:6px 12px;border:1px solid var(--line, #3a4a63);border-radius:10px">${b.extra && b.extra.file_biscotte ? '🔍 En file pour Biscotte ✓' : '🔍 Mettre en file pour Biscotte'}</button></div>
+        <div style="text-align:center;margin:0 0 8px"><a class="ghost" target="_blank" rel="noopener" title="Chercher cette fiche sur la Fnac" href="https://www.fnac.com/SearchResult/ResultList.aspx?Search=${encodeURIComponent(b.isbn || ((b.title || '') + ' ' + (b.authors || '')).trim())}" style="display:inline-block;padding:6px 12px;border:1px solid var(--line, #3a4a63);border-radius:10px;color:inherit;text-decoration:none">🔎 Chercher sur la Fnac</a> <button type="button" class="ghost" id="f-file" style="display:inline-block;padding:6px 12px;border:1px solid var(--line, #3a4a63);border-radius:10px">${b.extra && b.extra.file_biscotte ? '🔍 En file pour Biscotte ✓' : '🔍 Mettre en file pour Biscotte'}</button> <button type="button" class="ghost" id="f-fnac-imp" style="display:inline-block;padding:6px 12px;border:1px solid var(--line, #3a4a63);border-radius:10px">📥 Importer la fiche Fnac</button></div>
    ${x.removed ? '<div class="alert">⚠ Ce livre n’existe plus dans Calibre (supprimé ou renuméroté). Tu peux le masquer ou le supprimer ; ta fiche (notes, lecture) est conservée.</div>' : ''}
    ${fichManque(b).length ? `<div class="alert" style="margin-bottom:8px">⚠ <b>Fiche incomplète</b> : manque ${fichManque(b).join(', ')}</div>` : '<div style="margin-bottom:8px;padding:8px 12px;border-radius:10px;background:rgba(46,160,67,.15);border:1px solid rgba(46,160,67,.5)">✓ <b>Fiche complète</b></div>'}
    <div class="ftop">
@@ -1778,6 +1778,60 @@ function openFiche(id) {
     e2.querySelectorAll('.covpick').forEach(bt => bt.onclick = () => { b.cover = list[+bt.dataset.i].cover; save(); reopen(); toast('Couverture enregistrée'); });
   });
   if ($('#f-sum-serie')) $('#f-sum-serie').onclick = () => editSeries(sr);
+  if ($('#f-fnac-imp')) $('#f-fnac-imp').onclick = () => {
+    const parseFnac = (txt) => {
+      const T = (txt || '').replace(/\r/g, '');
+      const out = { isbns: [] };
+      out.isbns = [...new Set([...T.matchAll(/(?:ISBN|EAN)\s*:?\s*([0-9][0-9\- ]{9,20}[0-9Xx])/gi)].map(m => m[1].replace(/[^0-9Xx]/g, '').toUpperCase()).filter(s => s.length >= 10))];
+      let m = T.match(/Nombre de pages\s*:?\s*(\d{1,5})/i) || T.match(/Pagination\s*:?\s*(\d{1,5})/i);
+      if (m) out.pages = +m[1];
+      m = T.match(/(?:Date de parution|Parution|Date de sortie)\s*:?\s*(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
+      if (m) out.pubdate = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      m = T.match(/(?:Editeur|Éditeur)\s*:?\s*\n?\s*([^\n:]{2,60})/);
+      if (m) out.publisher = m[1].trim().replace(/\s+/g, ' ');
+      const stops = ['Caractéristiques', 'Fiche détaillée', 'Avis clients', "L'auteur", 'Biographie', 'Détails du produit', 'Présentation produit'];
+      for (const h of ['Résumé', "Présentation de l'éditeur", 'Le mot de l’éditeur', 'Description', 'Présentation']) {
+        const i = T.indexOf(h); if (i < 0) continue;
+        let s = T.slice(i + h.length); let end = s.length;
+        for (const st of stops) { const j = s.indexOf(st); if (j > 30 && j < end) end = j; }
+        s = s.slice(0, end).replace(/^[\s:–-]+/, '').replace(/\s+/g, ' ').trim();
+        if (s.length >= 40) { out.summary = s.slice(0, 4000); break; }
+      }
+      return out;
+    };
+    open(`<h3>📥 Importer la fiche Fnac</h3>
+      <p class="mut">1. Ouvre la fiche du livre sur la Fnac (bouton 🔎 Chercher sur la Fnac).<br>2. Sur la page Fnac : <b>Ctrl+A</b> puis <b>Ctrl+C</b> pour tout copier.<br>3. Colle le contenu ici, puis clique sur « Analyser ».</p>
+      <textarea id="fi-txt" rows="7" style="width:100%" placeholder="Colle ici le contenu de la page Fnac…"></textarea>
+      <div id="fi-prev" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:10px"><button type="button" class="ghost" id="fi-an">Analyser</button><button type="button" class="primary" id="fi-go" disabled>Importer dans la fiche</button><button type="button" class="ghost" id="fi-close">Fermer</button></div>`);
+    let found = null;
+    $('#fi-close').onclick = () => dlg.close();
+    $('#fi-an').onclick = () => {
+      const r = parseFnac($('#fi-txt').value);
+      const pv = $('#fi-prev');
+      const isbnOk = !b.isbn || !r.isbns.length || r.isbns.some(x => x.replace(/[^0-9]/g, '') === String(b.isbn).replace(/[^0-9]/g, ''));
+      const parts = [];
+      if (r.summary) parts.push(`<div>📖 <b>Résumé</b> : ${esc(r.summary.slice(0, 160))}…</div>`);
+      if (r.publisher) parts.push(`<div>🏢 <b>Éditeur</b> : ${esc(r.publisher)}</div>`);
+      if (r.pubdate) parts.push(`<div>📅 <b>Date</b> : ${esc(r.pubdate)}</div>`);
+      if (r.pages) parts.push(`<div>📄 <b>Pages</b> : ${r.pages}</div>`);
+      if (r.isbns.length) parts.push(`<div>🔢 <b>ISBN vu sur la page</b> : ${esc(r.isbns.join(', '))}</div>`);
+      if (!parts.length) { pv.innerHTML = '<div class="alert">Je n’ai rien reconnu dans ce texte. Vérifie que tu as bien copié la page produit Fnac entière.</div>'; $('#fi-go').disabled = true; found = null; return; }
+      if (!isbnOk) { pv.innerHTML = `<div class="alert">⚠ L’ISBN de la page Fnac (${esc(r.isbns.join(', '))}) ne correspond pas à celui de cette fiche (${esc(b.isbn)}). Import bloqué : c’est probablement une autre édition.</div>` + parts.join(''); $('#fi-go').disabled = true; found = null; return; }
+      pv.innerHTML = (r.summary ? '' : '<div class="alert">⚠ Pas de résumé reconnu : sans résumé Fnac, les autres champs seront importés mais la fiche ne sera pas badgée 🍪.</div>') + parts.join('');
+      found = r; $('#fi-go').disabled = false;
+    };
+    $('#fi-go').onclick = () => {
+      if (!found) return;
+      if (found.summary) b.summary = found.summary;
+      if (found.publisher) b.publisher = found.publisher;
+      if (found.pubdate) b.pubdate = found.pubdate;
+      if (found.pages) b.pages = found.pages;
+      b.extra = Object.assign({}, b.extra);
+      if (found.summary) { b.extra.fnac = { par: 'Véronique', le: new Date().toISOString().slice(0, 10) }; delete b.extra.file_biscotte_echec; delete b.extra.file_biscotte; }
+      save(); dlg.close(); reopen(); toast(found.summary ? 'Fiche importée depuis la Fnac 🍪' : 'Champs importés depuis la Fnac (sans résumé : pas de badge 🍪)');
+    };
+  };
   if ($('#f-file')) $('#f-file').onclick = () => { b.extra = Object.assign({}, b.extra); if (b.extra.file_biscotte) { delete b.extra.file_biscotte; toast('Fiche retirée de la file pour Biscotte'); } else { b.extra.file_biscotte = { le: new Date().toISOString().slice(0, 10) }; toast('Fiche en file pour Biscotte : dis-lui « traite la file »'); } save(); reopen(); };
   if ($('#f-sum-find')) $('#f-sum-find').onclick = () => runFind2($('#sum-res'), f => {
     const e2 = $('#sum-res'), list = f.out.filter(c => c.summary);
